@@ -13,10 +13,11 @@ updates:
     # per batch instead of one per dependency. Routine major bumps are skipped
     # (see `ignore` below); majors needed for a security fix still get a PR.
     groups:
+      # By name, not update type: Dependabot can't rate a bump to a version range,
+      # so an update-types group leaves those as separate PRs.
       pip-patch-minor:
-        update-types:
-          - "patch"
-          - "minor"
+        patterns:
+          - "*"
     # Majors are skipped for version updates only; security updates still come through.
     ignore:
       - dependency-name: "*"
