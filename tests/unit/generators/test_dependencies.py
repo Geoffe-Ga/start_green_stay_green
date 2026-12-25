@@ -36,6 +36,8 @@ from start_green_stay_green.utils.java import SPOTLESS_PLUGIN_VERSION
 from start_green_stay_green.utils.java import SUREFIRE_VERSION
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.kotlin import AGP_VERSION
+from start_green_stay_green.utils.kotlin import COMPILE_SDK
+from start_green_stay_green.utils.kotlin import COMPILE_SDK_MINOR
 from start_green_stay_green.utils.kotlin import DETEKT_VERSION
 from start_green_stay_green.utils.kotlin import JUNIT_VERSION
 from start_green_stay_green.utils.kotlin import KONSIST_VERSION
@@ -44,6 +46,7 @@ from start_green_stay_green.utils.kotlin import KOVER_VERSION
 from start_green_stay_green.utils.kotlin import KTLINT_VERSION
 from start_green_stay_green.utils.kotlin import LINT_TOOL_FIXES
 from start_green_stay_green.utils.kotlin import ROBOLECTRIC_VERSION
+from start_green_stay_green.utils.kotlin import TARGET_SDK
 from start_green_stay_green.utils.ruby import BUNDLER_AUDIT_VERSION
 from start_green_stay_green.utils.ruby import PACKWERK_VERSION
 from start_green_stay_green.utils.ruby import RSPEC_VERSION
@@ -712,6 +715,11 @@ class TestKotlinDependencies:
             assert "androidx.wear.compose:compose-material" in content
             assert "androidx.wear.compose:compose-foundation" in content
             assert "minSdk = 30" in content
+            assert f"targetSdk = {TARGET_SDK}" in content
+            assert (
+                f"version = release({COMPILE_SDK}) "
+                f"{{ minorApiLevel = {COMPILE_SDK_MINOR} }}" in content
+            )
 
     def test_app_module_uses_shared_android_namespace(self) -> None:
         """The namespace/applicationId come from the shared kotlin helper."""
@@ -931,6 +939,8 @@ class TestJavaDependencies:
             assert "<artifactId>cyclonedx-maven-plugin</artifactId>" in content
             assert f"<version>{CYCLONEDX_PLUGIN_VERSION}</version>" in content
             assert "<includeTestScope>true</includeTestScope>" in content
+            # security.sh hands osv-scanner target/bom.json.
+            assert "<outputFormat>json</outputFormat>" in content
 
     def test_pom_pins_the_formatter(self) -> None:
         """Spotless and google-java-format come from Maven, both pinned."""

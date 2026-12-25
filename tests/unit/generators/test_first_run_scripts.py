@@ -34,6 +34,14 @@ SECURITY_TOOLS = {
     "cpp": ("flawfinder", "conan", "osv-scanner"),
 }
 
+#: The command each security.sh resolves the dependency list with. Offline,
+#: this is the step that fails, before the scanner has anything to read.
+RESOLVE_STEP = {
+    "java": ("mvn", "cyclonedx:makeBom"),
+    "kotlin": ("gradle", "--write-locks"),
+    "cpp": ("conan", "lock create"),
+}
+
 CLEAN_REPORT = "The given project `demo` has no vulnerable packages"
 
 
@@ -195,6 +203,19 @@ class TestOsvScan:
         for code in (1, 127, 128):
             project.add_tool("osv-scanner", f"exit {code}")
             assert project.run("security.sh").returncode == 1
+
+    def test_unresolved_dependencies_fail_before_the_scan(
+        self, tmp_path: Path, language: str
+    ) -> None:
+        """Offline, a list left from an earlier run must not be scanned."""
+        project = self._ready(tmp_path, language)
+        tool, step = RESOLVE_STEP[language]
+        project.add_tool(tool, f'[[ "$*" != *"{step}"* ]] || exit 1')
+        result = project.run("security.sh")
+        assert result.returncode == 1
+        assert "Could not" in result.stderr
+        assert step in project.calls[-1]
+        assert not any(call.startswith("osv-scanner") for call in project.calls)
 
 
 class TestCsharpVulnerableScan:

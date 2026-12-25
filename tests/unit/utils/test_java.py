@@ -153,6 +153,11 @@ class TestAndroidPackage:
         """Java style bans underscores in packages; hyphens are invalid."""
         assert android_package("wrist-timer") == "com.example.wristtimer"
 
+    def test_names_that_differ_only_in_separators_share_a_package(self) -> None:
+        """Accepted: Java style allows neither separator in a package."""
+        packages = {android_package(n) for n in ("wrist-timer", "wrist_timer")}
+        assert packages == {android_package("wristtimer")}
+
     def test_uppercase_is_lowered(self) -> None:
         """Android package segments are conventionally lowercase."""
         assert android_package("WristTimer") == "com.example.wristtimer"
