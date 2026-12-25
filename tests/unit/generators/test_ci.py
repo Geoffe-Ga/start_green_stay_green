@@ -1529,11 +1529,33 @@ class TestCIGeneratorTemplatePath:
         jobs = yaml.safe_load(generator.generate_workflow().content)["jobs"]
 
         commands = [step["run"] for step in jobs["quality"]["steps"] if "run" in step]
-        assert commands[1:] == ["./scripts/check-all.sh", "./scripts/mutation.sh"]
+        assert commands[1:] == ["./scripts/check-all.sh"]
         assert commands[0].splitlines() == [
             "python -m pip install --upgrade pip",
             "python -m pip install -r requirements.txt -r requirements-dev.txt",
         ]
+
+    def test_python_mutation_tests_run_weekly_and_by_hand(self) -> None:
+        """They are too slow for a push, so no push or pull request starts them."""
+        generator = CIGenerator(language="python", project_name="my-cool-app")
+
+        content = generator.generate_mutation_workflow()
+
+        assert content is not None
+        workflow = yaml.safe_load(content)
+        # YAML 1.1 reads the bare key ``on`` as True.
+        assert workflow[True] == {
+            "schedule": [{"cron": "17 9 * * 1"}],
+            "workflow_dispatch": None,
+        }
+        steps = workflow["jobs"]["mutation"]["steps"]
+        assert steps[-1]["run"] == "./scripts/mutation.sh"
+
+    def test_languages_without_a_mutation_workflow_get_none(self) -> None:
+        """Go keeps its mutation step in ci.yml, so it gets no second file."""
+        generator = CIGenerator(language="go", project_name="my-cool-app")
+
+        assert generator.generate_mutation_workflow() is None
 
     def test_python_workflow_needs_nothing_from_sgsg(self) -> None:
         """No step imports sgsg, or uploads with a token nobody has."""

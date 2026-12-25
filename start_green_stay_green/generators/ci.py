@@ -352,6 +352,36 @@ class CIGenerator(BaseGenerator):
             )
             raise FileNotFoundError(msg)
 
+        return self._maybe_append_windows_leg(
+            self._validate_and_parse(self._render(template_path, project_name)),
+            windows_ci=windows_ci,
+        )
+
+    def generate_mutation_workflow(self) -> str | None:
+        """Render the scheduled mutation-test workflow, where there is one.
+
+        Languages with a ``reference/ci/<language>-mutation.yml`` run
+        mutation tests weekly and by hand, outside the workflow that every
+        push waits for.
+
+        Returns:
+            The workflow YAML, or ``None`` if the language has no such file.
+        """
+        template_path = self.reference_dir / f"{self.language}-mutation.yml"
+        if not template_path.exists():
+            return None
+        return self._render(template_path, self.project_name)
+
+    def _render(self, template_path: Path, project_name: str | None) -> str:
+        """Fill the placeholders of one reference workflow.
+
+        Args:
+            template_path: The reference YAML to render.
+            project_name: The app's name, or ``None`` when there is none.
+
+        Returns:
+            The rendered YAML text.
+        """
         raw = template_path.read_text(encoding="utf-8")
 
         # The reference YAMLs already contain GitHub Actions ``${{ }}``
@@ -385,12 +415,7 @@ class CIGenerator(BaseGenerator):
         # a template that needs it raises, rather than rendering ``bandit -r /``.
         if project_name:
             placeholders["package_name"] = project_name.replace("-", "_")
-        rendered = env.from_string(raw).render(placeholders)
-
-        return self._maybe_append_windows_leg(
-            self._validate_and_parse(rendered),
-            windows_ci=windows_ci,
-        )
+        return env.from_string(raw).render(placeholders)
 
     def _maybe_append_windows_leg(
         self,

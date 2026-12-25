@@ -1343,6 +1343,21 @@ def _generate_ralph_loop_step(
     console.print("[green]✓[/green] Generated Ralph fleet loop (opt-in)")
 
 
+def _write_workflow(
+    project_path: Path,
+    name: str,
+    content: str,
+    file_writer: FileWriter | None,
+) -> None:
+    """Write one GitHub Actions workflow, keeping an existing file if asked to."""
+    workflows_dir = project_path / ".github" / "workflows"
+    workflows_dir.mkdir(parents=True, exist_ok=True)
+    if file_writer is not None:
+        file_writer.write_file(workflows_dir / name, content)
+    else:
+        (workflows_dir / name).write_text(content, encoding="utf-8")
+
+
 def _generate_ci_step(
     project_path: Path,
     project_name: str,
@@ -1352,7 +1367,8 @@ def _generate_ci_step(
 ) -> None:
     """Generate the CI pipeline.
 
-    Always runs the deterministic template path so a project is never
+    Also writes the weekly mutation-test workflow for a language that has
+    one. Always runs the deterministic template path so a project is never
     missing CI just because the user has no API key.
     ``pass2.orchestrator`` is only used to opt into the legacy AI-tuned
     path for backward compatibility; ``pass2`` as a whole may be
@@ -1383,13 +1399,10 @@ def _generate_ci_step(
             project_name=project_name,
         )
         workflow = ci_generator.generate_workflow(windows_ci=pass2.windows_ci)
-        workflows_dir = project_path / ".github" / "workflows"
-        workflows_dir.mkdir(parents=True, exist_ok=True)
-        ci_file = workflows_dir / "ci.yml"
-        if file_writer is not None:
-            file_writer.write_file(ci_file, workflow.content)
-        else:
-            ci_file.write_text(workflow.content, encoding="utf-8")
+        _write_workflow(project_path, "ci.yml", workflow.content, file_writer)
+        mutation = ci_generator.generate_mutation_workflow()
+        if mutation is not None:
+            _write_workflow(project_path, "mutation.yml", mutation, file_writer)
     console.print("[green]✓[/green] Generated CI pipeline")
 
 
@@ -1407,15 +1420,12 @@ def _generate_review_step(
     with step_timer("review"), console.status("Generating GitHub Actions review..."):
         review_generator = GitHubActionsReviewGenerator()
         review_result = review_generator.generate()
-        workflows_dir = project_path / ".github" / "workflows"
-        workflows_dir.mkdir(parents=True, exist_ok=True)
-        workflow_file = workflows_dir / "code-review.yml"
-        if file_writer is not None:
-            file_writer.write_file(workflow_file, review_result["workflow_content"])
-        else:
-            workflow_file.write_text(
-                review_result["workflow_content"], encoding="utf-8"
-            )
+        _write_workflow(
+            project_path,
+            "code-review.yml",
+            review_result["workflow_content"],
+            file_writer,
+        )
     console.print("[green]✓[/green] Generated GitHub Actions review")
 
 

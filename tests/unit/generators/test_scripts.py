@@ -2514,7 +2514,6 @@ class TestPythonMutationScript:
             content = scripts["mutation.sh"].read_text()
             assert "mutmut run" in content
             assert "mutmut results" in content
-            assert "mutmut junitxml" in content
 
     def test_mutation_script_has_80_percent_threshold(self) -> None:
         """Test mutation.sh has MIN_SCORE=80 (MAXIMUM QUALITY standard).

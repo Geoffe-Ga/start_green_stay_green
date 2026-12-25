@@ -47,10 +47,6 @@ jobs:
       - name: Run every check
         run: ./scripts/check-all.sh
 
-      - name: Run mutation testing (on main branch only)
-        if: github.ref == 'refs/heads/main'
-        run: ./scripts/mutation.sh
-
   build:
     name: Build and Install
     runs-on: ubuntu-latest

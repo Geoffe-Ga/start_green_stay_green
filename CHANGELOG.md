@@ -164,6 +164,11 @@ Phase 6 follow-ups in progress (issues #316–#319).
   a new environment starts with. The generated CLAUDE.md and its docs
   have no unfilled `{{...}}` left, for any language
   (Geoffe-Ga/app-goblin#70).
+- **A new Python app's mutation score is real.** `mutation.sh` looked for
+  totals that mutmut 2 doesn't print, and passed when it found none. It
+  now counts them in mutmut's cache, and fails when nothing ran. Mutation
+  tests moved from every push on `main` to a weekly workflow that can
+  also be started by hand (Geoffe-Ga/app-goblin#71).
 
 ## [1.0.0] — 2026-05-10
 

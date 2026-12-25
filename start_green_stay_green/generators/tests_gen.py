@@ -216,12 +216,27 @@ class TestsGenerator(BaseGenerator):
         """
         return f'''"""Tests for {self.config.package_name}.main module."""
 
-from {self.config.package_name}.main import main
+import runpy
+
+import pytest
+
+from {self.config.package_name} import main as app
+
+GREETING = "Hello from {self.config.project_name}!\\n"
 
 
-def test_main_runs() -> None:
-    """Test that main() runs without error."""
-    main()  # Should print "Hello from {self.config.project_name}!"
+def test_main_prints_the_greeting(capsys: pytest.CaptureFixture[str]) -> None:
+    """The entry point says hello and nothing else."""
+    app.main()
+
+    assert capsys.readouterr().out == GREETING
+
+
+def test_running_the_file_calls_main(capsys: pytest.CaptureFixture[str]) -> None:
+    """Running main.py as a program does the same as calling main()."""
+    runpy.run_path(app.__file__, run_name="__main__")
+
+    assert capsys.readouterr().out == GREETING
 '''
 
     def _generate_typescript_tests(self) -> dict[str, Path]:
