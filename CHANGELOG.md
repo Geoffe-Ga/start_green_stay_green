@@ -5,13 +5,17 @@ All notable changes to **Start Green Stay Green** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Versions before `1.0.0` were unreleased internal milestones; the
-`1.0.0` line collects every roadmap phase that landed before the
-first tagged release.
+Versions up to `1.0.0` were unreleased internal milestones; the
+`1.0.0` line collects every roadmap phase that landed by May 2026.
+`1.1.0` is the first published version.
 
 ## [Unreleased]
 
-Phase 6 follow-ups in progress (issues #316–#319).
+## [1.1.0] — 2026-12-25
+
+The first version on PyPI: `pipx install start-green-stay-green`.
+Each language under Added is described as it first landed. Where a
+Changed entry says otherwise, it describes what 1.1.0 generates.
 
 ### Added
 
@@ -117,6 +121,12 @@ Phase 6 follow-ups in progress (issues #316–#319).
   verifies a pipx install, and publishes to PyPI with Trusted Publishing,
   so no token is stored.
 
+- **`scripts/first_run.py`** generates a project, makes its first commit
+  and runs every step of the CI workflow the project ships with.
+  `.github/workflows/first-run.yml` does the same on GitHub's own runners
+  for each language whose first run is green, on every pull request that
+  can change a generated project and once a week.
+
 ### Changed
 
 - **New Go, Rust and Swift projects are green on their first run.** CI
@@ -182,6 +192,8 @@ Phase 6 follow-ups in progress (issues #316–#319).
 
 ### Fixed
 
+- `green version` reads the package's version instead of its own copy,
+  which a release could leave behind.
 - Swift projects whose name starts with a digit or is a Swift keyword
   compile: the app and test types get an `App` prefix (#557, #643). Rust crate
   names get the same guard.
@@ -219,18 +231,10 @@ Phase 6 follow-ups in progress (issues #316–#319).
   name that Python and Swift accept, and a two-language project's setup
   steps name the scripts that exist.
 
-### Added
+## 1.0.0 — 2026-05-10
 
-- **`scripts/first_run.py`** generates a project, makes its first commit
-  and runs every step of the CI workflow the project ships with.
-  `.github/workflows/first-run.yml` does the same on GitHub's own runners
-  for each language whose first run is green, on every pull request that
-  can change a generated project and once a week.
-
-## [1.0.0] — 2026-05-10
-
-First tagged release. Bundles the entire claude-init optimization
-roadmap (Phases 0 → 5b).
+An internal milestone, never tagged or published. Bundles the
+entire claude-init optimization roadmap (Phases 0 → 5b).
 
 ### Added
 
@@ -339,5 +343,5 @@ for the methodology.
 [#313]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/313
 [#314]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/314
 [#315]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/315
-[Unreleased]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/Geoffe-Ga/start_green_stay_green/releases/tag/v1.0.0
+[Unreleased]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Geoffe-Ga/start_green_stay_green/releases/tag/v1.1.0

@@ -43,6 +43,7 @@ import toml
 import typer
 import yaml
 
+from start_green_stay_green import __version__
 from start_green_stay_green.ai.batch_dispatch import BatchPersistenceContext
 from start_green_stay_green.ai.batch_dispatch import BatchWaitConfig
 from start_green_stay_green.ai.batch_dispatch import ResumeOutcome
@@ -124,9 +125,6 @@ from start_green_stay_green.utils.timing import TimingReport
 from start_green_stay_green.utils.timing import set_active_report
 from start_green_stay_green.utils.timing import step_timer
 from start_green_stay_green.utils.yaml_merge import merge_precommit_configs
-
-# Version information
-__version__ = "1.0.0"
 
 # Constants
 MAX_PROJECT_NAME_LENGTH = 100
