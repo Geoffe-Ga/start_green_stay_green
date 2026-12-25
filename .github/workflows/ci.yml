@@ -267,6 +267,31 @@ jobs:
           path: test-windows-job-timing.txt
           retention-days: 7
 
+  # Job 2c: The published package. Builds the wheel, installs it with pipx
+  # and runs `green init` for every language, on the oldest and newest
+  # supported Python. The release workflow runs the same script.
+  package:
+    name: Package (pipx install)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.13']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python ${{ matrix.python-version }}
+        id: python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Build, install with pipx, and run green init
+        env:
+          PIPX_DEFAULT_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: ./scripts/verify-package.sh
+
   # Job 3: Security Scanning
   security:
     name: Security Scanning

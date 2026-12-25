@@ -3,19 +3,21 @@ name = "start-green-stay-green"
 version = "1.0.0"
 description = "A meta-tool for generating quality-controlled, AI-ready repositories"
 authors = [
-    {name = "Start Green Stay Green Team", email = "team@startgreenstaygreen.dev"}
+    {name = "Geoff Gallinger"}
 ]
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 keywords = ["scaffolding", "quality", "ci-cd", "ai", "claude", "code-quality"]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Environment :: Console",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Code Generators",
     "Topic :: Software Development :: Quality Assurance",
 ]
@@ -96,14 +98,15 @@ dev = [
     # reference-mutmut-tooling memory doc for the actual workflow.
     "defusedxml>=0.7.1",  # Safe XML parsing for generated-manifest tests (#356)
 
+    # Packaging (tests/integration/test_packaging.py builds the wheel offline)
+    "hatchling>=1.27",
+
     # Pre-commit and git
     "pre-commit>=3.6.0",
     "commitizen>=3.13.0",
 
     # Documentation
     "pdoc>=14.0.0",
-    "sphinx>=7.2.0",
-    "sphinx-rtd-theme>=2.0.0",
 
     # Development utilities
     "ipython>=8.20.0",
@@ -120,21 +123,47 @@ dev = [
 [project.scripts]
 green = "start_green_stay_green.cli:app"
 sgsg = "start_green_stay_green.cli:app"
+# Same name as the package, so `uvx start-green-stay-green` and
+# `pipx run start-green-stay-green` work without naming a command.
+start-green-stay-green = "start_green_stay_green.cli:app"
 
 [project.urls]
-Homepage = "https://github.com/start-green-stay-green/start-green-stay-green"
-Documentation = "https://start-green-stay-green.readthedocs.io"
-Repository = "https://github.com/start-green-stay-green/start-green-stay-green"
-Issues = "https://github.com/start-green-stay-green/start-green-stay-green/issues"
+Homepage = "https://github.com/Geoffe-Ga/start_green_stay_green"
+Documentation = "https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/docs"
+Repository = "https://github.com/Geoffe-Ga/start_green_stay_green"
+Changelog = "https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/CHANGELOG.md"
+Issues = "https://github.com/Geoffe-Ga/start_green_stay_green/issues"
 
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["start_green_stay_green*"]
-exclude = ["tests*", "docs*", "reference*", "templates*"]
+# The sdist holds what the wheel is built from, and nothing else.
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "start_green_stay_green",
+    "reference",
+    "templates",
+    ".claude/agents",
+    ".github/workflows/metrics.yml",
+    "scripts/collect_metrics.py",
+    "CHANGELOG.md",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["start_green_stay_green"]
+# This repo's own gate runner: it works on a checkout, not on an install.
+exclude = ["start_green_stay_green/gates"]
+
+# `green init` copies these files from outside the package. Ship them under
+# the paths that start_green_stay_green/utils/assets.py resolves; a file a
+# generator reads from the repository root must be listed here.
+[tool.hatch.build.targets.wheel.force-include]
+"reference" = "start_green_stay_green/_assets/reference"
+"templates" = "start_green_stay_green/_assets/templates"
+".claude/agents" = "start_green_stay_green/_assets/.claude/agents"
+".github/workflows/metrics.yml" = "start_green_stay_green/_assets/.github/workflows/metrics.yml"
+"scripts/collect_metrics.py" = "start_green_stay_green/_assets/scripts/collect_metrics.py"
 
 # Ruff configuration - Enable ALL rules
 [tool.ruff]
