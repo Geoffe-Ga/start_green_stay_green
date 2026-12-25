@@ -13,7 +13,7 @@ openai>=2.0.0,<4.0.0
 # Linting and formatting. Pinned exactly: with a range, a cold cache pulls a
 # newer linter with new rules, and CI turns red without a change (#634).
 ruff==0.17.8
-black==26.10.1
+black==26.12.0
 isort==9.0.2
 mypy==2.5.0
 pylint==4.2.1
