@@ -208,7 +208,8 @@ for skill_name in REQUIRED_SKILLS:
 - `mutation-testing.md` - Mutation testing
 - `comprehensive-pr-review.md` - PR review checklist
 
-**Reference Directory**: `reference/skills/` in package
+**Reference Directory**: `reference/skills/` in package. The required skills are exact
+copies of the commit in `reference/skills.lock.json`, so change them at their source.
 
 ### SubagentsGenerator (AI-powered)
 
