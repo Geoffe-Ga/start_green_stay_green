@@ -22,6 +22,7 @@ from start_green_stay_green.generators.precommit import PreCommitGenerator
 from start_green_stay_green.generators.sides import SHARED_SCRIPTS
 from start_green_stay_green.generators.sides import SIDE_LANGUAGES
 from start_green_stay_green.generators.sides import Side
+from start_green_stay_green.generators.sides import compose_workflow
 from start_green_stay_green.generators.sides import merge_hooks
 from start_green_stay_green.generators.sides import parse_sides
 from start_green_stay_green.generators.sides import render_scripts
@@ -281,6 +282,30 @@ class TestWorkflow:
                 "frontend/package-lock.json",
             ]
             assert all((project / path).is_file() for path in paths)
+
+    def test_a_second_job_stops_it_instead_of_getting_lost(self) -> None:
+        workflow = "name: Checks\njobs:\n  test: {steps: []}\n  lint: {steps: []}\n"
+
+        with pytest.raises(ValueError, match="Python workflow has these jobs: test, l"):
+            compose_workflow("Checks", [BACKEND], {"python": workflow})
+
+    def test_the_projects_name_reaches_the_templates(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        names: list[str | None] = []
+
+        class Listening(CIGenerator):
+            """Notes the project's name it was given."""
+
+            def __init__(self, *args: Any, **named: Any) -> None:
+                names.append(named.get("project_name"))
+                super().__init__(*args, **named)
+
+        monkeypatch.setattr(cli, "CIGenerator", Listening)
+        result = _init(tmp_path, "-l", "python:backend", "-l", "typescript:frontend")
+
+        assert result.exit_code == 0, result.output
+        assert names == ["demo-app", "demo-app"]
 
     def test_mutation_tests_run_weekly_for_both_sides(self, project: Path) -> None:
         text = (project / ".github/workflows/mutation.yml").read_text(encoding="utf-8")

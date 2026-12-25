@@ -334,6 +334,14 @@ def test_a_tool_that_breaks_is_reported_not_raised(
     assert "FAILED: " in "".join(capsys.readouterr())
 
 
+def test_the_workflow_checks_every_supported_language() -> None:
+    path = _SCRIPT_PATH.parents[1] / ".github" / "workflows" / "first-run.yml"
+    steps = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]["plan"]["steps"]
+
+    # Naming no language means all of them, so a new one is covered from day one.
+    assert 'matrix="$(python scripts/first_run.py plan)"' in steps[-1]["run"]
+
+
 @pytest.fixture(scope="module")
 def jobs(tmp_path_factory: pytest.TempPathFactory) -> list[Any]:
     """Generate a project with both languages once, and read its CI jobs."""

@@ -2226,7 +2226,7 @@ def _generate_shared_files_step(
     file_writer.write_file(project_path / ".gitattributes", GITATTRIBUTES)
 
     hooks = _generate_shared_hooks(project_path, project_name, sides, file_writer)
-    _generate_shared_workflows(project_path, sides, hooks, file_writer)
+    _generate_shared_workflows(project_path, project_name, sides, hooks, file_writer)
     readme = render_readme(project_name, sides, project_license.readme_text)
     file_writer.write_file(project_path / "README.md", readme)
     console.print("[green]✓[/green] Generated the files all sides share")
@@ -2257,12 +2257,16 @@ def _generate_shared_hooks(
 
 def _generate_shared_workflows(
     project_path: Path,
+    project_name: str,
     sides: tuple[Side, ...],
     hooks: Mapping[str, Any],
     file_writer: FileWriter,
 ) -> None:
     """Generate the CI and mutation workflows from the single-language ones."""
-    generators = {side.language: CIGenerator(language=side.language) for side in sides}
+    generators = {
+        side.language: CIGenerator(language=side.language, project_name=project_name)
+        for side in sides
+    }
     quality = {
         language: generator.generate_workflow_from_template().content
         for language, generator in generators.items()

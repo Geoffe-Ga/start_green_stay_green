@@ -37,7 +37,14 @@ jobs:
         with:
           claude_code_oauth_token: {% raw %}${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}{% endraw %}
           prompt: |
-            Please review this pull request and provide feedback using the following template:
+            {% raw %}Please review pull request #${{ github.event.pull_request.number }} of ${{ github.repository }},
+            and no other. Read the change with
+            `gh pr diff ${{ github.event.pull_request.number }}` and
+            `gh pr view ${{ github.event.pull_request.number }}`. Always pass that
+            number: the checkout is on no branch, so `gh` can't tell which pull
+            request it belongs to.{% endraw %}
+
+            Provide feedback using the following template:
 
             ## Summary
             Brief overview (2-3 sentences)
@@ -72,7 +79,8 @@ jobs:
 
             Use the repository's CLAUDE.md for guidance on style and conventions. Be constructive and helpful in your feedback.
 
-            Use `gh pr comment` with your Bash tool to leave your review as a comment on the PR.
+            Use your Bash tool to leave your review as a comment on that pull request, with
+            {% raw %}`gh pr comment ${{ github.event.pull_request.number }}`{% endraw %}.
 
           # Security: Restrict Claude to read-only GitHub CLI commands
           # Wildcard patterns (e.g., "gh pr view:*") allow any arguments to the specified command

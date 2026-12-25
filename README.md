@@ -181,7 +181,8 @@ green init -n my-app -l python --no-interactive
 green init -n fullstack-app -l python -l typescript
 
 # A Python backend and a TypeScript frontend, each in its folder,
-# checked by one script and side by side in CI
+# checked by one script and side by side in CI. Its CI workflow always comes
+# from the templates, also when an AI key could tune one
 green init -n fullstack-app -l python:backend -l typescript:frontend
 
 # Opt into a Windows CI leg for the generated project

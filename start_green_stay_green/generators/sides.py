@@ -200,18 +200,46 @@ def compose_workflow(
 
     Returns:
         Workflow YAML.
+
+    Raises:
+        ValueError: A single-language workflow doesn't have exactly one job.
     """
     header = workflows[sides[0].language].partition("\njobs:\n")[0]
     header = re.sub(r"^name: .*$", f"name: {name}", header, count=1, flags=re.MULTILINE)
     jobs = {
-        side.folder: _side_job(side, job)
+        side.folder: _side_job(side, _only_job(side, workflows[side.language]))
         for side in sides
-        for job in yaml.safe_load(workflows[side.language])["jobs"].values()
     }
     body = _indent(_dump(jobs), 2)
     # An empty line before each step and each further job, as in the originals
     spaced = re.sub(r"\n(?=  [\w-]+:\n|      - name:)", "\n\n", body)
     return f"{header}\njobs:\n{spaced}"
+
+
+def _only_job(side: Side, workflow: str) -> dict[str, Any]:
+    """Return the one job of a single-language workflow.
+
+    A job takes its side's folder as its name, so a second one would push the
+    first out of the combined workflow, and nothing would say so.
+
+    Args:
+        side: The side it belongs to.
+        workflow: The single-language workflow.
+
+    Returns:
+        The job.
+
+    Raises:
+        ValueError: There isn't exactly one.
+    """
+    jobs: dict[str, dict[str, Any]] = yaml.safe_load(workflow)["jobs"]
+    if len(jobs) != 1:
+        msg = (
+            f"The {side.display_name} workflow has these jobs: {', '.join(jobs)}. "
+            "A folder can hold one."
+        )
+        raise ValueError(msg)
+    return next(iter(jobs.values()))
 
 
 def _side_job(side: Side, job: Mapping[str, Any]) -> dict[str, Any]:

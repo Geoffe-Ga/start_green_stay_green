@@ -253,14 +253,17 @@ Changed entry says otherwise, it describes what 1.1.0 generates.
 - **Project names such as `3dprinter` or `class`** now give a package
   name that Python and Swift accept, and a two-language project's setup
   steps name the scripts that exist.
+- **A new project's review bot reviews the right pull request.** The
+  workflow never said which one to read, so with several open the bot
+  could review and comment on another. It now gives the number (#708).
 
 ### Internal
 
 - **`scripts/first_run.py`** generates a project, makes its first commit
   and runs every step of the CI workflow the project ships with.
   `.github/workflows/first-run.yml` does the same on GitHub's own runners
-  for each language whose first run is green, on every pull request that
-  can change a generated project and once a week.
+  for every supported language, on each pull request that can change a
+  generated project and once a week.
 
 ## 1.0.0 — 2026-05-10
 
