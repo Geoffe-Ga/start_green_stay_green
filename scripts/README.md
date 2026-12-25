@@ -121,6 +121,20 @@ Run mutation tests with score validation.
 
 ---
 
+### 4b. verify-package.sh - Package Check
+
+Build the package and prove that a clean **pipx** install works.
+
+```bash
+./scripts/verify-package.sh                  # Build, install, green init for every language
+./scripts/verify-package.sh --out-dir dist   # Also keep the sdist and wheel
+./scripts/verify-package.sh --tag v1.2.3     # Also require that version (release workflow)
+```
+
+**Tools**: pipx, build, twine
+
+---
+
 ### 5. security.sh - Security Checks
 
 Run **Bandit** and **Safety** for security vulnerabilities.
