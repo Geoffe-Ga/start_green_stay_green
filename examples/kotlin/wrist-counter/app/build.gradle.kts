@@ -44,6 +44,19 @@ dependencyLocking {
     lockFile = layout.buildDirectory.file("gradle.lockfile")
 }
 
+// Android lint's own classpath asks for versions with known CVEs. These
+// are build tools and never ship in the app.
+configurations.matching { it.name == "androidLintTool" }.configureEach {
+    resolutionStrategy.force(
+        "com.google.guava:guava:33.8.0-jre",
+        "org.apache.commons:commons-lang3:3.22.0",
+        "org.apache.httpcomponents:httpclient:4.5.14",
+        "org.bouncycastle:bcpkix-jdk18on:1.87",
+        "org.bouncycastle:bcprov-jdk18on:1.87",
+        "org.bouncycastle:bcutil-jdk18on:1.87",
+    )
+}
+
 // Coverage gate: scripts/test.sh --coverage runs koverVerifyDebug, which
 // fails the build when debug-variant line coverage drops below 90%. This
 // block is the single source of truth for the bound.

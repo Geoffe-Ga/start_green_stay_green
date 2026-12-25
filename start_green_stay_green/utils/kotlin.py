@@ -50,3 +50,13 @@ KONSIST_VERSION = "0.18.1"
 # tool is installed separately and every machine runs the same version.
 KTLINT_VERSION = "1.8.0"
 DETEKT_VERSION = "1.23.8"
+# Android lint 9.5 still resolves older versions of these, each with a
+# known CVE. Drop an entry once AGP asks for a fixed version itself.
+LINT_TOOL_FIXES = (
+    "com.google.guava:guava:33.8.0-jre",
+    "org.apache.commons:commons-lang3:3.22.0",
+    "org.apache.httpcomponents:httpclient:4.5.14",
+    "org.bouncycastle:bcpkix-jdk18on:1.87",
+    "org.bouncycastle:bcprov-jdk18on:1.87",
+    "org.bouncycastle:bcutil-jdk18on:1.87",
+)

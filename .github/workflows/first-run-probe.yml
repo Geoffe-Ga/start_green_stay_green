@@ -63,14 +63,6 @@ jobs:
         run: '"$RUNNER_TEMP/v/bin/python" "$RUNNER_TEMP/sgsg/scripts/first_run.py" verify "$LANGUAGE"'
         env:
           LANGUAGE: ${{ matrix.language }}
-      - name: Where the flagged packages come from
+      - name: Android lint still runs with the forced versions
         if: always() && matrix.language == 'kotlin' && matrix.job == 'quality'
-        run: |
-          grep -E "bouncycastle|httpclient|commons-lang3|guava:guava" app/build/gradle.lockfile || true
-          PATH="/opt/gradle-9.6.0/bin:$PATH"
-          for p in org.bouncycastle:bcprov-jdk18on org.apache.commons:commons-lang3 com.google.guava:guava org.apache.httpcomponents:httpclient; do
-            for c in debugUnitTestRuntimeClasspath $(grep "^$p:" app/build/gradle.lockfile | sed 's/.*=//' | tr ',' '\n' | head -2); do
-              echo "### $p in $c"; gradle -q :app:dependencyInsight --dependency "$p" --configuration "$c" | head -60
-            done
-          done
-          find app/build/reports/kover app/build/test-results -type f | head; cat app/build/reports/kover/*.xml | tail -c 1200
+        run: /opt/gradle-9.6.0/bin/gradle -q :app:lintDebug && ls app/build/reports

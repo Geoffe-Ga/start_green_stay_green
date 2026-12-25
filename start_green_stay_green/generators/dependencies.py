@@ -52,6 +52,7 @@ from start_green_stay_green.utils.kotlin import KONSIST_VERSION
 from start_green_stay_green.utils.kotlin import KOTLIN_VERSION
 from start_green_stay_green.utils.kotlin import KOVER_VERSION
 from start_green_stay_green.utils.kotlin import KTLINT_VERSION
+from start_green_stay_green.utils.kotlin import LINT_TOOL_FIXES
 from start_green_stay_green.utils.kotlin import ROBOLECTRIC_VERSION
 from start_green_stay_green.utils.kotlin import TARGET_SDK
 from start_green_stay_green.utils.kotlin import WEAR_COMPOSE_VERSION
@@ -1194,6 +1195,7 @@ kotlin.code.style=official
             generated architecture test (#357).
         """
         namespace = android_package(self.config.package_name)
+        lint_fixes = "\n".join(f'        "{fix}",' for fix in LINT_TOOL_FIXES)
         return f"""// Android application module for the Wear OS app.
 plugins {{
     id("com.android.application")
@@ -1238,6 +1240,14 @@ dependencyLocking {{
     lockAllConfigurations()
     lockMode = LockMode.LENIENT
     lockFile = layout.buildDirectory.file("gradle.lockfile")
+}}
+
+// Android lint's own classpath asks for versions with known CVEs. These
+// are build tools and never ship in the app.
+configurations.matching {{ it.name == "androidLintTool" }}.configureEach {{
+    resolutionStrategy.force(
+{lint_fixes}
+    )
 }}
 
 // Coverage gate: scripts/test.sh --coverage runs koverVerifyDebug, which

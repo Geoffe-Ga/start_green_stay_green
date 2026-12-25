@@ -42,6 +42,7 @@ from start_green_stay_green.utils.kotlin import KONSIST_VERSION
 from start_green_stay_green.utils.kotlin import KOTLIN_VERSION
 from start_green_stay_green.utils.kotlin import KOVER_VERSION
 from start_green_stay_green.utils.kotlin import KTLINT_VERSION
+from start_green_stay_green.utils.kotlin import LINT_TOOL_FIXES
 from start_green_stay_green.utils.kotlin import ROBOLECTRIC_VERSION
 from start_green_stay_green.utils.ruby import BUNDLER_AUDIT_VERSION
 from start_green_stay_green.utils.ruby import PACKWERK_VERSION
@@ -631,6 +632,17 @@ class TestKotlinDependencies:
             content = files["app/build.gradle.kts"].read_text()
             assert "lockAllConfigurations()" in content
             assert 'layout.buildDirectory.file("gradle.lockfile")' in content
+
+    def test_app_module_replaces_lint_tools_with_known_cves(self) -> None:
+        """Only Android lint's classpath is forced, never the app's."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = self._generate(tmpdir)
+
+            content = files["app/build.gradle.kts"].read_text()
+            forced = content.split('"androidLintTool" }')[1].split("    )\n")[0]
+            assert LINT_TOOL_FIXES
+            for fix in LINT_TOOL_FIXES:
+                assert f'"{fix}",' in forced
 
     def test_app_module_targets_wear_os(self) -> None:
         """The app module declares Wear Compose dependencies and SDK levels."""
