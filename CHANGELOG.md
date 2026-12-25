@@ -164,6 +164,9 @@ Phase 6 follow-ups in progress (issues #316–#319).
   - Java and Kotlin package names drop separators
     (`com.example.wristtimer`, not `com.example.wrist_timer`), because
     both languages' style checks reject underscores there.
+  - Java and Kotlin projects download from Google's copy of Maven Central
+    first and from Central itself second. Central answers "429 Too Many
+    Requests" to GitHub's shared runners, which could fail a first run.
 
 ### Fixed
 

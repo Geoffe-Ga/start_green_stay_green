@@ -31,6 +31,7 @@ from start_green_stay_green.utils.java import GOOGLE_JAVA_FORMAT_VERSION
 from start_green_stay_green.utils.java import JACOCO_VERSION
 from start_green_stay_green.utils.java import JAVA_RELEASE
 from start_green_stay_green.utils.java import JUNIT4_VERSION
+from start_green_stay_green.utils.java import MAVEN_CENTRAL_MIRROR
 from start_green_stay_green.utils.java import PMD_PLUGIN_VERSION
 from start_green_stay_green.utils.java import SPOTBUGS_PLUGIN_VERSION
 from start_green_stay_green.utils.java import SPOTLESS_PLUGIN_VERSION
@@ -648,6 +649,33 @@ class TestKotlinDependencies:
             assert "google()" in content
             assert "mavenCentral()" in content
 
+    def test_settings_download_from_the_mirror_before_maven_central(self) -> None:
+        """Maven Central rate-limits shared CI machines; it is the fallback.
+
+        Gradle asks repositories in order and moves on only when one lacks
+        a file, so the order is what keeps a 429 out of the build.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            content = self._generate(tmpdir)["settings.gradle.kts"].read_text()
+
+            plugins, dependencies = content.split("dependencyResolutionManagement")
+            for block in (plugins, dependencies):
+                mirror = block.index(f'maven("{MAVEN_CENTRAL_MIRROR}")')
+                assert block.index("google()") < mirror < block.index("mavenCentral()")
+            assert plugins.index("mavenCentral()") < plugins.index(
+                "gradlePluginPortal()"
+            )
+
+    def test_robolectric_downloads_android_from_the_mirror(self) -> None:
+        """Robolectric fetches Android itself, past Gradle's repositories."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            content = self._generate(tmpdir)["app/build.gradle.kts"].read_text()
+
+            assert (
+                'it.systemProperty("robolectric.dependency.repo.url", '
+                f'"{MAVEN_CENTRAL_MIRROR}")'
+            ) in " ".join(content.split()).replace("( ", "(").replace(", )", ")")
+
     def test_settings_documents_missing_gradle_wrapper(self) -> None:
         """The wrapper jar is a binary and is not generated; that is disclosed."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -950,6 +978,21 @@ class TestJavaDependencies:
             assert "<includeTestScope>true</includeTestScope>" in content
             # security.sh hands osv-scanner target/bom.json.
             assert "<outputFormat>json</outputFormat>" in content
+
+    def test_pom_downloads_from_the_mirror_before_maven_central(self) -> None:
+        """Both the plugins and the libraries, with Central left in place.
+
+        Maven asks a pom's own repositories first and then Central, unless
+        the pom takes over the id "central".
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = DefusedElementTree.fromstring(self._pom(tmpdir))
+        for path in ("repositories/repository", "pluginRepositories/pluginRepository"):
+            names = "/".join(f"{{*}}{name}" for name in path.split("/"))
+            (repository,) = root.findall(names)
+            assert repository.findtext("{*}url") == MAVEN_CENTRAL_MIRROR
+            assert repository.findtext("{*}id") != "central"
+            assert repository.findtext("{*}snapshots/{*}enabled") == "false"
 
     def test_pom_pins_the_formatter(self) -> None:
         """Spotless and google-java-format come from Maven, both pinned."""

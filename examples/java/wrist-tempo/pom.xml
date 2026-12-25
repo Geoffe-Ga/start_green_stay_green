@@ -30,6 +30,29 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
+    <!-- Maven Central turns busy networks away (HTTP 429), and GitHub's
+         shared runners are one. Maven asks Google's copy first, then
+         Central, which every pom has built in, for files the copy
+         doesn't have yet. -->
+    <repositories>
+        <repository>
+            <id>google-maven-central</id>
+            <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+    <pluginRepositories>
+        <pluginRepository>
+            <id>google-maven-central</id>
+            <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </pluginRepository>
+    </pluginRepositories>
+
     <dependencies>
         <!-- JUnit 4: the Android-ecosystem unit-test convention. -->
         <dependency>

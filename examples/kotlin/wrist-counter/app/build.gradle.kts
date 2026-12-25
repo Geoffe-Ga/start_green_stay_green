@@ -32,6 +32,14 @@ android {
     testOptions {
         // Robolectric needs the merged resources to start the activity.
         unitTests.isIncludeAndroidResources = true
+        // It downloads Android itself, past the repositories in
+        // settings.gradle.kts, so it needs the address of Google's copy.
+        unitTests.all {
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2/",
+            )
+        }
     }
 }
 

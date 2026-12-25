@@ -34,6 +34,7 @@ from start_green_stay_green.utils.java import GOOGLE_JAVA_FORMAT_VERSION
 from start_green_stay_green.utils.java import JACOCO_VERSION
 from start_green_stay_green.utils.java import JAVA_RELEASE
 from start_green_stay_green.utils.java import JUNIT4_VERSION
+from start_green_stay_green.utils.java import MAVEN_CENTRAL_MIRROR
 from start_green_stay_green.utils.java import MAVEN_COMPILER_PLUGIN_VERSION
 from start_green_stay_green.utils.java import PMD_PLUGIN_VERSION
 from start_green_stay_green.utils.java import SPOTBUGS_PLUGIN_VERSION
@@ -600,6 +601,29 @@ Wear OS app</description>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
+    <!-- Maven Central turns busy networks away (HTTP 429), and GitHub's
+         shared runners are one. Maven asks Google's copy first, then
+         Central, which every pom has built in, for files the copy
+         doesn't have yet. -->
+    <repositories>
+        <repository>
+            <id>google-maven-central</id>
+            <url>{MAVEN_CENTRAL_MIRROR}</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+    <pluginRepositories>
+        <pluginRepository>
+            <id>google-maven-central</id>
+            <url>{MAVEN_CENTRAL_MIRROR}</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </pluginRepository>
+    </pluginRepositories>
+
     <dependencies>
         <!-- JUnit 4: the Android-ecosystem unit-test convention. -->
         <dependency>
@@ -1027,9 +1051,14 @@ package_swift` helper so the structure and dependency generators emit an
 // is NOT generated — binary artifacts do not belong in a generator.
 // With a local Gradle install, create it once via:
 //   gradle wrapper --gradle-version {GRADLE_WRAPPER_VERSION}
+//
+// Maven Central turns busy networks away (HTTP 429), and GitHub's shared
+// runners are one. Google's copy comes first, so a build asks Central only
+// for files the copy doesn't have yet.
 pluginManagement {{
     repositories {{
         google()
+        maven("{MAVEN_CENTRAL_MIRROR}")
         mavenCentral()
         gradlePluginPortal()
     }}
@@ -1039,6 +1068,7 @@ dependencyResolutionManagement {{
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {{
         google()
+        maven("{MAVEN_CENTRAL_MIRROR}")
         mavenCentral()
     }}
 }}
@@ -1170,6 +1200,14 @@ android {{
     testOptions {{
         // Robolectric needs the merged resources to start the activity.
         unitTests.isIncludeAndroidResources = true
+        // It downloads Android itself, past the repositories in
+        // settings.gradle.kts, so it needs the address of Google's copy.
+        unitTests.all {{
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                "{MAVEN_CENTRAL_MIRROR}",
+            )
+        }}
     }}
 }}
 
