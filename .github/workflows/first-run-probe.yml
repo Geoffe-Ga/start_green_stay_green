@@ -56,6 +56,13 @@ jobs:
           MATRIX: ${{ matrix.matrix }}
       - name: Run the project's own CI steps
         uses: ./.git/first-run
+      - name: Both commands again in the same folder, as a developer runs them
+        if: matrix.job == 'quality'
+        run: |
+          pipx install pre-commit
+          pre-commit run --all-files --show-diff-on-failure
+          ./scripts/check-all.sh
+          pre-commit run --all-files --show-diff-on-failure
       - name: Tree must be clean
         if: always()
         run: '"$RUNNER_TEMP/v/bin/python" "$RUNNER_TEMP/sgsg/scripts/first_run.py" verify "$LANGUAGE"'
