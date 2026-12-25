@@ -49,6 +49,9 @@ import re
 
 import yaml
 
+#: Job the leg waits for in a workflow for one language.
+_QUALITY_JOB_ID = "quality"
+
 #: Job id of the opt-in Windows leg inside the generated workflow.
 WINDOWS_JOB_ID = "quality-windows"
 
@@ -175,7 +178,7 @@ _JOB_HEADER = f"""\
   {WINDOWS_JOB_ID}:
     name: Quality Gates (Windows)
     runs-on: windows-latest
-    needs: quality
+    needs: {_QUALITY_JOB_ID}
     # Cap a hung Windows runner well above a healthy gate runtime.
     timeout-minutes: 30
 """
@@ -286,7 +289,37 @@ def _adopt_action_pins(job_block: str, workflow_yaml: str) -> str:
     )
 
 
-def append_windows_job(workflow_yaml: str, language: str) -> str:
+def _check_attached(parsed: object, needs: str) -> None:
+    """Check that the leg is one of the workflow's jobs, and can start.
+
+    Args:
+        parsed: The parsed workflow.
+        needs: Id of the job the leg waits for.
+
+    Raises:
+        ValueError: If the leg isn't under ``jobs``, or waits for a job
+            that isn't there.
+    """
+    jobs = parsed.get("jobs") if isinstance(parsed, dict) else None
+    if not isinstance(jobs, dict) or WINDOWS_JOB_ID not in jobs:
+        msg = (
+            "could not attach the Windows CI leg under the workflow's "
+            "'jobs' mapping; 'jobs' must be the final top-level key"
+        )
+        raise ValueError(msg)
+    if needs not in jobs:
+        # GitHub would refuse the whole file, so no job at all would run.
+        msg = f"the Windows CI leg waits for '{needs}', which isn't in the workflow"
+        raise ValueError(msg)
+
+
+def append_windows_job(
+    workflow_yaml: str,
+    language: str,
+    *,
+    needs: str = _QUALITY_JOB_ID,
+    scripts_dir: str = "scripts",
+) -> str:
     """Append the Windows leg to a rendered workflow's jobs mapping.
 
     Relies on ``jobs`` being the final top-level key of the workflow —
@@ -298,15 +331,21 @@ def append_windows_job(workflow_yaml: str, language: str) -> str:
         workflow_yaml: Complete rendered workflow YAML.
         language: Generated project's language; must be in
             :data:`WINDOWS_CI_LANGUAGES`.
+        needs: Id of the Linux job this one waits for.
+        scripts_dir: Folder holding the language's gate scripts.
 
     Returns:
         The workflow YAML with the ``quality-windows`` job appended.
 
     Raises:
-        ValueError: If the language is unsupported, or the appended job
-            did not attach under the ``jobs`` mapping.
+        ValueError: If the language is unsupported, the appended job
+            did not attach under the ``jobs`` mapping, or the workflow has
+            no job called ``needs``.
     """
     job_block = _adopt_action_pins(render_windows_job(language), workflow_yaml)
+    job_block = job_block.replace(
+        f"    needs: {_QUALITY_JOB_ID}\n", f"    needs: {needs}\n"
+    ).replace("run: bash scripts/", f"run: bash {scripts_dir}/")
     merged = workflow_yaml.rstrip("\n") + "\n\n" + job_block
 
     try:
@@ -315,11 +354,5 @@ def append_windows_job(workflow_yaml: str, language: str) -> str:
     except yaml.YAMLError as e:
         msg = f"appending the Windows CI leg produced invalid YAML: {e}"
         raise ValueError(msg) from e
-    jobs = parsed.get("jobs") if isinstance(parsed, dict) else None
-    if not isinstance(jobs, dict) or WINDOWS_JOB_ID not in jobs:
-        msg = (
-            "could not attach the Windows CI leg under the workflow's "
-            "'jobs' mapping; 'jobs' must be the final top-level key"
-        )
-        raise ValueError(msg)
+    _check_attached(parsed, needs)
     return merged

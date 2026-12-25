@@ -159,14 +159,17 @@ class TestInit:
             assert f"./scripts/{language}/mutation.sh" in weekly
         assert "Warning" not in output
 
-    def test_the_windows_job_finds_the_first_languages_scripts(
+    def test_the_windows_job_waits_for_and_runs_the_first_languages_checks(
         self, tmp_path: Path
     ) -> None:
         workflows, _ = _init(tmp_path, "-l", "go", "-l", "ruby", "--windows-ci")
 
-        ci = (workflows / "ci.yml").read_text(encoding="utf-8")
-        assert "quality-windows" in _jobs(ci)
-        assert "bash scripts/go/test.sh" in ci
+        jobs = _jobs((workflows / "ci.yml").read_text(encoding="utf-8"))
+        windows = jobs["quality-windows"]
+        # GitHub refuses the whole file when a job waits for one that isn't there.
+        assert windows["needs"] == "quality-go"
+        assert windows["needs"] in jobs
+        assert windows["steps"][-1]["run"] == "bash scripts/go/test.sh"
 
     def test_languages_without_a_shared_runner_are_pointed_out(
         self, tmp_path: Path
