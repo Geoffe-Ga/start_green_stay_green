@@ -121,6 +121,9 @@ class Job:
 def generate(language: str, destination: Path) -> Path:
     """Generate a project with the real CLI and make its first commit.
 
+    The optional extras are switched on: they only add files, so whatever is
+    green with them is green without.
+
     Args:
         language: Language to generate.
         destination: Empty folder to generate into.
@@ -131,6 +134,7 @@ def generate(language: str, destination: Path) -> Path:
     command = [sys.executable, "-m", "start_green_stay_green.cli", "init"]
     command += ["--project-name", PROJECT_NAME, "--language", language]
     command += ["--output-dir", str(destination), "--offline", "--no-interactive"]
+    command += ["--enable-live-dashboard", "--with-ralph-loop"]
     environment = os.environ | {"PYTHONPATH": str(ROOT)}
     subprocess.run(command, check=True, env=environment, stdout=subprocess.DEVNULL)
     project = destination / PROJECT_NAME

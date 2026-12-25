@@ -234,6 +234,11 @@ class TestGeneratedProject:
             first_run.prepare("ruby", "quality", {"ruby-version": "4.0"}, workspace)
 
 
+def test_optional_extras_are_checked_too(workspace: Path) -> None:
+    assert (workspace / "docs" / "metrics.json").is_file()
+    assert (workspace / "scripts" / "ralph" / "fleet.sh").is_file()
+
+
 def test_plan_prints_one_entry_per_job(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

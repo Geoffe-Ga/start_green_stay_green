@@ -766,7 +766,7 @@ class MetricsCollector:
         }
 
         output_file.parent.mkdir(parents=True, exist_ok=True)
-        output_file.write_text(json.dumps(metrics_data, indent=2))
+        output_file.write_text(json.dumps(metrics_data, indent=2) + "\n")
         print(f"✓ Generated {output_file}")
 
 

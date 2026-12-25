@@ -1745,7 +1745,7 @@ def _write_initial_metrics_json(
         },
     }
     (docs_dir / "metrics.json").write_text(
-        json.dumps(initial_metrics, indent=2),
+        json.dumps(initial_metrics, indent=2) + "\n",
         encoding="utf-8",
     )
 

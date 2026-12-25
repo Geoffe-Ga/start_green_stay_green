@@ -287,9 +287,12 @@ optional-dependencies.dev = {{ file = ["requirements-dev.txt"] }}
 line-length = 88
 target-version = ["py311", "py312", "py313"]
 include = '\\.pyi?$'
+# Files that came with the project's tooling, not code of this project
+extend-exclude = '^/(\\.claude/|scripts/collect_metrics\\.py$)'
 
 [tool.isort]
 profile = "black"
+extend_skip = [".claude", "scripts/collect_metrics.py"]
 line_length = 88
 multi_line_output = 3
 include_trailing_comma = true
@@ -370,6 +373,7 @@ min_confidence = 80
 [tool.ruff]
 line-length = 88
 target-version = "py311"
+extend-exclude = [".claude", "scripts/collect_metrics.py"]
 
 [tool.ruff.lint]
 select = [

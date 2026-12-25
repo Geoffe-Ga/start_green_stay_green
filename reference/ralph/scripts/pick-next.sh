@@ -85,7 +85,7 @@ RESPECT_EPICS="${RALPH_RESPECT_EPICS:-1}"
 # specified scan/feature issues are picked), set RALPH_REQUIRE_LABELS=agent-ready.
 # It is left empty by default to avoid starving an existing unlabeled backlog.
 DEFAULT_RANK="${RALPH_DEFAULT_PRIORITY_RANK:-1}"
-if ! printf '%s' "$DEFAULT_RANK" | grep -qE '^[0-9]+$'; then
+if ! [[ "$DEFAULT_RANK" =~ ^[0-9]+$ ]]; then
   DEFAULT_RANK=1
 fi
 
@@ -232,8 +232,8 @@ conflicts_with_active() {
         local a_epics
         a_epics="$(epic_labels "${ACTIVE_LABELS[$a]:-}")"
         [[ -n "$a_epics" ]] || continue
-        if comm -12 <(printf '%s\n' "$cand_epics") <(printf '%s\n' "$a_epics") \
-          | grep -q .; then
+        if [[ -n "$(comm -12 <(printf '%s\n' "$cand_epics") \
+          <(printf '%s\n' "$a_epics"))" ]]; then
           return 0
         fi
       done <<<"$active"
