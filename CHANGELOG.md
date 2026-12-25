@@ -11,6 +11,19 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Fixed
+
+- **`iteration-trigger.yml` reads the review's real verdict.** It used
+  to search the whole review body for "CHANGES_REQUESTED" and then
+  "LGTM", so a COMMENTS review that mentioned LGTM was announced as
+  "cleared to squash merge", and an LGTM review that mentioned
+  CHANGES_REQUESTED as needing changes. It now reads only the
+  `## Verdict:` line, only from the accounts the review workflow posts
+  as, never from its own summaries, and only when the review is newer
+  than the head commit. A COMMENTS verdict is cleared only once its
+  follow-ups are filed. `pr-ready.sh` likewise ignores the trigger's
+  summary comments, which echo the verdict and could stand in for it.
+
 ## [1.1.0] — 2026-12-25
 
 The first version on PyPI: `pipx install start-green-stay-green`.
