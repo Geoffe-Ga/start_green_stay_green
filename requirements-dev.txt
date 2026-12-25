@@ -7,14 +7,14 @@
 
 # AI provider SDKs — optional runtime extras (#383, #385), but required
 # for the test suite and local AI features, so always installed in dev.
-anthropic>=0.18.0,<1.0.0
-openai>=2.0.0,<3.0.0
+anthropic>=0.18.0,<2.0.0
+openai>=2.0.0,<4.0.0
 
 # Linting and formatting. Pinned exactly: with a range, a cold cache pulls a
 # newer linter with new rules, and CI turns red without a change (#634).
 ruff==0.17.8
 black==26.10.1
-isort>=5.13.0,<9.0.0
+isort>=5.13.0,<10.0.0
 mypy==2.5.0
 pylint==4.2.1
 prospector>=1.10.0,<2.0.0
