@@ -407,7 +407,8 @@ skips = ["B101"]  # Skip assert_used in tests
 [tool.mutmut]
 paths_to_mutate = "{self.config.package_name}/"
 backup = false
-runner = "python -m pytest --exitfirst --quiet --tb=no"
+# --no-cov: a change that only lowers coverage must not count as caught.
+runner = "python -m pytest --exitfirst --quiet --tb=no --no-cov"
 tests_dir = "tests/"
 """
 

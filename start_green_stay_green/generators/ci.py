@@ -362,6 +362,45 @@ class CIGenerator(BaseGenerator):
             )
             raise FileNotFoundError(msg)
 
+        return self._maybe_append_windows_leg(
+            self._validate_and_parse(
+                self._render(template_path, project_name, scripts_dir)
+            ),
+            windows_ci=windows_ci,
+        )
+
+    def generate_mutation_workflow(self, *, scripts_dir: str = "scripts") -> str | None:
+        """Render the scheduled mutation-test workflow, where there is one.
+
+        Languages with a ``reference/ci/<language>-mutation.yml`` run
+        mutation tests weekly and by hand, outside the workflow that every
+        push waits for.
+
+        Args:
+            scripts_dir: Folder holding the gate scripts, as in
+                :meth:`generate_workflow`.
+
+        Returns:
+            The workflow YAML, or ``None`` if the language has no such file.
+        """
+        template_path = self.reference_dir / f"{self.language}-mutation.yml"
+        if not template_path.exists():
+            return None
+        return self._render(template_path, self.project_name, scripts_dir)
+
+    def _render(
+        self, template_path: Path, project_name: str | None, scripts_dir: str
+    ) -> str:
+        """Fill the placeholders of one reference workflow.
+
+        Args:
+            template_path: The reference YAML to render.
+            project_name: The app's name, or ``None`` when there is none.
+            scripts_dir: Folder holding the gate scripts.
+
+        Returns:
+            The rendered YAML text.
+        """
         raw = template_path.read_text(encoding="utf-8")
 
         # The reference YAMLs already contain GitHub Actions ``${{ }}``
@@ -386,20 +425,12 @@ class CIGenerator(BaseGenerator):
         # baked into the output. ``StrictUndefined`` makes any *other*
         # placeholder added later but not passed here raise loudly at
         # render time instead of silently emitting the empty string.
-        rendered = (
-            env.from_string(raw)
-            .render(
-                project_name=project_name or "",
-                language=self.language,
-                pre_commit_version=PRE_COMMIT_VERSION,
-            )
-            .replace("./scripts/", f"./{scripts_dir}/")
+        text = env.from_string(raw).render(
+            project_name=project_name or "",
+            language=self.language,
+            pre_commit_version=PRE_COMMIT_VERSION,
         )
-
-        return self._maybe_append_windows_leg(
-            self._validate_and_parse(rendered),
-            windows_ci=windows_ci,
-        )
+        return text.replace("./scripts/", f"./{scripts_dir}/")
 
     def _maybe_append_windows_leg(
         self,

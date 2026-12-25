@@ -1512,6 +1512,29 @@ class TestCIGeneratorTemplatePath:
         assert "None" not in workflow.content
         assert "name: CI\n" in workflow.content
 
+    @pytest.mark.parametrize("language", ["python", "typescript"])
+    def test_mutation_tests_run_weekly_and_by_hand(self, language: str) -> None:
+        """They are too slow for a push, so no push or pull request starts them."""
+        generator = CIGenerator(language=language, project_name="my-cool-app")
+
+        content = generator.generate_mutation_workflow(scripts_dir="scripts/x")
+
+        assert content is not None
+        workflow = yaml.safe_load(content)
+        # YAML 1.1 reads the bare key ``on`` as True.
+        assert workflow[True] == {
+            "schedule": [{"cron": "17 9 * * 1"}],
+            "workflow_dispatch": None,
+        }
+        steps = workflow["jobs"]["mutation"]["steps"]
+        assert steps[-1]["run"] == "./scripts/x/mutation.sh"
+
+    def test_languages_without_a_mutation_workflow_get_none(self) -> None:
+        """Go keeps its mutation step in ci.yml, so it gets no second file."""
+        generator = CIGenerator(language="go", project_name="my-cool-app")
+
+        assert generator.generate_mutation_workflow() is None
+
     def test_python_workflow_needs_nothing_from_sgsg(self) -> None:
         """No step imports sgsg, or uploads with a token nobody has."""
         generator = CIGenerator(language="python", project_name="my-cool-app")
@@ -2567,7 +2590,7 @@ class TestScriptsLocation:
 
     @pytest.mark.parametrize("language", ["python", "typescript", "ruby"])
     def test_ci_calls_the_scripts_where_they_were_written(self, language: str) -> None:
-        """Every script path moves, the scheduled job's included."""
+        """Every script path moves."""
         generator = CIGenerator(language=language, project_name="demo")
         nested = f"scripts/{language}"
 
@@ -2575,4 +2598,3 @@ class TestScriptsLocation:
 
         assert f"./{nested}/check-all.sh" in content
         assert "./scripts/check-all.sh" not in content
-        assert "./scripts/mutation.sh" not in content

@@ -22,6 +22,22 @@ if TYPE_CHECKING:
     from start_green_stay_green.utils.file_writer import FileWriter
 
 
+#: Prints mutmut's totals from its cache, in the order mutation.sh reads
+#: them. The query is a constant: no part of it comes from the project.
+_MUTATION_COUNTS = """\
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+statuses = ("ok_killed", "bad_survived", "ok_suspicious", "bad_timeout", "untested")
+cache = Path(".mutmut-cache").resolve().as_uri() + "?mode=ro"
+with closing(sqlite3.connect(cache, uri=True)) as connection:
+    query = "SELECT status, COUNT(*) FROM Mutant GROUP BY status"
+    counts = dict(connection.execute(query))
+print(*(counts.get(status, 0) for status in statuses))
+"""
+
+
 @dataclass(frozen=True)
 class ScriptConfig:
     """Configuration for script generation.
@@ -1896,13 +1912,15 @@ echo "=== Running Mutation Tests ==="
 echo "Minimum required score: ${{MIN_SCORE}}%"
 echo ""
 
-# The exit code is a bit field: 1 means mutmut itself failed (the tests don't
-# pass unmutated, say). The other bits report mutants, which the score covers.
+# Start clean. mutmut remembers a mutant as killed even after the test that
+# killed it is gone.
+rm -f .mutmut-cache
+
+# With --CI, mutmut exits non-zero only when it couldn't do its job, for
+# example because the tests fail before anything is changed.
 echo "Running mutmut (this may take several minutes)..."
-RUN_EXIT=0
-mutmut run 2>&1 || RUN_EXIT=$?
-if (( RUN_EXIT & 1 )); then
-    echo "✗ Mutmut could not run (exit $RUN_EXIT)" >&2
+if ! mutmut run --CI --no-progress; then
+    echo "Error: mutmut stopped before it finished, so there is no score" >&2
     exit 2
 fi
 
@@ -1911,26 +1929,28 @@ echo "=== Mutation Test Results ==="
 mutmut results
 echo ""
 
-# `mutmut results` never lists killed mutants, so count the ids instead
-count_mutants() {{
-    mutmut result-ids "$1" | wc -w | tr -d ' '
-}}
-KILLED=$(count_mutants killed)
-SURVIVED=$(count_mutants survived)
-SUSPICIOUS=$(count_mutants suspicious)
-TIMEOUT=$(count_mutants timeout)
+# mutmut prints no totals, so count them in its cache.
+COUNTS="$(python - << 'PYTHON' | tr -d '\\r'
+{_MUTATION_COUNTS}PYTHON
+)" || {{ echo "Error: could not read mutmut's cache" >&2; exit 2; }}
+read -r KILLED SURVIVED SUSPICIOUS TIMEOUT UNTESTED <<< "$COUNTS"
+
+if [ "$UNTESTED" -gt 0 ]; then
+    echo "Error: $UNTESTED mutants were never tested, so there is no score" >&2
+    exit 2
+fi
 
 # Calculate total and score
 TOTAL=$((KILLED + SURVIVED + SUSPICIOUS + TIMEOUT))
 
 if [ "$TOTAL" -eq 0 ]; then
-    echo "✗ No mutants were generated, so there is no score to check" >&2
-    echo "Is there code in {package_name}/, and does [tool.mutmut] name it?" >&2
+    echo "Error: no mutants ran, so there is no score. Check that" >&2
+    echo "{package_name}/ holds code and that [tool.mutmut] points at it" >&2
     exit 2
 fi
 
-# A mutant that hangs the tests is caught too, so timeouts count as killed
-SCORE=$(awk "BEGIN {{printf \\"%.1f\\", (($KILLED + $TIMEOUT) / $TOTAL) * 100}}")
+# Calculate mutation score (killed / total * 100)
+SCORE=$(awk "BEGIN {{printf \\"%.1f\\", ($KILLED / $TOTAL) * 100}}")
 
 echo "=== Mutation Score ==="
 echo "Killed:      $KILLED"
@@ -1969,7 +1989,7 @@ else
 
     if [ "$SURVIVED" -gt 0 ]; then
         echo "Surviving mutants:" >&2
-        mutmut show 1 2>&1 | head -20 || true
+        mutmut show all 2>&1 | head -60 || true
     fi
 
     exit 1
