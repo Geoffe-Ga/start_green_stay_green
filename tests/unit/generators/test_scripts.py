@@ -2460,7 +2460,7 @@ class TestPythonMutationScript:
             content = scripts["mutation.sh"].read_text()
             assert "mutmut run" in content
             assert "mutmut results" in content
-            assert "mutmut junitxml" in content
+            assert "mutmut result-ids" in content
 
     def test_mutation_script_has_80_percent_threshold(self) -> None:
         """Test mutation.sh has MIN_SCORE=80 (MAXIMUM QUALITY standard).
@@ -3573,6 +3573,64 @@ class TestMultiLanguageMutationScripts:
 
             assert result.returncode == 2
             assert "--min-score needs a number" in result.stderr
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs a POSIX script")
+class TestPythonMutationScore:
+    """mutation.sh reads mutmut's real output (#529)."""
+
+    @staticmethod
+    def _run(
+        tmp_path: Path, *, run_exit: int = 0, **ids: str
+    ) -> subprocess.CompletedProcess[str]:
+        """Run the generated script against a mutmut that reports ``ids``."""
+        config = ScriptConfig(language="python", package_name="demo")
+        generator = ScriptsGenerator(tmp_path / "scripts", config)
+        script = generator.generate()["mutation.sh"]
+        tools = tmp_path / "tools"
+        tools.mkdir()
+        cases = "".join(f"  {name}) echo '{found}';;\n" for name, found in ids.items())
+        stub = tools / "mutmut"
+        stub.write_text(
+            "#!/usr/bin/env bash\n"
+            f'[ "$1" = run ] && exit {run_exit}\n'
+            f'[ "$1" = result-ids ] || exit 0\ncase "$2" in\n{cases}esac\n'
+        )
+        stub.chmod(0o755)
+        return subprocess.run(  # noqa: S603  # the script just generated
+            [str(script)],
+            env={"PATH": f"{tools}:/usr/bin:/bin"},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_enough_killed_mutants_pass(self, tmp_path: Path) -> None:
+        """Four of five is exactly the 80% floor; a hang counts as caught."""
+        result = self._run(
+            tmp_path, run_exit=6, killed="1 2 3", timeout="4", survived="5"
+        )
+
+        assert result.returncode == 0, result.stderr
+        assert "Mutation Score: 80.0%" in result.stdout
+
+    def test_surviving_mutants_fail(self, tmp_path: Path) -> None:
+        """This used to pass, because no count was ever found."""
+        result = self._run(tmp_path, run_exit=2, killed="1", survived="2 3")
+
+        assert result.returncode == 1
+        assert "Mutation Score: 33.3%" in result.stdout
+
+    def test_no_mutants_is_an_error(self, tmp_path: Path) -> None:
+        """A run that checked nothing isn't a pass."""
+        assert self._run(tmp_path).returncode == 2
+
+    def test_mutmut_failing_to_run_is_an_error(self, tmp_path: Path) -> None:
+        """Failing tests stop mutmut before it makes a single mutant."""
+        result = self._run(tmp_path, run_exit=1, killed="1 2 3")
+
+        assert result.returncode == 2
+        assert "could not run" in result.stderr
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="runs POSIX scripts")

@@ -162,7 +162,8 @@ Phase 6 follow-ups in progress (issues #316–#319).
   vulnerabilities, and a `.gitignore`. CI runs `check-all.sh` and
   `pre-commit`, the same two commands you run, and the commit hooks call
   the project's own scripts, so every place uses one version of a tool.
-  Mutation testing moved to a weekly job.
+  Mutation testing moved to a weekly job, and the Python one now counts
+  mutants: it used to find none and pass.
 - **Project names such as `3dprinter` or `class`** now give a package
   name that Python and Swift accept, and a two-language project's setup
   steps name the scripts that exist.

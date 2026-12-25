@@ -1896,53 +1896,41 @@ echo "=== Running Mutation Tests ==="
 echo "Minimum required score: ${{MIN_SCORE}}%"
 echo ""
 
-# Run mutation tests (allow failure, we'll check score)
+# The exit code is a bit field: 1 means mutmut itself failed (the tests don't
+# pass unmutated, say). The other bits report mutants, which the score covers.
 echo "Running mutmut (this may take several minutes)..."
-if mutmut run 2>&1; then
-    echo "✓ Mutmut run completed"
-else
-    # mutmut returns non-zero if there are surviving mutants, which is expected
-    echo "Info: Mutmut run completed (some mutants may have survived)"
+RUN_EXIT=0
+mutmut run 2>&1 || RUN_EXIT=$?
+if (( RUN_EXIT & 1 )); then
+    echo "✗ Mutmut could not run (exit $RUN_EXIT)" >&2
+    exit 2
 fi
 
 echo ""
 echo "=== Mutation Test Results ==="
-
-# Get results as JSON
-if ! mutmut junitxml > /dev/null 2>&1; then
-    echo "Warning: Could not generate JUnit XML (may be empty results)" >&2
-fi
-
-# Parse mutmut results
-RESULTS=$(mutmut results)
-echo "$RESULTS"
+mutmut results
 echo ""
 
-# Extract counts from results
-KILLED=$(echo "$RESULTS" | grep -o 'Killed: [0-9]*' | \\
-    grep -o '[0-9]*$' || echo "0")
-SURVIVED=$(echo "$RESULTS" | grep -o 'Survived: [0-9]*' | \\
-    grep -o '[0-9]*$' || echo "0")
-SUSPICIOUS=$(echo "$RESULTS" | grep -o 'Suspicious: [0-9]*' | \\
-    grep -o '[0-9]*$' || echo "0")
-TIMEOUT=$(echo "$RESULTS" | grep -o 'Timeout: [0-9]*' | \\
-    grep -o '[0-9]*$' || echo "0")
+# `mutmut results` never lists killed mutants, so count the ids instead
+count_mutants() {{
+    mutmut result-ids "$1" | wc -w | tr -d ' '
+}}
+KILLED=$(count_mutants killed)
+SURVIVED=$(count_mutants survived)
+SUSPICIOUS=$(count_mutants suspicious)
+TIMEOUT=$(count_mutants timeout)
 
 # Calculate total and score
 TOTAL=$((KILLED + SURVIVED + SUSPICIOUS + TIMEOUT))
 
 if [ "$TOTAL" -eq 0 ]; then
-    echo "Warning: No mutants were generated" >&2
-    echo "This might indicate:"
-    echo "  - No code to mutate in {package_name}/"
-    echo "  - Configuration issue with mutmut"
-    echo ""
-    echo "Skipping mutation score validation"
-    exit 0
+    echo "✗ No mutants were generated, so there is no score to check" >&2
+    echo "Is there code in {package_name}/, and does [tool.mutmut] name it?" >&2
+    exit 2
 fi
 
-# Calculate mutation score (killed / total * 100)
-SCORE=$(awk "BEGIN {{printf \\"%.1f\\", ($KILLED / $TOTAL) * 100}}")
+# A mutant that hangs the tests is caught too, so timeouts count as killed
+SCORE=$(awk "BEGIN {{printf \\"%.1f\\", (($KILLED + $TIMEOUT) / $TOTAL) * 100}}")
 
 echo "=== Mutation Score ==="
 echo "Killed:      $KILLED"
