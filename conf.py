@@ -145,6 +145,6 @@ autodoc_class_signature = "mixed"
 root_doc = "index"
 project_urls = {
     "GitHub": "https://github.com/Geoffe-Ga/start_green_stay_green",
-    "Documentation": "https://start-green-stay-green.readthedocs.io",
+    "Documentation": "https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/docs",
     "Issues": "https://github.com/Geoffe-Ga/start_green_stay_green/issues",
 }
