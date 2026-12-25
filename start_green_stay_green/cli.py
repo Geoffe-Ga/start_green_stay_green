@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from start_green_stay_green.utils.enhance_state import EnhanceState
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 import toml
 import typer
@@ -106,6 +107,7 @@ from start_green_stay_green.generators.subagents import SubagentsGenerator
 from start_green_stay_green.generators.tests_gen import TestsConfig
 from start_green_stay_green.generators.tests_gen import TestsGenerator
 from start_green_stay_green.utils.assets import ASSET_ROOT
+from start_green_stay_green.utils.assets import BYTECODE_DIR_NAME
 from start_green_stay_green.utils.async_bridge import run_async
 from start_green_stay_green.utils.credentials import get_api_key_from_keyring
 from start_green_stay_green.utils.credentials import store_api_key_in_keyring
@@ -847,7 +849,7 @@ def _build_orchestrator_from_selection(
             provider=provider,
         )
     except ProviderUnavailableError as e:
-        console.print(f"[red]Error:[/red] {e}", style="bold")
+        console.print(f"[red]Error:[/red] {escape(str(e))}", style="bold")
         return None
     except ValueError as e:
         console.print(f"[red]Error:[/red] Invalid API key: {e}", style="bold")
@@ -931,7 +933,12 @@ def _copy_reference_skills(
         if file_writer is not None:
             file_writer.copy_tree(source_dir, target_skill_dir)
         else:
-            shutil.copytree(source_dir, target_skill_dir, dirs_exist_ok=True)
+            shutil.copytree(
+                source_dir,
+                target_skill_dir,
+                ignore=shutil.ignore_patterns(BYTECODE_DIR_NAME),
+                dirs_exist_ok=True,
+            )
 
 
 def _copy_reference_subagents(
@@ -1998,7 +2005,7 @@ def _generate_project_files(
         console.print(f"\n[bold]{file_writer.summary()}[/bold]")
     except Exception as e:
         console.print(
-            f"\n[red]Error:[/red] Generation failed: {e}",
+            f"\n[red]Error:[/red] Generation failed: {escape(str(e))}",
             style="bold",
         )
         raise typer.Exit(code=1) from e

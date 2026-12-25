@@ -22,6 +22,7 @@ DEFAULT_MAX_CONCURRENCY = 8
 
 if TYPE_CHECKING:
     from pathlib import Path
+
     from start_green_stay_green.ai.batch import ToolUseBatchRequest
     from start_green_stay_green.ai.orchestrator import AIOrchestrator
     from start_green_stay_green.ai.types import ToolUseResult

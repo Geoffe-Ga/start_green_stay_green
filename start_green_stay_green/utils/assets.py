@@ -15,6 +15,10 @@ from pathlib import Path
 #: Directory inside the installed package that holds the bundled files.
 BUNDLED_ASSETS_DIR_NAME = "_assets"
 
+#: pip compiles the bundled ``.py`` files on install, which leaves these
+#: directories among the assets. They must never reach a generated project.
+BYTECODE_DIR_NAME = "__pycache__"
+
 
 def resolve_asset_root(package_dir: Path) -> Path:
     """Return the directory that asset paths are relative to.

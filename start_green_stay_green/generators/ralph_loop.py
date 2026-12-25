@@ -19,9 +19,11 @@ import shutil
 from typing import TYPE_CHECKING
 
 from start_green_stay_green.utils.assets import ASSET_ROOT
+from start_green_stay_green.utils.assets import BYTECODE_DIR_NAME
 
 if TYPE_CHECKING:
     from pathlib import Path
+
     from start_green_stay_green.utils.file_writer import FileWriter
 
 # Reference source directories
@@ -61,7 +63,12 @@ def _copy_dir(
         file_writer.copy_tree(source_dir, target_dir)
         return
     target_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(source_dir, target_dir, dirs_exist_ok=True)
+    shutil.copytree(
+        source_dir,
+        target_dir,
+        ignore=shutil.ignore_patterns(BYTECODE_DIR_NAME),
+        dirs_exist_ok=True,
+    )
 
 
 def _copy_ralph_trees(target_dir: Path, file_writer: FileWriter | None) -> None:

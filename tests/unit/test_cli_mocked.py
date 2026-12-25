@@ -713,6 +713,32 @@ class TestProviderModelSelection:
         printed = " ".join(str(c) for c in mock_console.print.call_args_list)
         assert "install hint here" in printed
 
+    def test_generation_failure_shows_the_extra_to_install(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Rich reads ``[anthropic]`` as markup and drops it unless escaped.
+
+        Someone who ran a plain ``pipx install`` was told to install the
+        package they already had.
+        """
+        hint = "pip install 'pkg[anthropic]'"
+        with (
+            patch.object(
+                cli,
+                "_generate_structure_step",
+                side_effect=ProviderUnavailableError(hint),
+            ),
+            pytest.raises(typer.Exit),
+        ):
+            cli._generate_project_files(
+                tmp_path,
+                "demo",
+                ("python",),
+                cli._Pass2Options(orchestrator=None),
+                FileWriter(project_root=tmp_path),
+            )
+        assert hint in capsys.readouterr().out
+
     @patch("start_green_stay_green.cli.build_provider")
     @patch("start_green_stay_green.cli.AIOrchestrator")
     @patch(

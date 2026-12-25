@@ -32,6 +32,7 @@ from start_green_stay_green.utils.assets import ASSET_ROOT
 
 if TYPE_CHECKING:
     from pathlib import Path
+
     from start_green_stay_green.ai.orchestrator import AIOrchestrator
 
 

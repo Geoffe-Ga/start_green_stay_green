@@ -29,6 +29,7 @@ from start_green_stay_green.utils.yaml_utils import strip_markdown_fences
 
 if TYPE_CHECKING:
     from pathlib import Path
+
     from start_green_stay_green.ai.orchestrator import AIOrchestrator
     from start_green_stay_green.ai.orchestrator import GenerationResult
 

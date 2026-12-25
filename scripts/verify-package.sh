@@ -63,7 +63,7 @@ export PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring
 unset ANTHROPIC_API_KEY CLAUDE_API_KEY PYTHONPATH
 
 echo "=== Build ==="
-pipx run build --outdir "$OUT_DIR" "$PROJECT_ROOT"
+pipx run --spec build pyproject-build --outdir "$OUT_DIR" "$PROJECT_ROOT"
 pipx run twine check --strict "$OUT_DIR"/*
 
 shopt -s nullglob

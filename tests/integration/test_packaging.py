@@ -180,11 +180,10 @@ def test_commands_all_start_the_cli(distribution: PathDistribution) -> None:
     )
 
 
-def test_readme_has_no_links_that_break_on_pypi(
-    distribution: PathDistribution,
-) -> None:
+def test_readme_has_no_links_that_break_on_pypi(installed: Path) -> None:
     """PyPI shows the README on its own, so relative links lead nowhere."""
-    readme = distribution.metadata.get_payload()
+    (metadata,) = installed.glob("*.dist-info/METADATA")
+    readme = metadata.read_text(encoding="utf-8")
     targets = re.findall(r"\]\(([^)\s]+)", readme)
 
     assert targets
