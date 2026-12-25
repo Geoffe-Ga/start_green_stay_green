@@ -565,6 +565,8 @@ yanked = "deny"
 
 [licenses]
 version = 2
+# Your own crate needs no license while Cargo.toml says publish = false.
+private = { ignore = true }
 # Allow only widely compatible licenses; extend as needed.
 allow = [
     "MIT",

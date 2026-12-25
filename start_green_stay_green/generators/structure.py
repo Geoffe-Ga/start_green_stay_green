@@ -21,6 +21,8 @@ from start_green_stay_green.utils.csharp import csharp_namespace
 from start_green_stay_green.utils.go import go_mod
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
+from start_green_stay_green.utils.licensing import NO_LICENSE
+from start_green_stay_green.utils.licensing import ProjectLicense
 from start_green_stay_green.utils.ruby import ruby_gemfile
 from start_green_stay_green.utils.ruby import ruby_module_name
 from start_green_stay_green.utils.rust import cargo_lock
@@ -43,11 +45,13 @@ class StructureConfig:
         project_name: Name of the project (e.g., "my-project")
         language: Programming language (python, typescript, go, rust, etc.)
         package_name: Name of the main package/module (e.g., "my_project")
+        project_license: The license a manifest may name, or none
     """
 
     project_name: str
     language: str
     package_name: str
+    project_license: ProjectLicense = NO_LICENSE
 
     def __post_init__(self) -> None:
         """Validate configuration after initialization.
@@ -624,7 +628,7 @@ pub fn greeting() -> &'static str {{
         Returns:
             Content for Cargo.toml
         """
-        return cargo_toml(self.config.project_name)
+        return cargo_toml(self.config.project_name, self.config.project_license)
 
     def _generate_java_structure(self) -> dict[str, Path]:
         """Generate the Java legacy Android Wear project structure (#366).
