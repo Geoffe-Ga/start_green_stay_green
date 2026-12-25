@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import re
 
+from start_green_stay_green.utils.licensing import NO_LICENSE
+from start_green_stay_green.utils.licensing import ProjectLicense
+
 RUST_VERSION = "1.101.0"
 CARGO_LLVM_COV_VERSION = "0.9.4"
 CARGO_AUDIT_VERSION = "0.23.0"
@@ -64,11 +67,12 @@ def crate_identifier(project_name: str) -> str:
     return cargo_package_name(project_name).replace("-", "_")
 
 
-def cargo_toml(project_name: str) -> str:
+def cargo_toml(project_name: str, project_license: ProjectLicense = NO_LICENSE) -> str:
     """Render ``Cargo.toml`` for the scaffold.
 
     Args:
         project_name: The project name given to ``green init``.
+        project_license: The license the manifest may name.
 
     Returns:
         The full contents of ``Cargo.toml``.
@@ -78,7 +82,7 @@ name = "{cargo_package_name(project_name)}"
 version = "0.1.0"
 edition = "2024"
 description = "A quality-controlled Rust project"
-license = "MIT"
+{project_license.cargo_line}
 
 [dependencies]
 

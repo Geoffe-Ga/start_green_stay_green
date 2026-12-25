@@ -11,6 +11,14 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Fixed
+
+- **No project claims a license it has no file for.** Every generated
+  README, and the Python, TypeScript and Rust manifests, said MIT with no
+  LICENSE file. Now `green init --license mit` or `apache-2.0` writes the
+  file and names it everywhere, and without a choice the README says there
+  is no license yet (Geoffe-Ga/app-goblin#72).
+
 ## [1.1.0] — 2026-12-25
 
 The first version on PyPI: `pipx install start-green-stay-green`.

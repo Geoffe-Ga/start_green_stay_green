@@ -27,6 +27,8 @@ from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
 from start_green_stay_green.utils.kotlin import GRADLE_WRAPPER_VERSION
 from start_green_stay_green.utils.kotlin import KOTLIN_BUILD_JDK
+from start_green_stay_green.utils.licensing import NO_LICENSE
+from start_green_stay_green.utils.licensing import ProjectLicense
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
 from start_green_stay_green.utils.swift import swift_module_name
@@ -44,11 +46,13 @@ class ReadmeConfig:
         project_name: Name of the project (e.g., "my-project")
         language: Programming language (python, typescript, go, rust, etc.)
         package_name: Name of the main package/module (e.g., "my_project")
+        project_license: The license the README names, or none
     """
 
     project_name: str
     language: str
     package_name: str
+    project_license: ProjectLicense = NO_LICENSE
 
     def __post_init__(self) -> None:
         """Validate configuration after initialization.
@@ -331,7 +335,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -478,7 +482,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -629,7 +633,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -780,7 +784,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1014,7 +1018,7 @@ This scaffold is a MAXIMUM QUALITY Java project. Today it provides:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1209,7 +1213,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1393,7 +1397,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1554,7 +1558,7 @@ This scaffold is a MAXIMUM QUALITY Swift project. Today it provides:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1737,7 +1741,7 @@ This scaffold is a MAXIMUM QUALITY Kotlin project. Today it provides:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1958,7 +1962,7 @@ This scaffold is a MAXIMUM QUALITY C/C++ project. Today it provides:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
