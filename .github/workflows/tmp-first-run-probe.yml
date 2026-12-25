@@ -67,3 +67,10 @@ jobs:
       - name: verdict
         if: always()
         run: test "${{ steps.gates.outcome }}" = success
+      - name: build notices watchOS-only errors
+        if: always() && matrix.language == 'swift'
+        run: |
+          printf '\n#if os(watchOS)\nlet broken: Int = "x"\n#endif\n' >> "$(ls Sources/*/ContentView.swift)"
+          swift build || exit 1
+          if ./scripts/build.sh; then echo "build.sh missed it"; exit 1; fi
+        working-directory: first-green

@@ -960,9 +960,7 @@ end
 #endif
 struct {type_name}App: App {{
     @SceneBuilder var body: some Scene {{
-        WindowGroup {{
-            ContentView()
-        }}
+        WindowGroup(content: ContentView.init)
     }}
 }}
 """
