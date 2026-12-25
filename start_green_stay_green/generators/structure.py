@@ -18,12 +18,17 @@ from start_green_stay_green.utils.cpp import TIZEN_API_VERSION
 from start_green_stay_green.utils.cpp import cpp_identifier
 from start_green_stay_green.utils.cpp import tizen_app_id
 from start_green_stay_green.utils.csharp import csharp_namespace
+from start_green_stay_green.utils.go import go_mod
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
-from start_green_stay_green.utils.naming import pascal_case
 from start_green_stay_green.utils.ruby import ruby_gemfile
 from start_green_stay_green.utils.ruby import ruby_module_name
+from start_green_stay_green.utils.rust import cargo_lock
+from start_green_stay_green.utils.rust import cargo_toml
+from start_green_stay_green.utils.rust import crate_identifier
 from start_green_stay_green.utils.swift import package_swift
+from start_green_stay_green.utils.swift import swift_module_name
+from start_green_stay_green.utils.swift import swift_type_name
 
 if TYPE_CHECKING:
     from start_green_stay_green.utils.file_writer import FileWriter
@@ -458,7 +463,8 @@ scripts/
         Returns:
             Content for main.go with Hello World
         """
-        return f"""package main
+        return f"""// Command {self.config.package_name} prints a greeting.
+package main
 
 import "fmt"
 
@@ -473,10 +479,7 @@ func main() {{
         Returns:
             Content for go.mod
         """
-        return f"""module {self.config.package_name}
-
-go 1.21
-"""
+        return go_mod(self.config.package_name)
 
     def _generate_rust_structure(self) -> dict[str, Path]:
         """Generate Rust project structure.
@@ -504,12 +507,16 @@ go 1.21
             self._rust_lib_rs(),
         )
 
-        # Generate Cargo.toml
-        cargo_key = "Cargo.toml"
-        files[cargo_key] = self._write_file(
-            self.output_dir / "Cargo.toml",
-            self._rust_cargo_toml(),
-        )
+        # Generate Cargo.toml, with a lockfile only when the manifest is new:
+        # an existing project's lockfile must keep matching its own manifest.
+        manifest_path = self.output_dir / "Cargo.toml"
+        manifest_is_new = not manifest_path.exists()
+        files["Cargo.toml"] = self._write_file(manifest_path, self._rust_cargo_toml())
+        if manifest_is_new:
+            files["Cargo.lock"] = self._write_file(
+                self.output_dir / "Cargo.lock",
+                cargo_lock(self.config.project_name),
+            )
 
         return files
 
@@ -519,8 +526,10 @@ go 1.21
         Returns:
             Content for main.rs with Hello World
         """
-        return f"""fn main() {{
-    println!("Hello from {self.config.project_name}!");
+        return f"""use {crate_identifier(self.config.project_name)}::greeting;
+
+fn main() {{
+    println!("{{}}", greeting());
 }}
 """
 
@@ -532,12 +541,10 @@ go 1.21
         """
         return f"""//! {self.config.project_name} library
 
-#[cfg(test)]
-mod tests {{
-    #[test]
-    fn it_works() {{
-        assert_eq!(2 + 2, 4);
-    }}
+/// Returns the greeting that the program prints.
+#[must_use]
+pub fn greeting() -> &'static str {{
+    "Hello from {self.config.project_name}!"
 }}
 """
 
@@ -547,13 +554,7 @@ mod tests {{
         Returns:
             Content for Cargo.toml
         """
-        return f"""[package]
-name = "{self.config.project_name}"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-"""
+        return cargo_toml(self.config.project_name)
 
     def _generate_java_structure(self) -> dict[str, Path]:
         """Generate the Java legacy Android Wear project structure (#366).
@@ -903,20 +904,21 @@ end
         files: dict[str, Path] = {}
 
         # Create Sources/{package_name} directory for the watchOS app target
-        source_dir = self.output_dir / "Sources" / self.config.package_name
+        module = swift_module_name(self.config.package_name)
+        source_dir = self.output_dir / "Sources" / module
         source_dir.mkdir(parents=True, exist_ok=True)
 
-        type_name = pascal_case(self.config.package_name)
+        type_name = swift_type_name(self.config.package_name)
 
         # Generate the SwiftUI @main App entry point
-        app_key = f"Sources/{self.config.package_name}/{type_name}App.swift"
+        app_key = f"Sources/{module}/{type_name}App.swift"
         files[app_key] = self._write_file(
             source_dir / f"{type_name}App.swift",
             self._swift_app_swift(type_name),
         )
 
         # Generate the SwiftUI ContentView
-        view_key = f"Sources/{self.config.package_name}/ContentView.swift"
+        view_key = f"Sources/{module}/ContentView.swift"
         files[view_key] = self._write_file(
             source_dir / "ContentView.swift",
             self._swift_content_view_swift(),
@@ -974,14 +976,12 @@ struct {type_name}App: App {{
         return f"""import SwiftUI
 
 struct ContentView: View {{
+    static let greeting = "Hello from {self.config.project_name}!"
+
     var body: some View {{
-        Text("Hello from {self.config.project_name}!")
+        Text(Self.greeting)
             .padding()
     }}
-}}
-
-#Preview {{
-    ContentView()
 }}
 """
 

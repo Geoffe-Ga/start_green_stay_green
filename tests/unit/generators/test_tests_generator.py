@@ -325,8 +325,8 @@ class TestMultiLanguageTests:
             # Must end with newline
             assert content.endswith("\n")
 
-    def test_go_test_has_test_function(self) -> None:
-        """Test Go test file has Test function."""
+    def test_go_test_checks_what_main_prints(self) -> None:
+        """The Go test runs main and compares its output."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = Config(
                 project_name="test-project",
@@ -337,8 +337,9 @@ class TestMultiLanguageTests:
             files = generator.generate()
 
             content = files["cmd/test_project/main_test.go"].read_text()
-            assert "func Test" in content
-            assert "testing" in content
+            assert "func Example_main()" in content
+            assert "\tmain()\n" in content
+            assert "// Output: Hello from test-project!" in content
 
     def test_rust_test_has_test_attribute(self) -> None:
         """Test Rust test file has #[test] attribute."""
@@ -513,9 +514,9 @@ class TestMultiLanguageTests:
     def test_swift_test_has_meaningful_assertions(self) -> None:
         """Swift test exercises behavior, not identical string literals.
 
-        The generated XCTest must instantiate ``ContentView`` and assert the
-        greeting is assembled from the project name, rather than comparing two
-        identical literals (which would detect no defects).
+        The generated XCTest must read the greeting from ``ContentView`` and
+        build both the view and the app scene, so the app's own code is
+        covered.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             config = Config(
@@ -529,17 +530,12 @@ class TestMultiLanguageTests:
             test_key = "Tests/test_projectTests/test_projectTests.swift"
             content = files[test_key].read_text()
 
-            # ContentView is instantiated and checked for nil — verifies the
-            # view type compiles and constructs.
-            assert "ContentView()" in content
-            assert "XCTAssertNotNil" in content
-
-            # The greeting is built dynamically from the project name via
-            # string interpolation, so the assertion verifies real logic
-            # rather than comparing two identical literals.
-            assert 'let projectName = "test-project"' in content
-            assert 'let greeting = "Hello from \\(projectName)!"' in content
-            assert 'XCTAssertEqual(greeting, "Hello from test-project!")' in content
+            assert (
+                'XCTAssertEqual(ContentView.greeting, "Hello from test-project!")'
+                in content
+            )
+            assert "ContentView().body" in content
+            assert "TestProjectApp().body" in content
 
     def test_kotlin_test_is_a_junit_class(self) -> None:
         """Kotlin test file uses JUnit 4 with @Test methods (#356)."""

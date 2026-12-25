@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
+
 from start_green_stay_green.utils.swift import package_swift
+from start_green_stay_green.utils.swift import swift_module_name
+from start_green_stay_green.utils.swift import swift_type_name
 
 
 class TestPackageSwift:
@@ -11,7 +15,7 @@ class TestPackageSwift:
     def test_renders_spm_manifest_header(self) -> None:
         """Manifest declares the SPM tools version and PackageDescription."""
         content = package_swift("test_project")
-        assert content.startswith("// swift-tools-version:5.9")
+        assert content.startswith("// swift-tools-version:6.0")
         assert "import PackageDescription" in content
 
     def test_uses_pascal_case_package_name(self) -> None:
@@ -49,3 +53,28 @@ class TestPackageSwift:
         content = package_swift("test_project")
         assert ".library" not in content
         assert "products:" not in content
+
+
+class TestSwiftNames:
+    """Names that end up in the generated Swift code must be legal there."""
+
+    @pytest.mark.parametrize(
+        ("package_name", "module", "type_name"),
+        [
+            ("wrist_timer", "wrist_timer", "WristTimer"),
+            ("123_my_app", "app_123_my_app", "App123MyApp"),
+            ("switch", "app_switch", "AppSwitch"),
+        ],
+    )
+    def test_names_are_legal_identifiers(
+        self, package_name: str, module: str, type_name: str
+    ) -> None:
+        """A leading digit or a keyword gains a prefix; other names don't."""
+        assert swift_module_name(package_name) == module
+        assert swift_type_name(package_name) == type_name
+
+    def test_manifest_uses_the_legal_module_name(self) -> None:
+        """The targets carry the name that the tests import."""
+        content = package_swift("123_my_app")
+        assert '.target(name: "app_123_my_app")' in content
+        assert 'dependencies: ["app_123_my_app"]' in content

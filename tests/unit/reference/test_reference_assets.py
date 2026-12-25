@@ -58,17 +58,16 @@ class TestCIMutationPosture:
     """Mutation-testing CI steps mirror the python.yml posture (#398).
 
     The python reference workflow runs mutation testing as a step in the
-    quality job gated to pushes on main (not per-PR). The TypeScript,
-    Go, and Rust workflows must carry the same enforcement posture; the
-    declined languages must not grow a half-wired step.
+    quality job gated to pushes on main (not per-PR), and TypeScript does
+    the same. Go and Rust run it in a job of its own, weekly and on demand
+    (tests/unit/generators/test_ci.py). The declined languages must not
+    grow a half-wired step.
     """
 
     #: Language → command fragment its mutation step must run.
     MUTATION_COMMANDS: ClassVar[dict[str, str]] = {
         "python": "mutmut run",
         "typescript": "npx stryker run",
-        "go": "gremlins unleash",
-        "rust": "scripts/mutation.sh",
     }
 
     @pytest.fixture

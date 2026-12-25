@@ -93,18 +93,24 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
         ),
     },
     "go": {
-        "format.sh": GateDoc("go fmt ./..."),
+        "build.sh": GateDoc("go build ./..."),
+        "format.sh": GateDoc("golangci-lint fmt --diff"),
         "lint.sh": GateDoc("golangci-lint run ./..."),
-        "test.sh": GateDoc("go test -cover ./..."),
+        "test.sh": GateDoc("go test -race -cover ./..."),
+        "security.sh": GateDoc("govulncheck ./..."),
         "mutation.sh": GateDoc(
             "gremlins unleash",
             note="the 80% efficacy threshold lives in .gremlins.yaml",
         ),
     },
     "rust": {
+        "build.sh": GateDoc("cargo build --locked --release"),
         "format.sh": GateDoc("cargo fmt --all -- --check"),
-        "lint.sh": GateDoc("cargo clippy --all -- -D warnings"),
-        "test.sh": GateDoc("cargo test"),
+        "lint.sh": GateDoc(
+            "cargo clippy --locked --all-targets --all-features -- -D warnings"
+        ),
+        "test.sh": GateDoc("cargo llvm-cov --locked --fail-under-lines 90"),
+        "security.sh": GateDoc("cargo audit"),
         "mutation.sh": GateDoc(
             "cargo mutants",
             note=(
@@ -114,10 +120,18 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
         ),
     },
     "swift": {
-        "format.sh": GateDoc("swift-format lint --strict --recursive Sources Tests"),
+        "format.sh": GateDoc(
+            "swift format lint --strict --recursive Package.swift Sources Tests"
+        ),
         "lint.sh": GateDoc("swiftlint lint --strict"),
         "test.sh": GateDoc("swift test --enable-code-coverage"),
-        "security.sh": GateDoc("periphery scan --strict"),
+        "build.sh": GateDoc(
+            note="xcodebuild for the watchOS simulator; see the script"
+        ),
+        "security.sh": GateDoc(
+            "periphery scan --strict",
+            note="also runs osv-scanner once Package.resolved exists",
+        ),
     },
     "kotlin": {
         "format.sh": GateDoc("ktlint"),

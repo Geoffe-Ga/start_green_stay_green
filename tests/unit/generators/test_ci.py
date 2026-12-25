@@ -26,6 +26,9 @@ from start_green_stay_green.generators.ci import CIGenerator
 from start_green_stay_green.generators.ci import CIWorkflow
 from start_green_stay_green.generators.ci import LANGUAGE_CONFIGS
 from start_green_stay_green.utils.kotlin import GRADLE_WRAPPER_VERSION
+from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
+from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
+from start_green_stay_green.utils.rust import CARGO_MUTANTS_VERSION
 
 
 class TestCIWorkflowDataClass:
@@ -1032,15 +1035,15 @@ jobs:
 
     def test_go_formatters_exact(self) -> None:
         """Test Go formatters list is exact."""
-        assert LANGUAGE_CONFIGS["go"]["formatters"] == ["gofmt"]
+        assert LANGUAGE_CONFIGS["go"]["formatters"] == ["gofmt", "goimports"]
 
     def test_go_security_tools_exact(self) -> None:
         """Test Go security_tools list is exact."""
-        assert LANGUAGE_CONFIGS["go"]["security_tools"] == ["gosec"]
+        assert LANGUAGE_CONFIGS["go"]["security_tools"] == ["govulncheck"]
 
     def test_go_supported_versions_exact(self) -> None:
         """Test Go supported_versions list is exact."""
-        assert LANGUAGE_CONFIGS["go"]["supported_versions"] == ["1.21", "1.22"]
+        assert LANGUAGE_CONFIGS["go"]["supported_versions"] == ["1.26", "1.27"]
 
     def test_go_package_manager_exact(self) -> None:
         """Test Go package_manager is exactly go_modules."""
@@ -1065,7 +1068,7 @@ jobs:
 
     def test_rust_supported_versions_exact(self) -> None:
         """Test Rust supported_versions list is exact."""
-        assert LANGUAGE_CONFIGS["rust"]["supported_versions"] == ["1.70", "1.75"]
+        assert LANGUAGE_CONFIGS["rust"]["supported_versions"] == ["1.101"]
 
     def test_rust_package_manager_exact(self) -> None:
         """Test Rust package_manager is exactly cargo."""
@@ -1174,12 +1177,12 @@ jobs:
         SwiftLint serves security duty too but is listed only under
         linters so tool-install consumers don't double-install it.
         """
-        expected = ["gitleaks", "periphery"]
+        expected = ["gitleaks", "osv-scanner", "periphery"]
         assert LANGUAGE_CONFIGS["swift"]["security_tools"] == expected
 
     def test_swift_supported_versions_exact(self) -> None:
         """Test Swift supported_versions list is exact."""
-        assert LANGUAGE_CONFIGS["swift"]["supported_versions"] == ["5.9", "5.10", "6.0"]
+        assert LANGUAGE_CONFIGS["swift"]["supported_versions"] == ["6.3", "6.4"]
 
     def test_swift_package_manager_exact(self) -> None:
         """Test Swift package_manager is exactly spm."""
@@ -1526,151 +1529,122 @@ class TestCIGeneratorTemplatePath:
             generator.generate_workflow_from_template()
 
 
-class TestSwiftReferenceTemplate:
-    """Tests for the Swift reference CI workflow (Issue #353).
+class TestCompiledLanguageReferenceTemplates:
+    """The Go, Rust and Swift workflows run the project's own scripts.
 
-    The Swift scaffold is a SwiftUI + WatchKit watchOS app package, so
-    every assertion here reflects what can actually run: SwiftUI only
-    ships in Apple SDKs (macOS runners), `swift test` covers the SPM
-    path, and xcodebuild covers the watchOS-simulator path.
+    A check that CI spelled out for itself could disagree with the one a
+    developer runs, so CI has no commands of its own beyond installing tools.
     """
 
-    @pytest.fixture
-    def swift_workflow(self) -> CIWorkflow:
-        """Render the deterministic Swift reference workflow."""
-        return CIGenerator(language="swift").generate_workflow_from_template()
+    LANGUAGES = ("go", "rust", "swift")
 
-    def test_workflow_is_valid_yaml(self, swift_workflow: CIWorkflow) -> None:
-        """Rendered workflow parses with yaml.safe_load and validates."""
-        parsed = yaml.safe_load(swift_workflow.content)
-        assert swift_workflow.is_valid
+    @staticmethod
+    def _parse(language: str) -> dict[Any, Any]:
+        """Render and parse the workflow for ``language``."""
+        content = CIGenerator(language=language).generate_workflow_from_template()
+        parsed = yaml.safe_load(content.content)
         assert isinstance(parsed, dict)
-        assert parsed["name"] == "Swift Quality Checks"
+        return parsed
 
-    def test_workflow_has_quality_test_and_watchos_jobs(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """Workflow declares the quality, test, and watchos jobs."""
-        parsed = yaml.safe_load(swift_workflow.content)
-        assert set(parsed["jobs"]) == {"quality", "test", "watchos"}
+    @staticmethod
+    def _uses(parsed: dict[Any, Any]) -> list[str]:
+        """List every action the workflow uses."""
+        return [
+            step["uses"]
+            for job in parsed["jobs"].values()
+            for step in job["steps"]
+            if "uses" in step
+        ]
 
-    def test_all_jobs_run_on_macos(self, swift_workflow: CIWorkflow) -> None:
-        """Every job runs on macOS: SwiftUI cannot compile on Linux."""
-        parsed = yaml.safe_load(swift_workflow.content)
-        for name, job in parsed["jobs"].items():
-            assert job["runs-on"] == "macos-latest", f"{name} must run on macOS"
+    @pytest.mark.parametrize("language", LANGUAGES)
+    def test_quality_job_ends_with_check_all(self, language: str) -> None:
+        """The last step of the quality job is the local gate itself."""
+        steps = self._parse(language)["jobs"]["quality"]["steps"]
+        assert steps[-1]["run"] == "./scripts/check-all.sh"
 
-    def test_watchos_job_guards_against_null_discovery(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """Scheme/UDID discovery fails loudly instead of passing null on.
+    @pytest.mark.parametrize("language", LANGUAGES)
+    def test_pre_commit_job_runs_every_hook(self, language: str) -> None:
+        """CI runs the same hooks as a commit does, over all files."""
+        steps = self._parse(language)["jobs"]["pre-commit"]["steps"]
+        assert steps[-1]["run"].startswith("pre-commit run --all-files")
 
-        jq emits the string "null" when no Apple Watch simulator (or no
-        scheme) matches; without guards that value reaches
-        ``xcodebuild -destination id=null`` as a cryptic late failure,
-        and unvalidated writes to GITHUB_ENV are the documented Actions
-        env-injection vector. The UDID must look like a simulator UUID.
-        """
-        content = swift_workflow.content
-        assert "No Apple Watch simulator found" in content
-        assert "No xcodebuild scheme found" in content
-        assert "^[0-9A-Fa-f-]{36}$" in content
-        # The scheme is character-class validated like the UDID...
-        assert "^[A-Za-z0-9._ -]+$" in content
-        # ...and discovery accepts both xcodebuild -list -json shapes
-        # (.workspace for app packages, .project for plain projects).
-        assert ".workspace.schemes // .project.schemes" in content
+    @pytest.mark.parametrize("language", LANGUAGES)
+    def test_push_jobs_stay_within_15_minutes(self, language: str) -> None:
+        """Jobs that run on a push stop after 15 minutes."""
+        jobs = self._parse(language)["jobs"]
+        assert jobs["quality"]["timeout-minutes"] <= 15
+        assert jobs["pre-commit"]["timeout-minutes"] <= 15
 
-    def test_coverage_gate_does_not_rerun_swift_test(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """The coverage gate locates the codecov JSON without re-testing.
-
-        ``swift test --show-codecov-path`` re-runs the entire suite (it
-        is not a pure query), doubling CI time and decoupling measured
-        coverage from the displayed test results, so the gate must find
-        the export JSON from the single coverage run instead.
-        """
-        content = swift_workflow.content
-        assert "--show-codecov-path" not in content
-        assert "find .build" in content
-        assert "*/codecov/*" in content
-
-    def test_version_matrix_does_not_fail_fast(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """Matrix legs run to completion so every failing version is seen."""
-        parsed = yaml.safe_load(swift_workflow.content)
-        assert parsed["jobs"]["test"]["strategy"]["fail-fast"] is False
-
-    def test_version_matrix_covers_swift_59_510_60(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """The test job matrixes over Swift 5.9, 5.10, and 6.0."""
-        parsed = yaml.safe_load(swift_workflow.content)
-        matrix = parsed["jobs"]["test"]["strategy"]["matrix"]
-        assert matrix["swift-version"] == ["5.9", "5.10", "6.0"]
-
-    def test_version_matrix_uses_pinned_setup_swift_action(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """setup-swift is pinned to a major version like other setup actions."""
-        assert "swift-actions/setup-swift@v2" in swift_workflow.content
-
-    def test_quality_job_enforces_coverage_threshold(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """Coverage gate parses the same llvm-cov JSON as scripts/test.sh."""
-        assert "swift test --enable-code-coverage" in swift_workflow.content
-        # Same data source as the generated scripts/test.sh --coverage
-        # (the export JSON from the single coverage run)...
-        assert "*/codecov/*" in swift_workflow.content
-        # ...and the same 90% line-coverage threshold.
-        assert '["data"][0]["totals"]["lines"]["percent"]' in swift_workflow.content
-        assert 'python3 - "$CODECOV_JSON" 90' in swift_workflow.content
-
-    def test_quality_job_mirrors_precommit_lint_and_format_hooks(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """CI runs the same SwiftLint/swift-format checks as pre-commit."""
-        # Check-mode counterpart of the `swift-format format --in-place`
-        # pre-commit hook (identical to scripts/format.sh --check).
-        assert "swift-format lint --strict --recursive Sources Tests" in (
-            swift_workflow.content
+    @pytest.mark.parametrize("language", ["go", "rust"])
+    def test_mutation_testing_stays_off_the_push_path(self, language: str) -> None:
+        """Mutation testing runs on a schedule or by hand, never on a push."""
+        parsed = self._parse(language)
+        assert parsed["jobs"]["mutation"]["if"] == (
+            "github.event_name == 'schedule' ||"
+            " github.event_name == 'workflow_dispatch'"
         )
-        # Same invocation as the SwiftLint pre-commit hook; reads the
-        # generated .swiftlint.yml (complexity <= 10 + security rules).
-        assert "swiftlint lint --strict" in swift_workflow.content
+        # PyYAML reads the bare key `on` as True.
+        assert "schedule" in parsed[True]
 
-    def test_quality_job_runs_gitleaks_secret_scan(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """CI runs the gitleaks secret scan listed in security_tools."""
-        assert "gitleaks detect" in swift_workflow.content
+    @pytest.mark.parametrize("language", LANGUAGES)
+    def test_token_can_only_read(self, language: str) -> None:
+        """The workflow never needs to write to the repository."""
+        assert self._parse(language)["permissions"] == {"contents": "read"}
 
-    def test_watchos_job_builds_for_watchos_simulator(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """The watchos job builds via xcodebuild for the watchOS simulator."""
-        assert "generic/platform=watchOS Simulator" in swift_workflow.content
+    @pytest.mark.parametrize("language", LANGUAGES)
+    def test_no_action_needs_a_secret(self, language: str) -> None:
+        """A fresh repository has no Codecov token, so nothing asks for one."""
+        parsed = self._parse(language)
+        assert not [action for action in self._uses(parsed) if "codecov" in action]
+        assert "secrets." not in yaml.safe_dump(parsed)
 
-    def test_watchos_job_runs_tests_on_watchos_simulator(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """The watchos job runs XCTest on a concrete simulator device."""
-        assert "xcodebuild test" in swift_workflow.content
-        # Devices are matched by UDID (simctl discovery): name/OS matching
-        # breaks when the runner image's runtimes drift from the Xcode SDK.
-        assert "xcrun simctl list devices available --json" in swift_workflow.content
-        assert "id=$UDID" in swift_workflow.content
+    @pytest.mark.parametrize("language", LANGUAGES)
+    def test_checkout_runs_on_a_supported_node(self, language: str) -> None:
+        """GitHub removed Node 20, which checkout v4 needs."""
+        checkouts = {
+            action
+            for action in self._uses(self._parse(language))
+            if action.startswith("actions/checkout@")
+        }
+        assert checkouts == {"actions/checkout@v7"}
 
-    def test_watchos_job_discovers_scheme_dynamically(
-        self, swift_workflow: CIWorkflow
-    ) -> None:
-        """The xcodebuild scheme is discovered, not hardcoded."""
-        assert "xcodebuild -list -json" in swift_workflow.content
-        # The old stub hardcoded a placeholder scheme that could never exist.
-        assert "YourScheme" not in swift_workflow.content
+    def test_go_version_comes_from_go_mod(self) -> None:
+        """No Go release is written into the workflow."""
+        setups = [
+            step["with"]
+            for job in self._parse("go")["jobs"].values()
+            for step in job["steps"]
+            if step.get("uses", "").startswith("actions/setup-go@")
+        ]
+        assert len(setups) == 3
+        for options in setups:
+            assert options["go-version-file"] == "go.mod"
+            assert "go-version" not in options
+
+    def test_rust_jobs_install_the_pinned_toolchain(self) -> None:
+        """Every Rust job installs what rust-toolchain.toml names."""
+        for job in self._parse("rust")["jobs"].values():
+            runs = [step.get("run") for step in job["steps"]]
+            assert "rustup toolchain install" in runs
+
+    def test_rust_tools_match_the_versions_the_scripts_name(self) -> None:
+        """CI installs the releases that the scripts tell a developer to."""
+        installed = {
+            step["with"]["tool"]
+            for job in self._parse("rust")["jobs"].values()
+            for step in job["steps"]
+            if step.get("uses", "").startswith("taiki-e/install-action@")
+        }
+        assert installed == {
+            f"cargo-llvm-cov@{CARGO_LLVM_COV_VERSION},"
+            f"cargo-audit@{CARGO_AUDIT_VERSION}",
+            f"cargo-mutants@{CARGO_MUTANTS_VERSION}",
+        }
+
+    def test_swift_jobs_run_on_macos(self) -> None:
+        """SwiftUI ships only in Apple's SDKs."""
+        for name, job in self._parse("swift")["jobs"].items():
+            assert job["runs-on"] == "macos-latest", f"{name} must run on macOS"
 
 
 def _all_run_commands(parsed_workflow: dict[str, Any]) -> list[str]:

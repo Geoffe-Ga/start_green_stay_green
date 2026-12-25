@@ -16,6 +16,7 @@ from typing import cast
 import yaml
 
 from start_green_stay_green.generators.base import BaseGenerator
+from start_green_stay_green.utils.go import golangci_lint_hook
 
 if TYPE_CHECKING:
     from start_green_stay_green.ai.orchestrator import AIOrchestrator
@@ -262,11 +263,27 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
                 ],
             },
+            # The golangci-lint that scripts/lint.sh and scripts/format.sh run.
+            # `go run` builds it once and keeps it in Go's build cache.
             {
-                "repo": "https://github.com/golangci/golangci-lint",
-                "rev": "v1.55.2",
+                "repo": "local",
                 "hooks": [
-                    {"id": "golangci-lint"},
+                    {
+                        "id": "golangci-lint-fmt",
+                        "name": "golangci-lint fmt",
+                        "entry": golangci_lint_hook("fmt"),
+                        "language": "system",
+                        "types": ["go"],
+                        "pass_filenames": False,  # nosec B105  # Boolean config, not password
+                    },
+                    {
+                        "id": "golangci-lint",
+                        "name": "golangci-lint run",
+                        "entry": golangci_lint_hook("run"),
+                        "language": "system",
+                        "types": ["go"],
+                        "pass_filenames": False,  # nosec B105  # Boolean config, not password
+                    },
                 ],
             },
             {
@@ -310,22 +327,26 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
                 ],
             },
+            # The same commands as scripts/format.sh and scripts/lint.sh, with
+            # the toolchain that rust-toolchain.toml pins.
             {
-                "repo": "https://github.com/doublify/pre-commit-rust",
-                "rev": "v1.0",
+                "repo": "local",
                 "hooks": [
                     {
                         "id": "fmt",
-                        "name": "Rustfmt",
-                        "entry": "cargo fmt --",
+                        "name": "rustfmt",
+                        "entry": "cargo fmt --all",
                         "language": "system",
                         "types": ["rust"],
-                        "pass_filenames": True,  # nosec B105  # Boolean config, not password
+                        "pass_filenames": False,  # nosec B105  # Boolean config, not password
                     },
                     {
                         "id": "clippy",
-                        "name": "Clippy",
-                        "entry": "cargo clippy -- -D warnings",
+                        "name": "clippy",
+                        "entry": (
+                            "cargo clippy --locked --all-targets --all-features"
+                            " -- -D warnings"
+                        ),
                         "language": "system",
                         "types": ["rust"],
                         "pass_filenames": False,  # nosec B105  # Boolean config, not password
@@ -372,19 +393,16 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
                 ],
             },
-            # swift-format and SwiftLint run as `repo: local` system hooks
-            # (mirroring how the Rust hooks invoke the cargo toolchain):
-            # apple/swift-format ships no .pre-commit-hooks.yaml, and
-            # realm/SwiftLint's remote hook builds SwiftLint from source via
-            # SPM on first run (a multi-minute build). Install both with:
-            # `brew install swift-format swiftlint`.
+            # Both run as `repo: local` system hooks: swift-format comes with
+            # Xcode, and SwiftLint's own hook builds it from source, which
+            # takes minutes. Install SwiftLint with `brew install swiftlint`.
             {
                 "repo": "local",
                 "hooks": [
                     {
                         "id": "swift-format",
                         "name": "swift-format",
-                        "entry": "swift-format format --in-place",
+                        "entry": "swift format format --in-place",
                         "language": "system",
                         "types": ["swift"],
                     },

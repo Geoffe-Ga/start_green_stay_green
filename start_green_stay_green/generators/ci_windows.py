@@ -38,14 +38,15 @@ Supported languages and the honest reasons for each exclusion:
   Gradle wrapper jar is a binary ``green init`` never writes — the
   language's own CI deliberately runs ``gradle`` directly for the same
   reason — so the Git Bash gate path cannot run on a fresh checkout.
-* ``go`` runs only its test gate: the lint gate needs golangci-lint,
-  which the Linux quality job provisions through a Linux-specific
-  action; ``go test`` needs nothing beyond the Go toolchain.
+* ``go`` runs only its test gate: the lint gate would build
+  golangci-lint a second time, and its verdict is the same on Linux.
 """
 
 from __future__ import annotations
 
 import io
+import re
+from typing import Final
 
 import yaml
 
@@ -127,20 +128,18 @@ _SETUP_STEPS: dict[str, str] = {
 """,
     "go": """\
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.22"
-          cache: true
+          go-version-file: go.mod
+          cache-dependency-path: go.mod
 
       - name: Download dependencies
         run: go mod download
 """,
     "rust": """\
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
-          components: rustfmt, clippy
+        # rust-toolchain.toml names the version and the components.
+        run: rustup toolchain install
 """,
     "java": """\
       - name: Set up JDK
@@ -203,6 +202,9 @@ _CHECKOUT_STEPS = """\
         uses: actions/checkout@v4
 
 """
+
+
+_CHECKOUT_PIN: Final = re.compile(r"actions/checkout@\S+")
 
 
 def _unsupported_language_message(language: str) -> str:
@@ -295,6 +297,10 @@ def append_windows_job(workflow_yaml: str, language: str) -> str:
             did not attach under the ``jobs`` mapping.
     """
     job_block = render_windows_job(language)
+    # Check out with the version the rest of the workflow uses.
+    checkout = _CHECKOUT_PIN.search(workflow_yaml)
+    if checkout is not None:
+        job_block = _CHECKOUT_PIN.sub(checkout.group(), job_block)
     merged = workflow_yaml.rstrip("\n") + "\n\n" + job_block
 
     try:

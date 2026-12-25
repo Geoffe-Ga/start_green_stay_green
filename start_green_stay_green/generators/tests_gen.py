@@ -18,8 +18,9 @@ from start_green_stay_green.utils.cpp import cpp_identifier
 from start_green_stay_green.utils.csharp import csharp_namespace
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
-from start_green_stay_green.utils.naming import pascal_case
 from start_green_stay_green.utils.ruby import ruby_module_name
+from start_green_stay_green.utils.swift import swift_module_name
+from start_green_stay_green.utils.swift import swift_type_name
 
 if TYPE_CHECKING:
     from start_green_stay_green.utils.file_writer import FileWriter
@@ -289,29 +290,17 @@ describe("main", () => {{
     def _go_test_main_go(self) -> str:
         """Generate Go main_test.go content.
 
+        An example test runs ``main`` itself and compares what it prints.
+
         Returns:
-            Content for main_test.go with testing.T test
+            Content for main_test.go
         """
-        return """package main
+        return f"""package main
 
-import (
-\t"testing"
-)
-
-func TestMain(t *testing.T) {
-\t// Test that main function exists and can be called
-\t// This verifies the Hello World entry point compiles correctly
-\tt.Run("main runs without panic", func(t *testing.T) {
-\t\t// If main() panics, the test will fail
-\t\tdefer func() {
-\t\t\tif r := recover(); r != nil {
-\t\t\t\tt.Errorf("main() panicked: %v", r)
-\t\t\t}
-\t\t}()
-\t\t// Note: main() would normally be called, but it runs indefinitely
-\t\t// For Hello World, we just verify it compiles
-\t})
-}
+func Example_main() {{
+\tmain()
+\t// Output: Hello from {self.config.project_name}!
+}}
 """
 
     def _generate_rust_tests(self) -> dict[str, Path]:
@@ -338,27 +327,27 @@ func TestMain(t *testing.T) {
     def _rust_test_integration_rs(self) -> str:
         """Generate Rust tests/integration_test.rs content.
 
+        The test runs the compiled program and compares what it prints, so
+        ``main`` counts towards coverage.
+
         Returns:
             Content for integration_test.rs with #[test] attribute
         """
         return f"""//! Integration tests for {self.config.project_name}
 
-#[test]
-fn test_main_compiles() {{
-    // This test verifies that the main entry point compiles
-    // and the crate can be used as a library
-    // The actual main function prints "Hello from {self.config.project_name}!"
-    assert!(true, "Project compiles successfully");
-}}
+use std::process::Command;
 
-#[cfg(test)]
-mod tests {{
-    #[test]
-    fn test_hello_world_runs() {{
-        // Verify the hello world functionality is accessible
-        // In a real implementation, this would call the main logic
-        assert!(true);
-    }}
+#[test]
+fn prints_the_greeting() {{
+    let output = Command::new(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))))
+        .output()
+        .expect("the program should start");
+
+    let printed = String::from_utf8_lossy(&output.stdout);
+    let expected = "Hello from {self.config.project_name}!";
+
+    assert!(output.status.success());
+    assert_eq!(printed.trim_end(), expected);
 }}
 """
 
@@ -633,7 +622,7 @@ end
         files: dict[str, Path] = {}
 
         # Create Tests/{package_name}Tests directory per SPM convention
-        test_target = f"{self.config.package_name}Tests"
+        test_target = f"{swift_module_name(self.config.package_name)}Tests"
         test_dir = self.output_dir / "Tests" / test_target
         test_dir.mkdir(parents=True, exist_ok=True)
 
@@ -649,35 +638,29 @@ end
     def _swift_test_swift(self) -> str:
         """Generate Swift XCTest content.
 
-        The generated test exercises real behavior rather than comparing two
-        identical string literals: it instantiates ``ContentView`` (verifying
-        the SwiftUI view type compiles and constructs) and assembles the
-        greeting from the project name via string interpolation, so the
-        equality assertion verifies the interpolation logic.
+        The tests build the view and the app scene, so everything under
+        ``Sources/`` counts towards coverage.
 
         Returns:
             Content for the XCTest test file with an XCTestCase subclass
         """
-        type_name = pascal_case(self.config.package_name)
+        type_name = swift_type_name(self.config.package_name)
         return f"""import XCTest
 
-@testable import {self.config.package_name}
+@testable import {swift_module_name(self.config.package_name)}
 
+@MainActor
 final class {type_name}Tests: XCTestCase {{
-    func testContentViewInitialises() throws {{
-        // Instantiating the view verifies the SwiftUI view type compiles
-        // and constructs without error.
-        let view = ContentView()
-        XCTAssertNotNil(view.body)
+    func testGreetingNamesTheProject() {{
+        XCTAssertEqual(ContentView.greeting, "Hello from {self.config.project_name}!")
     }}
 
-    func testGreetingMessageIsAssembledFromProjectName() throws {{
-        // Build the greeting the same way ContentView does — from the
-        // project name via string interpolation — so the assertion verifies
-        // the interpolation logic rather than comparing identical literals.
-        let projectName = "{self.config.project_name}"
-        let greeting = "Hello from \\(projectName)!"
-        XCTAssertEqual(greeting, "Hello from {self.config.project_name}!")
+    func testContentViewBuilds() {{
+        XCTAssertNotNil(ContentView().body)
+    }}
+
+    func testAppSceneBuilds() {{
+        XCTAssertNotNil({type_name}App().body)
     }}
 }}
 """
