@@ -582,21 +582,22 @@ class TestGetAPIKeyWithSource:
             assert key == "cli-key"
             assert source == "command line"
 
-    def test_get_api_key_with_source_priority_keyring_over_env(self) -> None:
-        """Test keyring takes priority over environment variable."""
+    def test_get_api_key_with_source_env_var_skips_keyring(self) -> None:
+        """An exported key wins, and the keychain is never opened for it."""
         with (
             patch(
                 "start_green_stay_green.cli.get_api_key_from_keyring",
                 return_value="keyring-key",
-            ),
+            ) as mock_keyring,
             patch.dict(
                 "os.environ",
                 {"ANTHROPIC_API_KEY": "env-key"},  # pragma: allowlist secret
             ),
         ):
             key, source = cli._get_api_key_with_source(None, no_interactive=True)
-            assert key == "keyring-key"
-            assert source == "keyring"
+            assert key == "env-key"
+            assert source == "environment variable"
+            mock_keyring.assert_not_called()
 
     @patch("start_green_stay_green.cli._prompt_for_api_key")
     @patch("start_green_stay_green.cli.get_api_key_from_keyring")
@@ -640,8 +641,7 @@ class TestProviderModelSelection:
             ),
         ):
             sources = list(cli._lazy_api_key_sources(None, "CUSTOM_KEY_VAR"))
-        # Last yielded source is the env var; it must read CUSTOM_KEY_VAR.
-        assert sources[-1] == ("custom-env-key", "environment variable")
+        assert ("custom-env-key", "environment variable") in sources
 
     @patch("start_green_stay_green.cli.AIOrchestrator")
     @patch("start_green_stay_green.cli.build_provider")

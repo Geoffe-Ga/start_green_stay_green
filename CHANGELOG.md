@@ -34,6 +34,12 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ### Fixed
 
+- **macOS no longer asks for the keychain when the key is already exported.**
+  Start Green opened the keychain before it looked at `ANTHROPIC_API_KEY`,
+  the reverse of what the docs promise. When it does need the keychain and
+  macOS asks, the terminal now says why there can be two dialogs and that
+  Always Allow ends them (#732).
+
 - **A new Java project's linters say what's wrong.** `lint.sh` and the
   pre-commit hooks ran Checkstyle and PMD in Maven's quiet mode, which prints
   how many violations there are but not where. Now each one is listed with its

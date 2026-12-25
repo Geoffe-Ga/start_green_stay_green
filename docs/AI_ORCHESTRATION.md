@@ -113,24 +113,22 @@ The CLI uses this priority order for finding credentials:
 
 #### macOS (Keychain)
 
+Start Green keeps the key as service `sgsg`, account `claude_api_key`. It
+offers to save the key there the first time you run it without one.
+
 ```bash
-# Store API key
-security add-generic-password -s "anthropic_api_key" \
-  -a "$USER" -w "sk-ant-abc123def456"
+# See the saved item (this doesn't print the key)
+security find-generic-password -s sgsg -a claude_api_key
 
-# Retrieve API key
-security find-generic-password -s "anthropic_api_key" \
-  -a "$USER" -w
-
-# Delete API key
-security delete-generic-password -s "anthropic_api_key" \
-  -a "$USER"
-
-# Update API key
-security delete-generic-password -s "anthropic_api_key" -a "$USER"
-security add-generic-password -s "anthropic_api_key" \
-  -a "$USER" -w "sk-ant-new-key"
+# Delete it, then run Start Green again to save a new one
+security delete-generic-password -s sgsg -a claude_api_key
 ```
+
+**If macOS asks twice:** it guards a keychain item with two separate checks,
+so one read can bring up two dialogs. **Allow** saves nothing, and both come
+back on the next run. **Always Allow** saves your answer for the Python that
+Start Green runs on. An upgrade of that Python can bring the dialogs back
+once. A key in `ANTHROPIC_API_KEY` keeps the keychain closed.
 
 #### Linux (pass/seahorse)
 
@@ -141,7 +139,7 @@ pass insert anthropic/api-key
 
 # Using python-keyring
 python3 -c "import keyring; \
-  keyring.set_password('anthropic', 'api_key', 'sk-ant-...')"
+  keyring.set_password('sgsg', 'claude_api_key', 'sk-ant-...')"
 ```
 
 #### Windows (Credential Manager)
@@ -149,7 +147,7 @@ python3 -c "import keyring; \
 ```bash
 # Using Windows Credential Manager (via python-keyring)
 python3 -c "import keyring; \
-  keyring.set_password('anthropic', 'api_key', 'sk-ant-...')"
+  keyring.set_password('sgsg', 'claude_api_key', 'sk-ant-...')"
 
 # Or manually in Credential Manager:
 # 1. Open Settings -> Credential Manager
@@ -404,12 +402,11 @@ results = run_async(generate_all())
 
 4. **Rotate Keys Regularly**: Create new keys in console
    ```bash
-   # Delete old key
-   security delete-generic-password -s "anthropic_api_key" -a "$USER"
+   # Delete the old key
+   security delete-generic-password -s sgsg -a claude_api_key
 
-   # Add new key
-   security add-generic-password -s "anthropic_api_key" \
-     -a "$USER" -w "sk-ant-new-key"
+   # Run without one: Start Green asks for the new key and offers to save it
+   start-green-stay-green init
    ```
 
 ### Generation Optimization
@@ -561,7 +558,7 @@ start-green-stay-green init --config project.yaml
 
 **Solution**:
 1. Check environment variable: `echo $ANTHROPIC_API_KEY`
-2. Check keyring (macOS): `security find-generic-password -s "anthropic_api_key"`
+2. Check keyring (macOS): `security find-generic-password -s sgsg -a claude_api_key`
 3. Provide via CLI: `--api-key sk-ant-...`
 4. Run interactively: `start-green-stay-green init` (will prompt)
 
@@ -571,7 +568,7 @@ start-green-stay-green init --config project.yaml
 
 **Solution**:
 1. Enable verbose mode: `--verbose`
-2. Check API key validity: `security find-generic-password -s "anthropic_api_key" -w`
+2. Check API key validity: `security find-generic-password -s sgsg -a claude_api_key -w`
 3. Test API key directly: Create a simple test script
 4. Check network: `curl https://api.anthropic.com`
 

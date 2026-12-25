@@ -15,10 +15,12 @@ import json
 import os
 from pathlib import Path
 from pathlib import PurePosixPath
+import platform
 import re
 import shlex
 import shutil
 import sys
+import threading
 from typing import Annotated
 from typing import Any
 from typing import Final
@@ -740,14 +742,53 @@ def _warn_if_cli_api_key(source: str) -> None:
         )
 
 
+# A keychain read that macOS lets straight through takes milliseconds, so one
+# still running after this long is waiting for the person to answer a dialog.
+_KEYCHAIN_DIALOG_SECONDS: Final[float] = 1.0
+
+
+def _explain_keychain_dialogs() -> None:
+    """Say why macOS asks twice, and which button stops it."""
+    console.print(
+        "[yellow]![/yellow] macOS is asking about the API key in your "
+        "keychain. It can ask twice, once for each of its own checks. "
+        "Choose Always Allow, not Allow, and later runs won't ask until "
+        "your Python changes."
+    )
+
+
+def _read_stored_api_key() -> str | None:
+    """Read the key from the OS keyring, explaining any macOS dialogs.
+
+    One read can bring up two dialogs, because macOS checks an item's
+    trusted apps and its partition list separately. Plain Allow saves
+    neither answer, so both come back on the next run (#732). The advice
+    appears while the first dialog is open, and only if there is one.
+
+    Returns:
+        The stored key, or ``None`` when there isn't one.
+    """
+    if platform.system() != "Darwin":
+        return get_api_key_from_keyring()
+
+    timer = threading.Timer(_KEYCHAIN_DIALOG_SECONDS, _explain_keychain_dialogs)
+    timer.daemon = True
+    timer.start()
+    try:
+        return get_api_key_from_keyring()
+    finally:
+        timer.cancel()
+
+
 def _lazy_api_key_sources(
     api_key_arg: str | None,
     api_key_env_var: str = "ANTHROPIC_API_KEY",
 ) -> Generator[tuple[str | None, str]]:
     """Yield API key sources lazily to avoid unnecessary keychain prompts.
 
-    Each source is only evaluated when iterated, so keyring is never
-    accessed if an earlier source provides the key.
+    Each source is only evaluated when iterated. The keyring comes last
+    because it's the only source that can stop the run to ask the person
+    something, so a key from anywhere else keeps it closed.
 
     Args:
         api_key_arg: API key from command line argument.
@@ -759,8 +800,8 @@ def _lazy_api_key_sources(
         (key_or_none, source_name) tuples.
     """
     yield api_key_arg, "command line"
-    yield get_api_key_from_keyring(), "keyring"
     yield os.getenv(api_key_env_var), "environment variable"
+    yield _read_stored_api_key(), "keyring"
 
 
 def _get_api_key_with_source(
@@ -894,8 +935,8 @@ def _initialize_orchestrator(
     Provider and model are resolved with the precedence CLI flag > env
     (``GREEN_LLM_PROVIDER`` / ``GREEN_LLM_MODEL``) > config file >
     built-in default (Anthropic + the current model id). The API key is
-    then read from the *selected* provider's env var
-    (``ANTHROPIC_API_KEY`` for Anthropic), keyring, or CLI argument.
+    then read from the CLI argument, the *selected* provider's env var
+    (``ANTHROPIC_API_KEY`` for Anthropic), or the keyring, in that order.
 
     Args:
         api_key_arg: API key from CLI argument.
