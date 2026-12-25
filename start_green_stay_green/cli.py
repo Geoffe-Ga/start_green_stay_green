@@ -92,10 +92,10 @@ from start_green_stay_green.generators.metrics import MetricsGenerator
 from start_green_stay_green.generators.metrics import ci_status
 from start_green_stay_green.generators.metrics import count_ci_jobs
 from start_green_stay_green.generators.metrics import precommit_status
+from start_green_stay_green.generators.precommit import GenerationConfig
 from start_green_stay_green.generators.precommit import (
     LANGUAGE_CONFIGS as PRECOMMIT_LANGUAGE_CONFIGS,
 )
-from start_green_stay_green.generators.precommit import GenerationConfig
 from start_green_stay_green.generators.precommit import PreCommitGenerator
 from start_green_stay_green.generators.precommit import generate_secrets_baseline
 from start_green_stay_green.generators.ralph_loop import copy_ralph_loop

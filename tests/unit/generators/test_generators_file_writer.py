@@ -17,10 +17,10 @@ from start_green_stay_green.generators.scripts import ScriptConfig
 from start_green_stay_green.generators.scripts import ScriptsGenerator
 from start_green_stay_green.generators.structure import StructureConfig
 from start_green_stay_green.generators.structure import StructureGenerator
+from start_green_stay_green.generators.tests_gen import TestsConfig as GenTestsConfig
 from start_green_stay_green.generators.tests_gen import (
     TestsGenerator as GenTestsGenerator,
 )
-from start_green_stay_green.generators.tests_gen import TestsConfig as GenTestsConfig
 from start_green_stay_green.utils.file_writer import FileWriter
 
 

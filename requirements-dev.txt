@@ -14,7 +14,7 @@ openai>=2.0.0,<4.0.0
 # newer linter with new rules, and CI turns red without a change (#634).
 ruff==0.17.8
 black==26.10.1
-isort>=5.13.0,<10.0.0
+isort==9.0.2
 mypy==2.5.0
 pylint==4.2.1
 prospector>=1.10.0,<2.0.0
