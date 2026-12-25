@@ -132,3 +132,10 @@ def test_mutation_analysis_counts_the_files_asked_for(
 
     assert f"Total mutants: {total}\n" in result.stdout, result.stderr
     assert result.stdout.count("Mutant 3: sample_app/other.py:20") == survivors
+
+
+def test_the_weekly_mutation_workflow_is_written(project: Path) -> None:
+    """``green init`` itself writes it, and it runs the app's own script."""
+    workflow = project / ".github" / "workflows" / "mutation.yml"
+
+    assert "run: ./scripts/mutation.sh" in workflow.read_text(encoding="utf-8")

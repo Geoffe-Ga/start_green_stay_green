@@ -8,6 +8,7 @@ prepared cache behind here, so each result is exact and nothing slow runs.
 from __future__ import annotations
 
 from contextlib import closing
+from importlib import import_module
 import os
 from pathlib import Path
 import shutil
@@ -15,6 +16,7 @@ import sqlite3
 import subprocess
 import sys
 
+from click.testing import CliRunner
 import pytest
 
 from start_green_stay_green.generators.scripts import ScriptConfig
@@ -158,3 +160,30 @@ def test_a_failed_run_has_no_score(project: Path) -> None:
 
     assert result.returncode == 2
     assert "mutmut stopped" in result.stderr
+
+
+@pytest.mark.parametrize(("error", "code"), [(None, 0), (OSError("disk full"), 1)])
+def test_the_real_mutmut_fails_only_when_it_stops_early(
+    error: Exception | None, code: int
+) -> None:
+    """With ``--CI``, mutants that survived don't look like a failed run.
+
+    The script reads any failure of ``mutmut run`` as "there is no score",
+    which is right only while mutmut keeps this promise.
+    """
+    mutmut = import_module("mutmut")
+    progress = mutmut.Progress(total=4, output_legend={})
+    progress.surviving_mutants = 1
+    progress.surviving_mutants_timeout = 1
+    progress.suspicious_mutants = 1
+
+    assert mutmut.compute_exit_code(progress, error, ci=True) == code
+
+
+def test_the_real_mutmut_has_the_options_the_script_uses() -> None:
+    """An option mutmut doesn't know would fail every run."""
+    command_line = import_module("mutmut.__main__").climain
+    run_help = CliRunner().invoke(command_line, ["run", "--help"]).output
+
+    assert "--CI" in run_help
+    assert "--no-progress" in run_help
