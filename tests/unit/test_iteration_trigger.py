@@ -101,7 +101,9 @@ def _review(verdict: str, prose: str = "") -> str:
     return f"## Summary\n{prose}\n\n## Verdict: {verdict}\n\nRationale here.\n"
 
 
-def _run(tmp_path: Path, comments: list[dict[str, Any]]) -> str | None:
+def _run(
+    tmp_path: Path, comments: list[dict[str, Any]], *, ci_green: bool = True
+) -> str | None:
     """Run the step against fixtures; return the posted body, or None."""
     # Resolve bash on PATH: on Windows a bare "bash" makes CreateProcess look in
     # System32 first and start WSL's bash, not Git Bash.
@@ -120,8 +122,10 @@ def _run(tmp_path: Path, comments: list[dict[str, Any]]) -> str | None:
     jq.write_text(JQ_SHIM, encoding="utf-8")
     jq.chmod(0o755)
     (fixtures / "comments.json").write_text(json.dumps(comments), encoding="utf-8")
+    last = "success" if ci_green else "failure"
+    runs = [{"conclusion": "success"}, {"conclusion": "success"}, {"conclusion": last}]
     (fixtures / "runs.json").write_text(
-        json.dumps({"check_runs": [{"conclusion": "success"}] * 3}), encoding="utf-8"
+        json.dumps({"check_runs": runs}), encoding="utf-8"
     )
     (fixtures / "commit.json").write_text(
         json.dumps({"commit": {"committer": {"date": HEAD_DATE}}}), encoding="utf-8"
@@ -204,6 +208,16 @@ class TestCommentsVerdictNeedsFollowUps:
         action = _field(body, "Action")
         assert "Follow-ups filed:" in action
         assert not action.startswith(CLEARED)
+
+    def test_comments_with_red_ci_asks_for_the_checks_too(self, tmp_path: Path) -> None:
+        """With a red check, the action names it beside the follow-ups."""
+        review = _comment(_review("COMMENTS"), FRESH)
+        body = _run(tmp_path, [review], ci_green=False)
+        assert body is not None
+        action = _field(body, "Action")
+        assert "Follow-ups filed:" in action
+        assert "fix only the failing checks" in action
+        assert "ready to squash merge" not in action
 
     def test_comments_with_follow_ups_filed_is_cleared(self, tmp_path: Path) -> None:
         """A later ``Follow-ups filed:`` comment clears the merge."""

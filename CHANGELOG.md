@@ -11,6 +11,14 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Changed
+
+- **New apps get the newest skills.** The 24 skills that every app gets are now
+  exact copies of one commit of well-worn-tools. `reference/skills.lock.json`
+  records the commit and a fingerprint for every file, and a test fails when a
+  copy differs. Fourteen of them were behind their source
+  (Geoffe-Ga/app-goblin#188).
+
 ### Fixed
 
 - **`iteration-trigger.yml` reads the review's real verdict.** It used
@@ -22,7 +30,9 @@ Versions up to `1.0.0` were unreleased internal milestones; the
   as, never from its own summaries, and only when the review is newer
   than the head commit. A COMMENTS verdict is cleared only once its
   follow-ups are filed. `pr-ready.sh` likewise ignores the trigger's
-  summary comments, which echo the verdict and could stand in for it.
+  summary comments, which echo the verdict and could stand in for it (#626).
+- **`run_async()` no longer leaks a coroutine.** Called while an event
+  loop is running, it closes the coroutine before it raises (#502).
 
 ## [1.1.0] — 2026-12-25
 

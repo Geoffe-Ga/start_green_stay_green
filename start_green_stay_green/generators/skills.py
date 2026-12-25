@@ -12,6 +12,14 @@ The trees are kept in lockstep (both updated in the same commit). They are
 not deduplicated because the two consumers are independent: removing one
 breaks either the generator or local sgsg sessions.
 
+The skills in ``REQUIRED_SKILLS`` are exact copies from well-worn-tools.
+``reference/skills.lock.json`` names the commit and a SHA-256 for every file.
+Change a skill there, never here. Then run App Goblin's sync script from a clone
+of App Goblin beside this one, with ``--commit`` and the new commit, and copy the
+result over ``.claude/skills/``:
+
+    python3 scripts/sync_skills.py --into ../start_green_stay_green/reference
+
 Two of the skills under ``reference/skills/`` — ``scan-issue-writer`` and
 ``de-slopify`` — are NOT in ``REQUIRED_SKILLS`` below and are never copied
 by this generator. They belong to the opt-in Ralph fleet-loop bundle and

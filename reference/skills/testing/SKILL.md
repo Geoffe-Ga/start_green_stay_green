@@ -1,14 +1,14 @@
 ---
 name: testing
 description: >-
-  Write comprehensive, maintainable tests following TDD and AAA pattern.
-  Use when writing unit tests, integration tests, setting up fixtures,
-  mocking dependencies, or improving test coverage. Covers Python (pytest),
-  TypeScript (Jest), Go (testing), and Rust (built-in + proptest).
-  Do NOT use for mutation testing specifics (use mutation-testing skill).
+  Use when writing unit tests or integration tests, setting up fixtures,
+  mocking dependencies, or improving test coverage. Comprehensive,
+  maintainable tests that follow TDD and the AAA pattern, in Python (pytest),
+  TypeScript (Jest), Go (testing), and Rust (built-in + proptest). Do NOT use
+  for mutation testing specifics.
 metadata:
   author: Geoff
-  version: 1.1.0
+  version: 1.1.1
 ---
 
 # Testing

@@ -1,14 +1,13 @@
 ---
 name: prompt-engineering
 description: >-
-  Transform vague requests into effective 6-component prompts.
-  Use when crafting prompts for AI agents, writing plan files,
-  delegating tasks, or when Claude's responses miss the mark.
-  Covers role, goal, context, format, examples, and constraints.
-  Do NOT use for direct code implementation or testing.
+  Use when crafting prompts for AI agents, writing plan files, delegating
+  tasks, or when Claude's responses miss the mark. Turns a vague request into
+  a prompt with six components: role, goal, context, format, examples, and
+  constraints. Do NOT use for direct code implementation or testing.
 metadata:
   author: Geoff
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # Prompt Engineering

@@ -1,15 +1,14 @@
 ---
 name: tracer-code
 description: >-
-  Tracer code development methodology for building working systems
-  incrementally. Use when starting complex projects, working under
-  time constraints, doing interview coding sessions, or when you need
-  a demoable application at every stage. Wire the skeleton first,
-  then replace stubs with real logic one at a time.
-  Do NOT use for small bug fixes or single-function tasks.
+  Use when starting a complex project, working under time constraints, doing
+  an interview coding session, or needing a demoable application at every
+  stage. Tracer code methodology: wire the skeleton end to end first, then
+  replace stubs with real logic one at a time. Do NOT use for small bug fixes
+  or single-function tasks.
 metadata:
   author: Geoff
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # Tracer Code Development

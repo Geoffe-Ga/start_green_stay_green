@@ -1,68 +1,64 @@
 ---
 name: git-workflow
 description: >-
-  Issue-first development workflow with template-file-based gh commands and
-  label hygiene. Use when creating issues, starting new work, making branches,
-  committing changes, or opening PRs. Covers the full issue-to-PR lifecycle
-  using file-based templates instead of inline strings. Do NOT use for
-  bug-specific debugging or RCA (use bug-squashing-methodology), PR code review
-  (use comprehensive-pr-review), iterating on PR review feedback (use
-  address-feedback), backlog cleanup and issue triage (use backlog-grooming),
-  or fast research-backed bug/feature report filing with Ralph labels (use
-  flare).
+  Use when creating an issue, starting new work, making a branch, committing,
+  or opening a PR. Takes a change from an issue to a merged PR. Not for
+  reviewing a PR or answering feedback.
 metadata:
   author: Geoff
-  version: 1.0.1
+  version: 2.0.0
 ---
 
 # Git Workflow
 
-Issue-first development: every change starts with an issue, flows through a branch, and lands via a PR. Use template files for all gh commands instead of inline strings.
+Issue-first development: every change starts with an issue, flows through a branch, and lands via a PR. Long texts go in files, never inline in a command.
+
+## Which commands to use
+
+The steps below use App Goblin's GitHub helper, `${CLAUDE_PLUGIN_ROOT}/scripts/github.py`. If that file isn't there, or the path wasn't filled in for you, take the same step from [references/without-the-helper.md](references/without-the-helper.md), which uses `gh api`. Both work in Claude Duet and other cloud sessions, where the GitHub tool's other commands are refused.
+
+The helper answers in JSON. Exit code 2 means that it didn't take the command. If you wrote it as it stands here, the helper is an older version, so take that step from the same page. If it exits with anything else but 0, pass on its reason and stop: a list you couldn't read isn't an empty one.
 
 ## Instructions
 
 ### Step 1: Check for Existing Issue
 
-Before any work, search for an existing issue:
+Before any work, read the titles of every issue, open and closed:
 
 ```bash
-gh issue list --search "keyword" --state open
-gh issue list --search "keyword" --state all
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" issue list OWNER/REPO --state all
 ```
 
-- If an issue exists, reference it and skip to Step 4.
+- If an open issue covers the work, reference it and skip to Step 4.
+- If a closed one does, tell the user before you go on.
 - If no issue exists, confirm with the user before creating one.
 
 ### Step 2: Label Hygiene
 
-Before creating an issue, check existing labels:
+The list from Step 1 shows the labels this repo's issues carry.
 
-```bash
-gh label list
-```
-
-- Use an existing label if one fits.
-- Create a new label only if no similar one exists:
+- Use one of those if it fits.
+- Create a new label only if no similar one exists. If the name is already taken, this leaves that label as it is:
   ```bash
-  gh label create "label-name" --description "What it covers" --color "hex"
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" label ensure OWNER/REPO "label-name" --description "What it covers" --color 0e8a16
   ```
 
 ### Step 3: Create Issue via Template File
 
-Write the issue body to a file, then pass it to `gh`:
+Write the issue body to a file, then file the issue with it:
 
 ```bash
 mkdir -p plans/github-issues
-# Write body to plans/github-issues/ISSUE_NNN_slug.md
-gh issue create \
+# Write body to plans/github-issues/ISSUE_slug.md
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" issue create OWNER/REPO \
   --title "type(scope): Brief description" \
-  --body-file plans/github-issues/ISSUE_NNN_slug.md \
-  --label "label1,label2"
+  --body-file plans/github-issues/ISSUE_slug.md \
+  --label "label1" --label "label2"
 ```
 
-Never inline long strings into `--body`. See `references/templates.md` for the issue body structure.
+See `references/templates.md` for the issue body structure.
 
-After creation, note the issue number for branch naming and commit references.
+The answer holds the issue's `number`. Use it for branch naming and commit references.
 
 ### Step 4: Branch from Issue
 
@@ -93,14 +89,17 @@ Use conventional commit format in the message. See `references/templates.md` for
 
 ### Step 6: PR via Template File
 
-Write the PR body to a file, then create the PR:
+Write the PR body to a file, push the branch, then open the PR:
 
 ```bash
 # Write body to plans/github-issues/PR_NNN_slug.md
-gh pr create \
+git push -u origin type/short-description-NNN
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" pull open OWNER/REPO type/short-description-NNN \
   --title "type(scope): Brief description" \
   --body-file plans/github-issues/PR_NNN_slug.md
 ```
+
+If the branch already has an open PR, the answer is that one, with `"created": false`.
 
 The PR body must include `Closes #NNN` to auto-close the issue on merge. See `references/templates.md` for the PR body structure.
 
@@ -115,8 +114,8 @@ git checkout main && git pull
 # Delete the local branch
 git branch -d type/short-description-NNN
 
-# Verify the issue auto-closed
-gh issue view NNN --json state
+# Verify the issue auto-closed: its "state" is "closed"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" issue read OWNER/REPO NNN
 ```
 
 ## Examples
@@ -127,17 +126,11 @@ User asks: "Add a /health endpoint to the API."
 
 **Search for existing issue:**
 ```bash
-gh issue list --search "health endpoint" --state all
-# No results
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" issue list acme/api --state all
+# No title is about a health endpoint. "enhancement" is one of the labels in use.
 ```
 
-**Confirm with user**, then check labels and create issue:
-```bash
-gh label list
-# "enhancement" exists, no need to create
-```
-
-Write `plans/github-issues/ISSUE_52_health-endpoint.md`:
+**Confirm with user**, then write `plans/github-issues/ISSUE_health-endpoint.md`:
 ```markdown
 ## Problem
 
@@ -157,11 +150,11 @@ containing service status and version.
 ```
 
 ```bash
-gh issue create \
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" issue create acme/api \
   --title "feat(api): Add /health endpoint" \
-  --body-file plans/github-issues/ISSUE_52_health-endpoint.md \
+  --body-file plans/github-issues/ISSUE_health-endpoint.md \
   --label "enhancement"
-# Created issue #52
+# "number": 52
 ```
 
 **Branch and work:**
@@ -208,7 +201,8 @@ Closes #52
 ```
 
 ```bash
-gh pr create \
+git push -u origin feat/add-health-endpoint-52
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" pull open acme/api feat/add-health-endpoint-52 \
   --title "feat(api): Add /health endpoint" \
   --body-file plans/github-issues/PR_52_health-endpoint.md
 ```
@@ -219,8 +213,8 @@ User asks: "Fix the broken pagination on the users list."
 
 **Search for existing issue:**
 ```bash
-gh issue list --search "pagination users" --state open
-# Found: #87 "bug: Users list pagination returns duplicates"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" issue list acme/api --state all
+# Found: #87, open, "bug: Users list pagination returns duplicates"
 ```
 
 Issue #87 already exists — skip issue creation, go straight to branching:
@@ -265,7 +259,8 @@ Closes #87
 ```
 
 ```bash
-gh pr create \
+git push -u origin fix/pagination-offset-87
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" pull open acme/api fix/pagination-offset-87 \
   --title "fix(users): Correct pagination offset" \
   --body-file plans/github-issues/PR_87_pagination-fix.md
 ```
@@ -274,21 +269,25 @@ gh pr create \
 
 ### Error: No matching labels found
 
-If `gh label list` returns no relevant labels:
+If none of the labels in use is relevant:
 1. Check if the repo uses a different labeling convention (e.g., `type:bug` vs `bug`).
 2. Create a new label only after confirming no similar one exists.
 3. Use descriptive names and colors consistent with existing labels.
 
 ### Error: Issue already exists for this work
 
-If `gh issue list --search` finds a matching issue:
+If the list has a matching issue:
 1. Read the existing issue to confirm it covers the same scope.
 2. If it does, reference it directly — do not create a duplicate.
 3. If it's related but different, create a new issue and cross-reference.
 
 ### Error: PR description file path issues
 
-If `gh pr create --body-file` fails:
+If the helper says it can't read text from the body file:
 1. Verify the file exists: `ls plans/github-issues/PR_NNN_slug.md`
 2. Check for typos in the path — the directory may be `plan/` or `plans/`.
-3. Ensure the file is not empty (gh rejects empty body files).
+3. Save the file as UTF-8.
+
+### Error: The repo is out of reach
+
+The helper exits with 3 when GitHub doesn't let this session see the repo. Say which repo it is, and ask the user to connect it. Don't file the work anywhere else.
