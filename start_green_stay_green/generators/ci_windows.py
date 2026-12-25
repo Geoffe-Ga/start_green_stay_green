@@ -276,6 +276,22 @@ def render_windows_job(language: str) -> str:
     return "".join(parts)
 
 
+def _reuse_checkout_pin(job_block: str, workflow_yaml: str) -> str:
+    """Make the job check out with the version the rest of the workflow uses.
+
+    Args:
+        job_block: The rendered Windows job.
+        workflow_yaml: The workflow the job joins.
+
+    Returns:
+        ``job_block`` with its ``actions/checkout`` version replaced.
+    """
+    checkout = _CHECKOUT_PIN.search(workflow_yaml)
+    if checkout is None:
+        return job_block
+    return _CHECKOUT_PIN.sub(checkout.group(), job_block)
+
+
 def append_windows_job(workflow_yaml: str, language: str) -> str:
     """Append the Windows leg to a rendered workflow's jobs mapping.
 
@@ -296,11 +312,7 @@ def append_windows_job(workflow_yaml: str, language: str) -> str:
         ValueError: If the language is unsupported, or the appended job
             did not attach under the ``jobs`` mapping.
     """
-    job_block = render_windows_job(language)
-    # Check out with the version the rest of the workflow uses.
-    checkout = _CHECKOUT_PIN.search(workflow_yaml)
-    if checkout is not None:
-        job_block = _CHECKOUT_PIN.sub(checkout.group(), job_block)
+    job_block = _reuse_checkout_pin(render_windows_job(language), workflow_yaml)
     merged = workflow_yaml.rstrip("\n") + "\n\n" + job_block
 
     try:

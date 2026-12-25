@@ -8,6 +8,8 @@ install command instead of passing.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from textwrap import indent
+from typing import TYPE_CHECKING
 
 from start_green_stay_green.utils.go import GOLANGCI_LINT
 from start_green_stay_green.utils.go import GOVULNCHECK_VERSION
@@ -15,6 +17,9 @@ from start_green_stay_green.utils.go import GREMLINS_VERSION
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
 from start_green_stay_green.utils.rust import CARGO_MUTANTS_VERSION
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 COVERAGE_THRESHOLD = 90
 
@@ -73,6 +78,11 @@ def _render_option_case(option: _Option) -> str:
 """
 
 
+def _join(lines: Iterable[str]) -> str:
+    """Put each line on a line of its own."""
+    return "".join(f"{line}\n" for line in lines)
+
+
 def _render(name: str, script: _Script, root: str) -> str:
     """Render one gate script.
 
@@ -89,12 +99,10 @@ def _render(name: str, script: _Script, root: str) -> str:
         _Option("--verbose", "VERBOSE=true", "Print each command"),
     )
     usage = " ".join(f"[{option.flag}]" for option in options)
-    helps = "".join(
-        f"    {option.flag:<12}{option.description}\n" for option in options
-    )
-    defaults = "".join(f"{line}\n" for line in (*script.defaults, "VERBOSE=false"))
     details = f"\n{script.details}\n" if script.details else ""
-    cases = "".join(_render_option_case(option) for option in options)
+    helps = _join(f"    {option.flag:<12}{option.description}" for option in options)
+    defaults = _join((*script.defaults, "VERBOSE=false"))
+    cases = "".join(map(_render_option_case, options))
     return f"""#!/usr/bin/env bash
 # scripts/{name} - {script.purpose}
 # Usage: ./scripts/{name} {usage} [--help]
@@ -245,7 +253,7 @@ echo "✓ Formatting is right"
         purpose="Lint Go code with golangci-lint",
         options=_LINT_OPTIONS,
         defaults=("FIX=false",),
-        details="Reads .golangci.yml: complexity of at most 10, vet, staticcheck, gosec.",
+        details="Reads .golangci.yml: complexity up to 10, vet, staticcheck and gosec.",
         body=f"""\
 {_GO_TOOLCHAIN}
 ARGS=(run)
@@ -265,7 +273,8 @@ echo "✓ Linting passed"
 go test -race -covermode=atomic -coverprofile=coverage.out ./... || fail "Tests failed"
 
 if $COVERAGE; then
-    PERCENT="$(go tool cover -func=coverage.out | awk '/^total:/ { sub(/%/, "", $3); print $3 }')"
+    PERCENT="$(go tool cover -func=coverage.out |
+        awk '/^total:/ { sub(/%/, "", $3); print $3 }')"
     echo "Coverage: ${PERCENT}% (at least ${THRESHOLD}%)"
     awk -v percent="$PERCENT" -v threshold="$THRESHOLD" \\
         'BEGIN { exit !(percent + 0 >= threshold + 0) }' ||
@@ -321,7 +330,7 @@ case $STATUS in
         echo "✓ Test efficacy meets the threshold in .gremlins.yaml"
         ;;
     10 | 11)
-        echo "✗ Below the .gremlins.yaml threshold. Survivors are marked LIVED above" >&2
+        echo "✗ Below the .gremlins.yaml threshold. Survivors are marked LIVED" >&2
         exit 1
         ;;
     *)
@@ -333,6 +342,9 @@ esac
     ),
 }
 
+_LLVM_COV_INSTALL = f"cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}"
+_AUDIT_INSTALL = f"cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}"
+_MUTANTS_INSTALL = f"cargo install --locked cargo-mutants@{CARGO_MUTANTS_VERSION}"
 _CLIPPY = "cargo clippy --locked --all-targets --all-features"
 
 _RUST_SCRIPTS: dict[str, _Script] = {
@@ -366,7 +378,8 @@ echo "✓ Formatting is right"
         defaults=("FIX=false",),
         body=f"""\
 if $FIX; then
-    {_CLIPPY} --fix --allow-dirty --allow-staged || fail "clippy could not fix everything"
+    {_CLIPPY} --fix --allow-dirty --allow-staged ||
+        fail "clippy could not fix everything"
 fi
 
 {_CLIPPY} -- -D warnings || fail "Linting failed"
@@ -379,9 +392,7 @@ echo "✓ Linting passed"
         defaults=("COVERAGE=false", f"THRESHOLD={COVERAGE_THRESHOLD}"),
         body=f"""\
 if $COVERAGE; then
-    if ! command -v cargo-llvm-cov &> /dev/null; then
-        fail "cargo-llvm-cov is not installed. Install it with: cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}" 2
-    fi
+{indent(_require("cargo-llvm-cov", _LLVM_COV_INSTALL), "    ")}
     cargo llvm-cov --locked --all-features --fail-under-lines "$THRESHOLD" ||
         fail "Tests failed, or coverage is below ${{THRESHOLD}}%"
 else
@@ -402,7 +413,7 @@ echo "✓ Build passed"
         purpose="Look for known CVEs in Cargo.lock",
         details="cargo-audit compares every locked crate with the RustSec database.",
         body=f"""\
-{_require("cargo-audit", f"cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}")}
+{_require("cargo-audit", _AUDIT_INSTALL)}
 cargo audit || fail "cargo audit failed"
 echo "✓ No known vulnerabilities"
 """,
@@ -430,7 +441,7 @@ echo "✓ No known vulnerabilities"
             "    2  cargo-mutants could not run, or wrong usage"
         ),
         body=f"""\
-{_require("cargo-mutants", f"cargo install --locked cargo-mutants@{CARGO_MUTANTS_VERSION}")}
+{_require("cargo-mutants", _MUTANTS_INSTALL)}
 # cargo mutants exits 0 with every mutant caught, 2 with some missed and 3
 # with some timed out. Anything else is an error of the tool.
 STATUS=0
@@ -489,7 +500,7 @@ _SWIFT_SCRIPTS: dict[str, _Script] = {
         purpose="Check Swift formatting with swift-format",
         options=_FORMAT_OPTIONS,
         defaults=("FIX=false",),
-        details="swift-format comes with Xcode 16 and later; .swift-format configures it.",
+        details="swift-format comes with Xcode 16 and later. It reads .swift-format.",
         body="""\
 TARGETS=(--recursive Package.swift Sources Tests)
 
@@ -508,7 +519,7 @@ echo "✓ Formatting is right"
         purpose="Lint Swift code with SwiftLint",
         options=_LINT_OPTIONS,
         defaults=("FIX=false",),
-        details="Reads .swiftlint.yml: complexity of at most 10 and crash-safety rules.",
+        details="Reads .swiftlint.yml: complexity up to 10 and crash-safety rules.",
         body=f"""\
 {_require("swiftlint", "brew install swiftlint")}
 if $FIX; then

@@ -1636,8 +1636,12 @@ class TestCompiledLanguageReferenceTemplates:
             if step.get("uses", "").startswith("taiki-e/install-action@")
         }
         assert installed == {
-            f"cargo-llvm-cov@{CARGO_LLVM_COV_VERSION},"
-            f"cargo-audit@{CARGO_AUDIT_VERSION}",
+            ",".join(
+                (
+                    f"cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}",
+                    f"cargo-audit@{CARGO_AUDIT_VERSION}",
+                )
+            ),
             f"cargo-mutants@{CARGO_MUTANTS_VERSION}",
         }
 

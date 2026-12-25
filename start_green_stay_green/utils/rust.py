@@ -19,9 +19,14 @@ components = ["clippy", "llvm-tools", "rustfmt"]
 """
 
 # Names Cargo or rustc refuses for a crate that main.rs imports.
-_RESERVED_CRATE_NAMES = frozenset(
-    ["abstract", "alloc", "as", "async", "await", "become", "box", "break", "const", "continue", "core", "crate", "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if", "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "proc_macro", "pub", "ref", "return", "self", "static", "std", "struct", "super", "test", "trait", "true", "try", "type", "typeof", "unsafe", "unsized", "use", "virtual", "where", "while", "yield"]
+_RUST_KEYWORDS = (
+    "abstract alloc as async await become box break const continue core crate do"
+    " dyn else enum extern false final fn for gen if impl in let loop macro match"
+    " mod move mut override priv proc_macro pub ref return self static std struct"
+    " super test trait true try type typeof unsafe unsized use virtual where while"
+    " yield"
 )
+_RESERVED_CRATE_NAMES = frozenset(_RUST_KEYWORDS.split())
 
 
 def cargo_package_name(project_name: str) -> str:

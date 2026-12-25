@@ -13,9 +13,14 @@ from start_green_stay_green.utils.naming import pascal_case
 SWIFT_TOOLS_VERSION = "6.0"
 
 # Swift keywords that cannot name a module.
-_RESERVED_MODULE_NAMES = frozenset(
-    ["actor", "as", "associatedtype", "async", "await", "break", "case", "catch", "class", "continue", "default", "defer", "deinit", "do", "else", "enum", "extension", "fallthrough", "false", "fileprivate", "for", "func", "guard", "if", "import", "in", "init", "inout", "internal", "is", "let", "nil", "open", "operator", "private", "protocol", "public", "repeat", "rethrows", "return", "self", "static", "struct", "subscript", "super", "switch", "throw", "throws", "true", "try", "typealias", "var", "where", "while"]
+_SWIFT_KEYWORDS = (
+    "actor as associatedtype async await break case catch class continue default"
+    " defer deinit do else enum extension fallthrough false fileprivate for func"
+    " guard if import in init inout internal is let nil open operator private"
+    " protocol public repeat rethrows return self static struct subscript super"
+    " switch throw throws true try typealias var where while"
 )
+_RESERVED_MODULE_NAMES = frozenset(_SWIFT_KEYWORDS.split())
 
 SWIFT_FORMAT_CONFIG = """\
 {
