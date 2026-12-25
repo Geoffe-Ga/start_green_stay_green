@@ -23,6 +23,15 @@ from __future__ import annotations
 
 import re
 
+# Google's copy of Maven Central. Central answers 429 (Too Many Requests)
+# to networks that download a lot, and GitHub's runners share theirs with
+# everyone else's builds, so a new project's first CI run could fail on a
+# download. A 429 outlasts Gradle's retries and Sonatype asks for fewer
+# requests, not more: https://central.sonatype.org/faq/429-error/
+# The copy trails Central by about a day and has no uptime promise, so
+# generated builds keep Central as the fallback for files it lacks.
+MAVEN_CENTRAL_MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/"
+
 # Pinned toolchain versions for the generated Maven (pom.xml) manifest.
 # JUnit 4 (not 5) matches the Android ecosystem convention shared with
 # the Kotlin Wear OS scaffold (#356).
