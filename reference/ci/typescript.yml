@@ -5,82 +5,70 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  # Weekly, so a new CVE or a decaying test suite shows up without a push
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
     name: Code Quality Checks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        node-version: ["18.x", "20.x"]
+        node-version: ["22.x", "24.x"]
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
-          cache: 'npm'
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Run ESLint
-        run: npm run lint
+      # The same two commands you run locally. Add a check to one of them,
+      # not here, and it runs in both places.
+      - name: Run every quality gate
+        run: ./scripts/check-all.sh
 
-      - name: Run Prettier check
-        run: npm run format:check
-
-      - name: Run TypeScript compiler check
-        run: npx tsc --noEmit
-
-      - name: Run tests with coverage
-        run: npm test -- --coverage
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
-        with:
-          file: ./coverage/coverage-final.json
-          fail_ci_if_error: true
-
-      - name: Check coverage threshold
+      - name: Run pre-commit hooks
         run: |
-          npm run test:coverage
+          pipx install pre-commit==<<% pre_commit_version %>>
+          pre-commit run --all-files --show-diff-on-failure
 
-      # Mirrors the python.yml mutation posture: periodic (main-branch
-      # pushes only), not a per-PR gate. StrykerJS ships in the
-      # generated devDependencies, so `npm ci` above already installed
-      # it; the 80% break threshold lives in stryker.conf.json.
-      - name: Run mutation testing (on main branch only)
-        if: github.ref == 'refs/heads/main'
-        run: npx stryker run
-
-  build:
-    name: Build and Package
+  # Slow by nature, so it runs weekly or on demand and never blocks a push
+  mutation:
+    name: Mutation Testing
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20.x"
-          cache: 'npm'
+          node-version: "24.x"
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build package
-        run: npm run build
-
-      - name: Verify build
-        run: |
-          ls -la dist/
+      - name: Run mutation tests
+        run: ./scripts/mutation.sh

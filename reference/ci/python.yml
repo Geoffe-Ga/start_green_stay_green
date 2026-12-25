@@ -5,126 +5,74 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  # Weekly, so a new CVE or a decaying test suite shows up without a push
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
     name: Code Quality Checks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-          cache: 'pip'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Run Ruff linter
-        run: ruff check .
+      # The same two commands you run locally. Add a check to one of them,
+      # not here, and it runs in both places.
+      - name: Run every quality gate
+        run: ./scripts/check-all.sh
 
-      - name: Run Ruff formatter check
-        run: ruff format --check .
+      - name: Run pre-commit hooks
+        run: pre-commit run --all-files --show-diff-on-failure
 
-      - name: Run Black formatter check
-        run: black --check .
-
-      - name: Run isort check
-        run: isort --check-only .
-
-      - name: Run MyPy type checking
-        run: mypy .
-
-      - name: Run Pylint
-        run: pylint src/ tests/
-
-      - name: Run Bandit security check
-        run: bandit -r src/ -c pyproject.toml
-
-      - name: Run pip-audit dependency check
-        run: pip-audit
-
-      - name: Run Vulture dead code detection
-        run: vulture src/ --min-confidence 80
-
-      - name: Run tests with coverage
-        run: |
-          pytest --cov=src --cov-report=xml --cov-report=html --cov-report=term
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
-        with:
-          file: ./coverage.xml
-          fail_ci_if_error: true
-
-      - name: Check coverage threshold
-        run: |
-          coverage report --fail-under=90
-
-      - name: Run mutation testing (on main branch only)
-        if: github.ref == 'refs/heads/main'
-        run: |
-          mutmut run --paths-to-mutate=src/
-          mutmut results
-
-  complexity:
-    name: Complexity Analysis
+  # Slow by nature, so it runs weekly or on demand and never blocks a push
+  mutation:
+    name: Mutation Testing
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
       - name: Install dependencies
-        run: |
-          pip install radon xenon
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
 
-      - name: Run Radon complexity check
-        run: radon cc src/ -a -nb
-
-      - name: Run Xenon complexity check
-        run: xenon --max-absolute B --max-modules A --max-average A src/
-
-  build:
-    name: Build and Install
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Build package
-        run: |
-          pip install build
-          python -m build
-
-      - name: Install package
-        run: |
-          pip install dist/*.whl
-
-      - name: Verify installation
-        run: |
-          python -c "import start_green_stay_green; print(start_green_stay_green.__version__)"
+      - name: Run mutation tests
+        run: ./scripts/mutation.sh

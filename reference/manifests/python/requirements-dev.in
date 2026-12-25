@@ -1,0 +1,44 @@
+# Development tools, pinned exactly so every machine and CI run the same ones.
+#
+# requirements-dev.txt is the full lock compiled from this file. After a
+# change here, recompile it with:
+#   uv pip compile --universal --python-version 3.11 \
+#     requirements-dev.in -o requirements-dev.txt
+
+# Tests
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0
+pytest-mock==3.17.0
+pytest-timeout==2.4.0
+pytest-xdist==3.9.0
+
+# Format, lint, types
+black==26.12.0
+isort==9.0.2
+mypy==2.5.0
+ruff==0.17.8
+vulture==2.16
+
+# Security
+bandit==1.9.4
+pip-audit==2.10.1
+
+# Complexity
+radon==6.0.1
+xenon==0.9.3
+
+# Mutation testing. 3.x renamed [tool.mutmut]'s keys and dropped the cache
+# that scripts/analyze_mutations.py reads.
+mutmut==2.5.1
+
+# Package build
+build==1.6.1
+setuptools==84.2.1
+
+# Git hooks
+pre-commit==4.7.0
+
+# scripts/collect_metrics.py (--enable-live-dashboard)
+PyYAML==6.0.5
+types-PyYAML==6.0.12.20261223

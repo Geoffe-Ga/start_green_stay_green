@@ -77,9 +77,9 @@ class TestGateDocsTable:
         ("language", "gate", "native"),
         [
             ("python", "test.sh", "pytest tests/"),
-            ("python", "lint.sh", "ruff check ."),
+            ("python", "lint.sh", "ruff check . && vulture"),
             ("python", "mutation.sh", "mutmut run"),
-            ("typescript", "test.sh", "npx jest"),
+            ("typescript", "test.sh", "npx jest --coverage"),
             ("typescript", "lint.sh", "npx eslint ."),
             ("typescript", "mutation.sh", "npx stryker run"),
             ("go", "test.sh", "go test -cover ./..."),

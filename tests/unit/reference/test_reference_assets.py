@@ -57,16 +57,14 @@ class TestCIReferences:
 class TestCIMutationPosture:
     """Mutation-testing CI steps mirror the python.yml posture (#398).
 
-    The python reference workflow runs mutation testing as a step in the
-    quality job gated to pushes on main (not per-PR). The TypeScript,
-    Go, and Rust workflows must carry the same enforcement posture; the
-    declined languages must not grow a half-wired step.
+    Python and TypeScript run it in a job of its own, weekly or on demand,
+    so it never slows or fails a push. Go and Rust still run it as a
+    main-only step in the quality job. The declined languages must not
+    grow a half-wired step.
     """
 
     #: Language → command fragment its mutation step must run.
     MUTATION_COMMANDS: ClassVar[dict[str, str]] = {
-        "python": "mutmut run",
-        "typescript": "npx stryker run",
         "go": "gremlins unleash",
         "rust": "scripts/mutation.sh",
     }
@@ -84,6 +82,21 @@ class TestCIMutationPosture:
         return [
             step for step in steps if "mutation" in str(step.get("name", "")).lower()
         ]
+
+    @pytest.mark.parametrize("language", ["python", "typescript"])
+    def test_mutation_job_never_runs_on_a_push(
+        self, ci_dir: Path, language: str
+    ) -> None:
+        """Mutation testing is weekly or on demand, in its own job."""
+        path = ci_dir / f"{language}.yml"
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        job = workflow["jobs"]["mutation"]
+        assert job["if"] == (
+            "github.event_name == 'schedule' || "
+            "github.event_name == 'workflow_dispatch'"
+        )
+        assert job["steps"][-1]["run"] == "./scripts/mutation.sh"
+        assert self._mutation_steps(path) == []
 
     @pytest.mark.parametrize("language", sorted(MUTATION_COMMANDS))
     def test_quality_job_has_one_mutation_step(

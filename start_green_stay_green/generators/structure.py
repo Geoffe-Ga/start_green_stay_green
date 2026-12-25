@@ -24,6 +24,7 @@ from start_green_stay_green.utils.naming import pascal_case
 from start_green_stay_green.utils.ruby import ruby_gemfile
 from start_green_stay_green.utils.ruby import ruby_module_name
 from start_green_stay_green.utils.swift import package_swift
+from start_green_stay_green.utils.typescript import prettier_call
 
 if TYPE_CHECKING:
     from start_green_stay_green.utils.file_writer import FileWriter
@@ -262,11 +263,18 @@ if __name__ == "__main__":
             self._typescript_tsconfig_json(),
         )
 
-        # Generate .eslintrc.js
-        eslintrc_key = ".eslintrc.js"
-        files[eslintrc_key] = self._write_file(
-            self.output_dir / ".eslintrc.js",
-            self._typescript_eslintrc_js(),
+        # Generate tsconfig.build.json (what `npm run build` ships)
+        tsconfig_build_key = "tsconfig.build.json"
+        files[tsconfig_build_key] = self._write_file(
+            self.output_dir / "tsconfig.build.json",
+            self._typescript_tsconfig_build_json(),
+        )
+
+        # Generate eslint.config.mjs
+        eslint_config_key = "eslint.config.mjs"
+        files[eslint_config_key] = self._write_file(
+            self.output_dir / "eslint.config.mjs",
+            self._typescript_eslint_config(),
         )
 
         # Generate .prettierrc
@@ -298,12 +306,17 @@ if __name__ == "__main__":
         Returns:
             Content for index.ts with Hello World function
         """
+        log_call = prettier_call(
+            "  ",
+            "console.log",
+            f'"Hello from {self.config.project_name}!"',
+        )
         return f"""/**
  * Main entry point for {self.config.project_name}
  */
 
 function main(): void {{
-  console.log("Hello from {self.config.project_name}!");
+{log_call}
 }}
 
 main();
@@ -312,54 +325,76 @@ main();
     def _typescript_tsconfig_json(self) -> str:
         """Generate TypeScript tsconfig.json content.
 
+        Covers the tests as well as the source, so the type check and the
+        editor see the whole project. ``tsconfig.build.json`` narrows it to
+        what ships.
+
         Returns:
             Content for tsconfig.json
         """
         return """{
   "compilerOptions": {
-    "target": "ES2020",
-    "module": "commonjs",
-    "lib": ["ES2020"],
-    "outDir": "./dist",
-    "rootDir": "./src",
+    "target": "ES2022",
+    "module": "node16",
+    "moduleResolution": "node16",
+    "lib": ["ES2022"],
+    "types": ["node", "jest"],
     "strict": true,
+    "isolatedModules": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true
+    "noEmit": true
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*", "tests/**/*"],
   "exclude": ["node_modules", "dist"]
 }
 """
 
-    def _typescript_eslintrc_js(self) -> str:
-        """Generate TypeScript .eslintrc.js content.
+    def _typescript_tsconfig_build_json(self) -> str:
+        """Generate TypeScript tsconfig.build.json content.
 
         Returns:
-            Content for .eslintrc.js with TypeScript parser and recommended rules
+            Content for the build that emits ``dist/`` from ``src/`` only
         """
-        return """module.exports = {
-  root: true,
-  parser: "@typescript-eslint/parser",
-  parserOptions: {
-    ecmaVersion: 2020,
-    sourceType: "module",
+        return """{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "types": ["node"],
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
   },
-  plugins: ["@typescript-eslint"],
-  extends: [
-    "eslint:recommended",
-    "plugin:@typescript-eslint/recommended",
-  ],
-  env: {
-    node: true,
-    jest: true,
+  "include": ["src/**/*"]
+}
+"""
+
+    def _typescript_eslint_config(self) -> str:
+        """Generate TypeScript eslint.config.mjs content.
+
+        Returns:
+            Flat ESLint config with the recommended JavaScript and
+            TypeScript rules and a complexity ceiling of 10
+        """
+        return """import js from "@eslint/js";
+import tseslint from "typescript-eslint";
+
+export default tseslint.config(
+  {
+    ignores: ["dist/", "coverage/", "reports/", ".stryker-tmp/", ".claude/"],
   },
-  ignorePatterns: ["dist", "node_modules"],
-};
+  {
+    files: ["**/*.ts"],
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    rules: {
+      complexity: ["error", 10],
+    },
+  },
+);
 """
 
     def _typescript_prettierignore(self) -> str:
@@ -371,11 +406,17 @@ main();
         return """dist
 node_modules
 coverage
+reports
+.stryker-tmp
 .claude
+package-lock.json
+.secrets.baseline
 *.md
 *.yaml
 *.yml
 .github/
+docs/
+plans/
 scripts/
 """
 
@@ -405,10 +446,7 @@ scripts/
   roots: ["<rootDir>/src", "<rootDir>/tests"],
   testMatch: ["**/*.test.ts", "**/*.spec.ts"],
   moduleFileExtensions: ["ts", "js", "json"],
-  collectCoverageFrom: [
-    "src/**/*.ts",
-    "!src/**/*.d.ts",
-  ],
+  collectCoverageFrom: ["src/**/*.ts", "!src/**/*.d.ts"],
   coverageThreshold: {
     global: {
       branches: 90,

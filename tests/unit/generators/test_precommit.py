@@ -166,145 +166,6 @@ class TestGenerateWithPython:
         assert "autofix_commit_msg" in parsed["ci"]
         assert "autoupdate_commit_msg" in parsed["ci"]
 
-    def test_generate_python_includes_ruff(self, mock_orchestrator: Mock) -> None:
-        """Test generated Python config includes ruff."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        config = GenerationConfig(
-            project_name="test-project",
-            language="python",
-            language_config={},
-        )
-        result = generator.generate(config)
-        yaml_content = "\n".join(
-            line for line in result["content"].split("\n") if not line.startswith("#")
-        )
-        parsed = yaml.safe_load(yaml_content)
-        repos = parsed["repos"]
-        repo_urls = [repo.get("repo", "") for repo in repos]
-        assert any("ruff" in url for url in repo_urls)
-
-    def test_generate_python_includes_mypy(self, mock_orchestrator: Mock) -> None:
-        """Test generated Python config includes mypy."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        config = GenerationConfig(
-            project_name="test-project",
-            language="python",
-            language_config={},
-        )
-        result = generator.generate(config)
-        yaml_content = "\n".join(
-            line for line in result["content"].split("\n") if not line.startswith("#")
-        )
-        parsed = yaml.safe_load(yaml_content)
-        repos = parsed["repos"]
-        repo_urls = [repo.get("repo", "") for repo in repos]
-        assert any("mypy" in url for url in repo_urls)
-
-    def test_generate_python_includes_bandit(self, mock_orchestrator: Mock) -> None:
-        """Test generated Python config includes bandit."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        config = GenerationConfig(
-            project_name="test-project",
-            language="python",
-            language_config={},
-        )
-        result = generator.generate(config)
-        yaml_content = "\n".join(
-            line for line in result["content"].split("\n") if not line.startswith("#")
-        )
-        parsed = yaml.safe_load(yaml_content)
-        repos = parsed["repos"]
-        repo_urls = [repo.get("repo", "") for repo in repos]
-        assert any("bandit" in url for url in repo_urls)
-
-    def test_generate_python_includes_black(self, mock_orchestrator: Mock) -> None:
-        """Test generated Python config includes black."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        config = GenerationConfig(
-            project_name="test-project",
-            language="python",
-            language_config={},
-        )
-        result = generator.generate(config)
-        yaml_content = "\n".join(
-            line for line in result["content"].split("\n") if not line.startswith("#")
-        )
-        parsed = yaml.safe_load(yaml_content)
-        repos = parsed["repos"]
-        repo_urls = [repo.get("repo", "") for repo in repos]
-        assert any("black" in url for url in repo_urls)
-
-    def test_generate_python_vulture_targets_real_package(
-        self, mock_orchestrator: Mock
-    ) -> None:
-        """Vulture's target substitutes the project's own package name."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        config = GenerationConfig(
-            project_name="my-cool-app",
-            language="python",
-            language_config={},
-        )
-        result = generator.generate(config)
-        repos = result["repos"]
-        vulture_repo = next(r for r in repos if "vulture" in r.get("repo", ""))
-        assert vulture_repo["hooks"][0]["args"][0] == "my_cool_app/"
-
-    def test_generate_python_twice_does_not_leak_package_name(
-        self, mock_orchestrator: Mock
-    ) -> None:
-        """Substitution must not mutate the shared LANGUAGE_CONFIGS template."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        generator.generate(
-            GenerationConfig(
-                project_name="first-app", language="python", language_config={}
-            )
-        )
-        second = generator.generate(
-            GenerationConfig(
-                project_name="second-app", language="python", language_config={}
-            )
-        )
-        vulture_repo = next(
-            r for r in second["repos"] if "vulture" in r.get("repo", "")
-        )
-        assert vulture_repo["hooks"][0]["args"][0] == "second_app/"
-        assert LANGUAGE_CONFIGS["python"]["hooks"][13]["hooks"][0]["args"][0] == (
-            "{package_name}/"
-        )
-
-    def test_generate_python_mypy_has_no_additional_dependencies(
-        self, mock_orchestrator: Mock
-    ) -> None:
-        """Generated mypy hook must not reference the broken types-all package."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        config = GenerationConfig(
-            project_name="test-project",
-            language="python",
-            language_config={},
-        )
-        result = generator.generate(config)
-        repos = result["repos"]
-        mypy_repo = next(r for r in repos if "mirrors-mypy" in r.get("repo", ""))
-        assert "additional_dependencies" not in mypy_repo["hooks"][0]
-
-    def test_generate_python_has_default_language_version(
-        self, mock_orchestrator: Mock
-    ) -> None:
-        """Test generated Python config has default_language_version."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        config = GenerationConfig(
-            project_name="test-project",
-            language="python",
-            language_config={},
-        )
-        result = generator.generate(config)
-        yaml_content = "\n".join(
-            line for line in result["content"].split("\n") if not line.startswith("#")
-        )
-        parsed = yaml.safe_load(yaml_content)
-        assert "default_language_version" in parsed
-        assert "python" in parsed["default_language_version"]
-
 
 class TestGenerateWithTypeScript:
     """Test content generation for TypeScript projects."""
@@ -333,25 +194,6 @@ class TestGenerateWithTypeScript:
         )
         result = generator.generate(config)
         assert "my-ts-app" in result["content"]
-
-    def test_generate_typescript_includes_prettier(
-        self, mock_orchestrator: Mock
-    ) -> None:
-        """Test generated TypeScript config includes prettier."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        config = GenerationConfig(
-            project_name="ts-project",
-            language="typescript",
-            language_config={},
-        )
-        result = generator.generate(config)
-        yaml_content = "\n".join(
-            line for line in result["content"].split("\n") if not line.startswith("#")
-        )
-        parsed = yaml.safe_load(yaml_content)
-        repos = parsed["repos"]
-        repo_urls = [repo.get("repo", "") for repo in repos]
-        assert any("prettier" in url for url in repo_urls)
 
 
 class TestGenerateWithGo:
@@ -1219,53 +1061,6 @@ class TestGenerateWithRuby:
         assert isinstance(repos, list)
         assert repos
 
-    def test_ruby_uses_the_official_rubocop_hook_repo(
-        self, mock_orchestrator: Mock
-    ) -> None:
-        """RuboCop comes from its official hook repo at a pinned tag.
-
-        rubocop/rubocop ships a .pre-commit-hooks.yaml at its repo root
-        (verified at the pinned tag), so unlike the other languages no
-        `repo: local` system hook is needed — pre-commit builds an
-        isolated gem environment from the tag, and the RuboCop version
-        can never drift from the rev.
-        """
-        generator = PreCommitGenerator(mock_orchestrator)
-        rubocop_repo = self._rubocop_repo(generator)
-        assert rubocop_repo["rev"].startswith("v")
-        hook_ids = {hook["id"] for hook in rubocop_repo["hooks"]}
-        assert hook_ids == {"rubocop"}
-
-    def test_ruby_rubocop_hook_is_check_mode(self, mock_orchestrator: Mock) -> None:
-        """The rubocop hook can actually fail on offenses.
-
-        The upstream manifest's DEFAULT args include --autocorrect — a
-        fixing mode that rewrites correctable offenses instead of
-        failing on them (the #430 formatter lesson). The hook must
-        override args so plain check-mode rubocop runs, exiting
-        non-zero on ANY offense; scripts/format.sh keeps the
-        --autocorrect fixing path.
-        """
-        generator = PreCommitGenerator(mock_orchestrator)
-        rubocop_repo = self._rubocop_repo(generator)
-        hook = next(h for h in rubocop_repo["hooks"] if h["id"] == "rubocop")
-        assert "--autocorrect" not in hook["args"]
-        assert "-a" not in hook["args"]
-        assert "--force-exclusion" in hook["args"]
-
-    def test_ruby_hook_restates_no_thresholds(self, mock_orchestrator: Mock) -> None:
-        """.rubocop.yml is the single home of the RuboCop policy.
-
-        The complexity bound (Metrics/CyclomaticComplexity <=10) and
-        every other cop setting live in the generated .rubocop.yml; the
-        hook must not restate any of it via CLI flags.
-        """
-        generator = PreCommitGenerator(mock_orchestrator)
-        rubocop_repo = self._rubocop_repo(generator)
-        hook = next(h for h in rubocop_repo["hooks"] if h["id"] == "rubocop")
-        assert not any("--only" in arg for arg in hook["args"])
-        assert not any("Metrics" in arg for arg in hook["args"])
-
     def test_generate_ruby_includes_gitleaks(self, mock_orchestrator: Mock) -> None:
         """ruby keeps the gitleaks hook shared by every language."""
         generator = PreCommitGenerator(mock_orchestrator)
@@ -1990,14 +1785,6 @@ class TestMutationKillers:
             "# Pre-commit hooks configuration for my-project\n"
         )
 
-    def test_language_config_python_exact_hooks_count(self) -> None:
-        """Test Python has exact expected hook count.
-
-        Kills mutations in LANGUAGE_CONFIGS.
-        """
-        python_hooks = LANGUAGE_CONFIGS["python"]["hooks"]
-        assert len(python_hooks) == 15
-
     def test_language_config_typescript_exact_hooks_count(self) -> None:
         """Test TypeScript has exact expected hook count."""
         ts_hooks = LANGUAGE_CONFIGS["typescript"]["hooks"]
@@ -2019,151 +1806,6 @@ class TestMutationKillers:
         repo = LANGUAGE_CONFIGS["python"]["hooks"][0]
         assert repo["repo"] == "https://github.com/pre-commit/pre-commit-hooks"
 
-    def test_python_pre_commit_hooks_rev_exact(self) -> None:
-        """Test Python pre-commit-hooks rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][0]
-        assert repo["rev"] == "v4.5.0"
-
-    def test_python_ruff_repo_url_exact(self) -> None:
-        """Test Python ruff repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][1]
-        assert repo["repo"] == "https://github.com/astral-sh/ruff-pre-commit"
-
-    def test_python_ruff_rev_exact(self) -> None:
-        """Test Python ruff rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][1]
-        assert repo["rev"] == "v0.2.0"
-
-    def test_python_black_repo_url_exact(self) -> None:
-        """Test Python black repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][2]
-        assert repo["repo"] == "https://github.com/psf/black"
-
-    def test_python_black_rev_exact(self) -> None:
-        """Test Python black rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][2]
-        assert repo["rev"] == "24.1.0"
-
-    def test_python_isort_repo_url_exact(self) -> None:
-        """Test Python isort repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][3]
-        assert repo["repo"] == "https://github.com/PyCQA/isort"
-
-    def test_python_isort_rev_exact(self) -> None:
-        """Test Python isort rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][3]
-        assert repo["rev"] == "5.13.0"
-
-    def test_python_mypy_repo_url_exact(self) -> None:
-        """Test Python mypy repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][4]
-        assert repo["repo"] == "https://github.com/pre-commit/mirrors-mypy"
-
-    def test_python_mypy_rev_exact(self) -> None:
-        """Test Python mypy rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][4]
-        assert repo["rev"] == "v1.8.0"
-
-    def test_python_bandit_repo_url_exact(self) -> None:
-        """Test Python bandit repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][5]
-        assert repo["repo"] == "https://github.com/PyCQA/bandit"
-
-    def test_python_bandit_rev_exact(self) -> None:
-        """Test Python bandit rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][5]
-        assert repo["rev"] == "1.7.7"
-
-    def test_python_pip_audit_repo_url_exact(self) -> None:
-        """Test Python pip-audit repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][6]
-        assert repo["repo"] == "https://github.com/pypa/pip-audit"
-
-    def test_python_pip_audit_rev_exact(self) -> None:
-        """Test Python pip-audit rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][6]
-        assert repo["rev"] == "v2.7.3"
-
-    def test_python_conventional_commit_repo_url_exact(self) -> None:
-        """Test Python conventional commit repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][7]
-        assert repo["repo"] == "https://github.com/compilerla/conventional-pre-commit"
-
-    def test_python_conventional_commit_rev_exact(self) -> None:
-        """Test Python conventional commit rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][7]
-        assert repo["rev"] == "v3.0.0"
-
-    def test_python_shellcheck_repo_url_exact(self) -> None:
-        """Test Python shellcheck repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][8]
-        assert repo["repo"] == "https://github.com/shellcheck-py/shellcheck-py"
-
-    def test_python_shellcheck_rev_exact(self) -> None:
-        """Test Python shellcheck rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][8]
-        assert repo["rev"] == "v0.9.0.6"
-
-    def test_python_pyupgrade_repo_url_exact(self) -> None:
-        """Test Python pyupgrade repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][9]
-        assert repo["repo"] == "https://github.com/asottile/pyupgrade"
-
-    def test_python_pyupgrade_rev_exact(self) -> None:
-        """Test Python pyupgrade rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][9]
-        assert repo["rev"] == "v3.21.2"
-
-    def test_python_autoflake_repo_url_exact(self) -> None:
-        """Test Python autoflake repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][10]
-        assert repo["repo"] == "https://github.com/PyCQA/autoflake"
-
-    def test_python_autoflake_rev_exact(self) -> None:
-        """Test Python autoflake rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][10]
-        assert repo["rev"] == "v2.2.1"
-
-    def test_python_tryceratops_repo_url_exact(self) -> None:
-        """Test Python tryceratops repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][11]
-        assert repo["repo"] == "https://github.com/guilatrova/tryceratops"
-
-    def test_python_tryceratops_rev_exact(self) -> None:
-        """Test Python tryceratops rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][11]
-        assert repo["rev"] == "v2.3.2"
-
-    def test_python_refurb_repo_url_exact(self) -> None:
-        """Test Python refurb repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][12]
-        assert repo["repo"] == "https://github.com/dosisod/refurb"
-
-    def test_python_refurb_rev_exact(self) -> None:
-        """Test Python refurb rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][12]
-        assert repo["rev"] == "v2.3.1"
-
-    def test_python_vulture_repo_url_exact(self) -> None:
-        """Test Python vulture repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][13]
-        assert repo["repo"] == "https://github.com/jendrikseipp/vulture"
-
-    def test_python_vulture_rev_exact(self) -> None:
-        """Test Python vulture rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][13]
-        assert repo["rev"] == "v2.10"
-
-    def test_python_detect_secrets_repo_url_exact(self) -> None:
-        """Test Python detect-secrets repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][14]
-        assert repo["repo"] == "https://github.com/Yelp/detect-secrets"
-
-    def test_python_detect_secrets_rev_exact(self) -> None:
-        """Test Python detect-secrets rev is exact."""
-        repo = LANGUAGE_CONFIGS["python"]["hooks"][14]
-        assert repo["rev"] == "v1.4.0"
-
     # Python Hook IDs - Exact Tests
     def test_python_trailing_whitespace_id_exact(self) -> None:
         """Test trailing-whitespace hook ID is exact."""
@@ -2179,56 +1821,6 @@ class TestMutationKillers:
         """Test check-yaml hook ID is exact."""
         hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
         assert hooks[2]["id"] == "check-yaml"
-
-    def test_python_check_toml_id_exact(self) -> None:
-        """Test check-toml hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
-        assert hooks[3]["id"] == "check-toml"
-
-    def test_python_check_json_id_exact(self) -> None:
-        """Test check-json hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
-        assert hooks[4]["id"] == "check-json"
-
-    def test_python_check_added_large_files_id_exact(self) -> None:
-        """Test check-added-large-files hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
-        assert hooks[5]["id"] == "check-added-large-files"
-
-    def test_python_check_added_large_files_args_exact(self) -> None:
-        """Test check-added-large-files args are exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
-        assert hooks[5]["args"] == ["--maxkb=500"]
-
-    def test_python_check_case_conflict_id_exact(self) -> None:
-        """Test check-case-conflict hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
-        assert hooks[6]["id"] == "check-case-conflict"
-
-    def test_python_check_merge_conflict_id_exact(self) -> None:
-        """Test check-merge-conflict hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
-        assert hooks[7]["id"] == "check-merge-conflict"
-
-    def test_python_check_symlinks_id_exact(self) -> None:
-        """Test check-symlinks hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
-        assert hooks[8]["id"] == "check-symlinks"
-
-    def test_python_check_ast_id_exact(self) -> None:
-        """Test check-ast hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
-        assert hooks[9]["id"] == "check-ast"
-
-    def test_python_debug_statements_id_exact(self) -> None:
-        """Test debug-statements hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
-        assert hooks[10]["id"] == "debug-statements"
-
-    def test_python_check_docstring_first_id_exact(self) -> None:
-        """Test check-docstring-first hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
-        assert hooks[11]["id"] == "check-docstring-first"
 
     def test_python_detect_private_key_id_exact(self) -> None:
         """Test detect-private-key hook ID is exact."""
@@ -2260,152 +1852,10 @@ class TestMutationKillers:
         hooks = LANGUAGE_CONFIGS["python"]["hooks"][0]["hooks"]
         assert hooks[15]["args"] == ["--branch", "main"]
 
-    def test_python_ruff_hook_id_exact(self) -> None:
-        """Test ruff hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][1]["hooks"]
-        assert hooks[0]["id"] == "ruff"
-
-    def test_python_ruff_args_exact(self) -> None:
-        """Test ruff args are exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][1]["hooks"]
-        assert hooks[0]["args"] == ["--fix"]
-
-    def test_python_ruff_format_id_exact(self) -> None:
-        """Test ruff-format hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][1]["hooks"]
-        assert hooks[1]["id"] == "ruff-format"
-
-    def test_python_black_hook_id_exact(self) -> None:
-        """Test black hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][2]["hooks"]
-        assert hooks[0]["id"] == "black"
-
-    def test_python_black_language_version_exact(self) -> None:
-        """Test black language_version is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][2]["hooks"]
-        assert hooks[0]["language_version"] == "python3.11"
-
-    def test_python_isort_hook_id_exact(self) -> None:
-        """Test isort hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][3]["hooks"]
-        assert hooks[0]["id"] == "isort"
-
-    def test_python_mypy_hook_id_exact(self) -> None:
-        """Test mypy hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][4]["hooks"]
-        assert hooks[0]["id"] == "mypy"
-
     def test_python_mypy_has_no_additional_dependencies(self) -> None:
         """mypy must not pin the unresolvable ``types-all`` meta-package."""
         hooks = LANGUAGE_CONFIGS["python"]["hooks"][4]["hooks"]
         assert "additional_dependencies" not in hooks[0]
-
-    def test_python_mypy_args_exact(self) -> None:
-        """Test mypy args are exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][4]["hooks"]
-        assert hooks[0]["args"] == ["--strict"]
-
-    def test_python_bandit_hook_id_exact(self) -> None:
-        """Test bandit hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][5]["hooks"]
-        assert hooks[0]["id"] == "bandit"
-
-    def test_python_bandit_args_exact(self) -> None:
-        """Test bandit args are exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][5]["hooks"]
-        assert hooks[0]["args"] == ["-c", "pyproject.toml"]
-
-    def test_python_bandit_additional_dependencies_exact(self) -> None:
-        """Test bandit additional_dependencies are exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][5]["hooks"]
-        assert hooks[0]["additional_dependencies"] == ["bandit[toml]"]
-
-    def test_python_pip_audit_hook_id_exact(self) -> None:
-        """Test pip-audit hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][6]["hooks"]
-        assert hooks[0]["id"] == "pip-audit"
-
-    def test_python_conventional_pre_commit_hook_id_exact(self) -> None:
-        """Test conventional-pre-commit hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][7]["hooks"]
-        assert hooks[0]["id"] == "conventional-pre-commit"
-
-    def test_python_conventional_pre_commit_stages_exact(self) -> None:
-        """Test conventional-pre-commit stages are exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][7]["hooks"]
-        assert hooks[0]["stages"] == ["commit-msg"]
-
-    def test_python_shellcheck_hook_id_exact(self) -> None:
-        """Test shellcheck hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][8]["hooks"]
-        assert hooks[0]["id"] == "shellcheck"
-
-    def test_python_pyupgrade_hook_id_exact(self) -> None:
-        """Test pyupgrade hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][9]["hooks"]
-        assert hooks[0]["id"] == "pyupgrade"
-
-    def test_python_pyupgrade_args_exact(self) -> None:
-        """Test pyupgrade args are exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][9]["hooks"]
-        assert hooks[0]["args"] == ["--py311-plus"]
-
-    def test_python_autoflake_hook_id_exact(self) -> None:
-        """Test autoflake hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][10]["hooks"]
-        assert hooks[0]["id"] == "autoflake"
-
-    def test_python_autoflake_args_exact(self) -> None:
-        """Test autoflake args are exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][10]["hooks"]
-        expected_args = [
-            "--in-place",
-            "--remove-all-unused-imports",
-            "--remove-unused-variables",
-            "--remove-duplicate-keys",
-            "--ignore-init-module-imports",
-        ]
-        assert hooks[0]["args"] == expected_args
-
-    def test_python_tryceratops_hook_id_exact(self) -> None:
-        """Test tryceratops hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][11]["hooks"]
-        assert hooks[0]["id"] == "tryceratops"
-
-    def test_python_refurb_hook_id_exact(self) -> None:
-        """Test refurb hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][12]["hooks"]
-        assert hooks[0]["id"] == "refurb"
-
-    def test_python_vulture_hook_id_exact(self) -> None:
-        """Test vulture hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][13]["hooks"]
-        assert hooks[0]["id"] == "vulture"
-
-    def test_python_vulture_args_exact(self) -> None:
-        """Vulture's target is a template token, substituted at generate() time."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][13]["hooks"]
-        assert hooks[0]["args"] == ["{package_name}/", "--min-confidence", "80"]
-
-    def test_python_detect_secrets_hook_id_exact(self) -> None:
-        """Test detect-secrets hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][14]["hooks"]
-        assert hooks[0]["id"] == "detect-secrets"
-
-    def test_python_detect_secrets_args_exact(self) -> None:
-        """Test detect-secrets args are exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][14]["hooks"]
-        assert hooks[0]["args"] == ["--baseline", ".secrets.baseline"]
-
-    def test_python_default_language_version_key_exact(self) -> None:
-        """Test Python default_language_version key is exact."""
-        config = LANGUAGE_CONFIGS["python"]["default_language_version"]
-        assert "python" in config
-
-    def test_python_default_language_version_value_exact(self) -> None:
-        """Test Python default_language_version value is exact."""
-        config = LANGUAGE_CONFIGS["python"]["default_language_version"]
-        assert config["python"] == "python3.11"
 
     # TypeScript Configuration - Exact Tests
     def test_typescript_pre_commit_hooks_repo_url_exact(self) -> None:
@@ -2413,51 +1863,15 @@ class TestMutationKillers:
         repo = LANGUAGE_CONFIGS["typescript"]["hooks"][0]
         assert repo["repo"] == "https://github.com/pre-commit/pre-commit-hooks"
 
-    def test_typescript_pre_commit_hooks_rev_exact(self) -> None:
-        """Test TypeScript pre-commit-hooks rev is exact."""
-        repo = LANGUAGE_CONFIGS["typescript"]["hooks"][0]
-        assert repo["rev"] == "v4.5.0"
-
-    def test_typescript_prettier_repo_url_exact(self) -> None:
-        """Test TypeScript prettier repo URL is exact."""
-        repo = LANGUAGE_CONFIGS["typescript"]["hooks"][1]
-        assert repo["repo"] == "https://github.com/pre-commit/mirrors-prettier"
-
-    def test_typescript_prettier_rev_exact(self) -> None:
-        """Test TypeScript prettier rev is exact."""
-        repo = LANGUAGE_CONFIGS["typescript"]["hooks"][1]
-        assert repo["rev"] == "v4.0.0-alpha.8"
-
     def test_typescript_shellcheck_repo_url_exact(self) -> None:
         """Test TypeScript shellcheck repo URL is exact."""
         repo = LANGUAGE_CONFIGS["typescript"]["hooks"][2]
         assert repo["repo"] == "https://github.com/shellcheck-py/shellcheck-py"
 
-    def test_typescript_shellcheck_rev_exact(self) -> None:
-        """Test TypeScript shellcheck rev is exact."""
-        repo = LANGUAGE_CONFIGS["typescript"]["hooks"][2]
-        assert repo["rev"] == "v0.9.0.6"
-
     def test_typescript_detect_secrets_repo_url_exact(self) -> None:
         """Test TypeScript detect-secrets repo URL is exact."""
         repo = LANGUAGE_CONFIGS["typescript"]["hooks"][3]
         assert repo["repo"] == "https://github.com/Yelp/detect-secrets"
-
-    def test_typescript_detect_secrets_rev_exact(self) -> None:
-        """Test TypeScript detect-secrets rev is exact."""
-        repo = LANGUAGE_CONFIGS["typescript"]["hooks"][3]
-        assert repo["rev"] == "v1.4.0"
-
-    def test_typescript_prettier_hook_id_exact(self) -> None:
-        """Test TypeScript prettier hook ID is exact."""
-        hooks = LANGUAGE_CONFIGS["typescript"]["hooks"][1]["hooks"]
-        assert hooks[0]["id"] == "prettier"
-
-    def test_typescript_prettier_types_or_exact(self) -> None:
-        """Test TypeScript prettier types_or is exact."""
-        hooks = LANGUAGE_CONFIGS["typescript"]["hooks"][1]["hooks"]
-        expected_types = ["typescript", "tsx", "javascript", "json"]
-        assert hooks[0]["types_or"] == expected_types
 
     def test_typescript_default_language_version_empty(self) -> None:
         """Test TypeScript default_language_version is empty dict."""
@@ -2469,11 +1883,6 @@ class TestMutationKillers:
         """Test Go pre-commit-hooks repo URL is exact."""
         repo = LANGUAGE_CONFIGS["go"]["hooks"][0]
         assert repo["repo"] == "https://github.com/pre-commit/pre-commit-hooks"
-
-    def test_go_pre_commit_hooks_rev_exact(self) -> None:
-        """Test Go pre-commit-hooks rev is exact."""
-        repo = LANGUAGE_CONFIGS["go"]["hooks"][0]
-        assert repo["rev"] == "v4.5.0"
 
     def test_go_golangci_lint_repo_url_exact(self) -> None:
         """Test Go golangci-lint repo URL is exact."""
@@ -2490,20 +1899,10 @@ class TestMutationKillers:
         repo = LANGUAGE_CONFIGS["go"]["hooks"][2]
         assert repo["repo"] == "https://github.com/shellcheck-py/shellcheck-py"
 
-    def test_go_shellcheck_rev_exact(self) -> None:
-        """Test Go shellcheck rev is exact."""
-        repo = LANGUAGE_CONFIGS["go"]["hooks"][2]
-        assert repo["rev"] == "v0.9.0.6"
-
     def test_go_detect_secrets_repo_url_exact(self) -> None:
         """Test Go detect-secrets repo URL is exact."""
         repo = LANGUAGE_CONFIGS["go"]["hooks"][3]
         assert repo["repo"] == "https://github.com/Yelp/detect-secrets"
-
-    def test_go_detect_secrets_rev_exact(self) -> None:
-        """Test Go detect-secrets rev is exact."""
-        repo = LANGUAGE_CONFIGS["go"]["hooks"][3]
-        assert repo["rev"] == "v1.4.0"
 
     def test_go_golangci_lint_hook_id_exact(self) -> None:
         """Test Go golangci-lint hook ID is exact."""
@@ -2521,11 +1920,6 @@ class TestMutationKillers:
         repo = LANGUAGE_CONFIGS["rust"]["hooks"][0]
         assert repo["repo"] == "https://github.com/pre-commit/pre-commit-hooks"
 
-    def test_rust_pre_commit_hooks_rev_exact(self) -> None:
-        """Test Rust pre-commit-hooks rev is exact."""
-        repo = LANGUAGE_CONFIGS["rust"]["hooks"][0]
-        assert repo["rev"] == "v4.5.0"
-
     def test_rust_pre_commit_rust_repo_url_exact(self) -> None:
         """Test Rust pre-commit-rust repo URL is exact."""
         repo = LANGUAGE_CONFIGS["rust"]["hooks"][1]
@@ -2541,20 +1935,10 @@ class TestMutationKillers:
         repo = LANGUAGE_CONFIGS["rust"]["hooks"][2]
         assert repo["repo"] == "https://github.com/shellcheck-py/shellcheck-py"
 
-    def test_rust_shellcheck_rev_exact(self) -> None:
-        """Test Rust shellcheck rev is exact."""
-        repo = LANGUAGE_CONFIGS["rust"]["hooks"][2]
-        assert repo["rev"] == "v0.9.0.6"
-
     def test_rust_detect_secrets_repo_url_exact(self) -> None:
         """Test Rust detect-secrets repo URL is exact."""
         repo = LANGUAGE_CONFIGS["rust"]["hooks"][3]
         assert repo["repo"] == "https://github.com/Yelp/detect-secrets"
-
-    def test_rust_detect_secrets_rev_exact(self) -> None:
-        """Test Rust detect-secrets rev is exact."""
-        repo = LANGUAGE_CONFIGS["rust"]["hooks"][3]
-        assert repo["rev"] == "v1.4.0"
 
     def test_rust_fmt_hook_id_exact(self) -> None:
         """Test Rust fmt hook ID is exact."""
@@ -2724,10 +2108,6 @@ class TestLanguageConfigsStructureValidation:
         first_repo = LANGUAGE_CONFIGS["python"]["hooks"][0]
         assert len(first_repo["hooks"]) == 16
 
-    def test_python_repos_exact_count(self) -> None:
-        """Test Python has exactly 15 repository configurations."""
-        assert len(LANGUAGE_CONFIGS["python"]["hooks"]) == 15
-
     def test_typescript_repos_exact_count(self) -> None:
         """Test TypeScript has exactly 4 repository configurations."""
         assert len(LANGUAGE_CONFIGS["typescript"]["hooks"]) == 4
@@ -2766,70 +2146,6 @@ class TestLanguageConfigsStructureValidation:
                         f"{language} repo {repo_idx} hook {hook_idx} "
                         f"missing 'id' key: {hook}"
                     )
-
-    def test_python_repo_urls_not_mutated(self) -> None:
-        """Test Python repo URLs are exact (not mutated to XXurlXX etc)."""
-        expected_repos = [
-            "https://github.com/pre-commit/pre-commit-hooks",
-            "https://github.com/astral-sh/ruff-pre-commit",
-            "https://github.com/psf/black",
-            "https://github.com/PyCQA/isort",
-            "https://github.com/pre-commit/mirrors-mypy",
-            "https://github.com/PyCQA/bandit",
-            "https://github.com/pypa/pip-audit",
-            "https://github.com/compilerla/conventional-pre-commit",
-            "https://github.com/shellcheck-py/shellcheck-py",
-            "https://github.com/asottile/pyupgrade",
-            "https://github.com/PyCQA/autoflake",
-            "https://github.com/guilatrova/tryceratops",
-            "https://github.com/dosisod/refurb",
-            "https://github.com/jendrikseipp/vulture",
-            "https://github.com/Yelp/detect-secrets",
-        ]
-        python_repos = LANGUAGE_CONFIGS["python"]["hooks"]
-        for idx, expected_url in enumerate(expected_repos):
-            actual_url = python_repos[idx].get("repo", "")
-            assert actual_url == expected_url, (
-                f"Python repo {idx} URL mismatch: "
-                f"expected {expected_url}, got {actual_url}"
-            )
-
-    def test_python_first_16_hooks_exact_ids(self) -> None:
-        """Test first repo (pre-commit-hooks) has exact 16 hook IDs."""
-        expected_ids = [
-            "trailing-whitespace",
-            "end-of-file-fixer",
-            "check-yaml",
-            "check-toml",
-            "check-json",
-            "check-added-large-files",
-            "check-case-conflict",
-            "check-merge-conflict",
-            "check-symlinks",
-            "check-ast",
-            "debug-statements",
-            "check-docstring-first",
-            "detect-private-key",
-            "fix-byte-order-marker",
-            "mixed-line-ending",
-            "no-commit-to-branch",
-        ]
-        first_repo = LANGUAGE_CONFIGS["python"]["hooks"][0]
-        actual_ids = [hook["id"] for hook in first_repo["hooks"]]
-        assert actual_ids == expected_ids
-
-    def test_check_added_large_files_has_args_key(self) -> None:
-        """Test check-added-large-files hook has 'args' key."""
-        first_repo = LANGUAGE_CONFIGS["python"]["hooks"][0]
-        large_files_hook = first_repo["hooks"][5]  # 6th hook
-        assert large_files_hook["id"] == "check-added-large-files"
-        assert "args" in large_files_hook
-
-    def test_check_added_large_files_args_exact_value(self) -> None:
-        """Test check-added-large-files args is exact list."""
-        first_repo = LANGUAGE_CONFIGS["python"]["hooks"][0]
-        large_files_hook = first_repo["hooks"][5]
-        assert large_files_hook["args"] == ["--maxkb=500"]
 
     def test_mixed_line_ending_has_args(self) -> None:
         """Test mixed-line-ending hook has 'args' key."""

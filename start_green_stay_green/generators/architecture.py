@@ -18,6 +18,7 @@ from start_green_stay_green.utils.csharp import csharp_namespace
 from start_green_stay_green.utils.fs import make_executable
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
+from start_green_stay_green.utils.naming import package_identifier
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -201,7 +202,8 @@ _LANGUAGE_TOOLING: dict[str, _LanguageTooling] = {
         # and the one-time wiring (copy packwerk.yml + the root
         # package.yml to the project root) lives in install_cmd, the
         # Konsist/ArchUnit/NetArchTest parked-template precedent. The
-        # packwerk gem is already pinned in the generated Gemfile. The
+        # gem is added in the same step: it pulls in Rails libraries that
+        # a project not using it shouldn't have to install or audit. The
         # generated configs document the enforcement limits explicitly:
         # Packwerk targets Zeitwerk-style autoloaded codebases, so on
         # this plain-Ruby scaffold the check stays vacuous until
@@ -210,7 +212,8 @@ _LANGUAGE_TOOLING: dict[str, _LanguageTooling] = {
         config_file="packwerk.yml",
         install_cmd=(
             "cp plans/architecture/packwerk.yml "
-            "plans/architecture/package.yml . && bundle install"
+            "plans/architecture/package.yml . && "
+            "bundle add packwerk --group development"
         ),
         run_cmd="bundle exec packwerk check",
         docs_url="https://github.com/Shopify/packwerk",
@@ -333,10 +336,11 @@ class ArchitectureEnforcementGenerator:
             List of files created.
         """
         importlinter_path = self.output_dir / ".importlinter"
+        package_name = package_identifier(project_name)
 
         # Generate import-linter configuration
         config_content = f"""[importlinter]
-root_package = {project_name.replace('-', '_')}
+root_package = {package_name}
 
 [importlinter:contract:layers]
 name = Enforce layered architecture
@@ -351,17 +355,17 @@ layers =
 name = Domain layer independence
 type = forbidden
 source_modules =
-    {project_name.replace('-', '_')}.domain
+    {package_name}.domain
 forbidden_modules =
-    {project_name.replace('-', '_')}.presentation
-    {project_name.replace('-', '_')}.application
-    {project_name.replace('-', '_')}.infrastructure
+    {package_name}.presentation
+    {package_name}.application
+    {package_name}.infrastructure
 
 [importlinter:contract:no-cycles]
 name = Prevent circular dependencies
 type = independence
 modules =
-    {project_name.replace('-', '_')}
+    {package_name}
 """
 
         importlinter_path.write_text(config_content, encoding="utf-8")
@@ -1258,8 +1262,7 @@ namespace {namespace}.Architecture
         package and the packages it may depend on. Both files are
         parked templates in ``plans/architecture`` (the Konsist/
         ArchUnit/NetArchTest precedent): they only enforce once copied
-        to the project root (the ``packwerk`` gem is already pinned in
-        the generated Gemfile).
+        to the project root and the ``packwerk`` gem is added.
 
         The configs document their enforcement limits explicitly and
         honestly: Packwerk performs static constant-reference analysis
@@ -1292,7 +1295,7 @@ namespace {namespace}.Architecture
 # documents the same wiring):
 #
 #   cp plans/architecture/packwerk.yml plans/architecture/package.yml .
-#   bundle install        # packwerk is already pinned in the Gemfile
+#   bundle add packwerk --group development
 #   bundle exec packwerk check
 #
 # ENFORCEMENT LIMITS — read before relying on the gate:

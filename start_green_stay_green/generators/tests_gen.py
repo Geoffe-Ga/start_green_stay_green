@@ -20,6 +20,7 @@ from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
 from start_green_stay_green.utils.naming import pascal_case
 from start_green_stay_green.utils.ruby import ruby_module_name
+from start_green_stay_green.utils.typescript import prettier_call
 
 if TYPE_CHECKING:
     from start_green_stay_green.utils.file_writer import FileWriter
@@ -209,19 +210,27 @@ class TestsGenerator(BaseGenerator):
         return f'"""Tests for {self.config.project_name}."""\n'
 
     def _python_test_main_py(self) -> str:
-        """Generate Python tests/test_main.py content.
+        """Generate Python test_main.py content.
+
+        Checks the printed greeting, not just that ``main()`` returns, so
+        the scaffold's own mutants don't survive.
 
         Returns:
-            Content for test_main.py with passing test for main()
+            Content for test_main.py testing the Hello World main() function
         """
         return f'''"""Tests for {self.config.package_name}.main module."""
+
+import pytest
 
 from {self.config.package_name}.main import main
 
 
-def test_main_runs() -> None:
-    """Test that main() runs without error."""
-    main()  # Should print "Hello from {self.config.project_name}!"
+def test_main_prints_greeting(capsys: pytest.CaptureFixture[str]) -> None:
+    """Test that main() prints the greeting and nothing else."""
+    main()
+
+    printed = capsys.readouterr().out
+    assert printed == "Hello from {self.config.project_name}!\\n"
 '''
 
     def _generate_typescript_tests(self) -> dict[str, Path]:
@@ -246,21 +255,29 @@ def test_main_runs() -> None:
         return files
 
     def _typescript_test_index_ts(self) -> str:
-        """Generate TypeScript tests/index.test.ts content.
+        """Generate TypeScript index.test.ts content.
 
         Returns:
-            Content for index.test.ts with Jest test
+            Content for index.test.ts checking what running the entry
+            point prints
         """
+        expectation = prettier_call(
+            "    ",
+            "expect(log).toHaveBeenCalledWith",
+            f'"Hello from {self.config.project_name}!"',
+        )
         return f"""/**
  * Tests for {self.config.project_name} main entry point
  */
 
 describe("main", () => {{
-  it("should run without error", () => {{
-    // Import main to ensure it executes
-    expect(() => {{
-      require("../src/index");
-    }}).not.toThrow();
+  it("prints the greeting", () => {{
+    const log = jest.spyOn(console, "log").mockImplementation(() => undefined);
+
+    jest.requireActual("../src/index");
+
+    expect(log).toHaveBeenCalledTimes(1);
+{expectation}
   }});
 }});
 """

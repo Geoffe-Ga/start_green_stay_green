@@ -317,10 +317,10 @@ class TestMultiLanguageTests:
                 "tests/index.test.ts must use double quotes to match "
                 "Prettier defaults (singleQuote is not set in .prettierrc)"
             )
-            assert "'should run without error'" not in content
+            assert "'prints the greeting'" not in content
             assert "'../src/index'" not in content
             assert '"main"' in content
-            assert '"should run without error"' in content
+            assert '"prints the greeting"' in content
             assert '"../src/index"' in content
             # Must end with newline
             assert content.endswith("\n")

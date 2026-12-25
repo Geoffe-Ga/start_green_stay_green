@@ -1,0 +1,270 @@
+"""Tests for ``scripts/first_run.py``, the first-commit check.
+
+The networked half (installing every tool and running the gates) is what
+the script itself does. These tests cover the rules it applies: which jobs
+count, how matrix values are filled in, and that CI may not run anything a
+developer doesn't.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+import sys
+from typing import Any
+from typing import TYPE_CHECKING
+
+import pytest
+import yaml
+
+from start_green_stay_green.generators.ci import CIGenerator
+
+if TYPE_CHECKING:
+    from types import ModuleType
+
+_SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "first_run.py"
+
+# Languages whose CI runs the two shared commands and nothing else. Add a
+# language here once its template follows the same rule.
+ALIGNED_LANGUAGES = ("python", "typescript", "ruby")
+
+
+def _load_script_module() -> ModuleType:
+    """Load the script from its path; ``scripts/`` is not a package."""
+    spec = importlib.util.spec_from_file_location("first_run", _SCRIPT_PATH)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    # dataclasses look their module up by name while the class is built.
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+first_run = _load_script_module()
+
+CHECK_ALL, PRE_COMMIT = first_run.GATE_COMMANDS
+
+
+def _workflow(**quality: Any) -> dict[str, Any]:
+    """Build a workflow whose one job follows every rule."""
+    job = {
+        "runs-on": "ubuntu-latest",
+        "steps": [
+            {"uses": "actions/checkout@v7"},
+            {"name": "Install", "run": "npm ci"},
+            {"name": "Gates", "run": CHECK_ALL},
+            {"name": "Hooks", "run": PRE_COMMIT},
+        ],
+    }
+    return {"jobs": {"quality": job | quality}}
+
+
+def _project(tmp_path: Path, workflow: dict[str, Any]) -> Path:
+    """Write a workflow where a generated project keeps it."""
+    path = tmp_path / ".github" / "workflows" / "ci.yml"
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(workflow), encoding="utf-8")
+    return tmp_path
+
+
+class TestReadJobs:
+    """Which steps of the generated workflow the check runs."""
+
+    def test_checkout_is_left_out_because_the_project_is_already_there(
+        self, tmp_path: Path
+    ) -> None:
+        (job,) = first_run.read_jobs(_project(tmp_path, _workflow()), "demo")
+
+        assert [step["name"] for step in job.steps] == ["Install", "Gates", "Hooks"]
+
+    def test_every_matrix_combination_is_a_job_with_its_values(
+        self, tmp_path: Path
+    ) -> None:
+        steps = [
+            {"uses": "actions/setup-x@v1", "with": {"version": "${{ matrix.x }}"}},
+            {"run": CHECK_ALL},
+            {"run": PRE_COMMIT},
+        ]
+        workflow = _workflow(
+            strategy={"matrix": {"x": ["1", 2], "os": ["ubuntu-latest"]}},
+            steps=steps,
+            **{"runs-on": "${{ matrix.os }}"},
+        )
+
+        jobs = first_run.read_jobs(_project(tmp_path, workflow), "demo")
+
+        assert [job.steps[0]["with"]["version"] for job in jobs] == ["1", "2"]
+        assert {job.runner for job in jobs} == {"ubuntu-latest"}
+
+    def test_job_environment_reaches_every_step(self, tmp_path: Path) -> None:
+        project = _project(tmp_path, _workflow(env={"A": "1"}))
+
+        (job,) = first_run.read_jobs(project, "demo")
+
+        assert [step["env"] for step in job.steps] == [{"A": "1"}] * 3
+
+    @pytest.mark.parametrize(
+        "condition",
+        [
+            "github.event_name == 'schedule'",
+            (
+                "github.event_name == 'schedule' || "
+                "github.event_name == 'workflow_dispatch'"
+            ),
+        ],
+    )
+    def test_scheduled_jobs_are_not_part_of_a_first_push(
+        self, tmp_path: Path, condition: str
+    ) -> None:
+        workflow = _workflow()
+        workflow["jobs"]["mutation"] = {
+            "if": condition,
+            "runs-on": "ubuntu-latest",
+            "steps": [{"run": "./scripts/mutation.sh"}],
+        }
+
+        jobs = first_run.read_jobs(_project(tmp_path, workflow), "demo")
+
+        assert [job.job_id for job in jobs] == ["quality"]
+
+
+class TestRules:
+    """What makes a workflow unacceptable."""
+
+    def test_a_check_only_ci_runs_is_refused(self, tmp_path: Path) -> None:
+        workflow = _workflow()
+        workflow["jobs"]["quality"]["steps"].append({"run": "npx eslint ."})
+
+        with pytest.raises(first_run.FirstRunError, match="npx eslint"):
+            first_run.read_jobs(_project(tmp_path, workflow), "demo")
+
+    def test_a_gate_missing_from_ci_is_refused(self, tmp_path: Path) -> None:
+        workflow = _workflow(steps=[{"run": CHECK_ALL}])
+
+        with pytest.raises(first_run.FirstRunError, match=r"Not in CI.*pre-commit"):
+            first_run.read_jobs(_project(tmp_path, workflow), "demo")
+
+    @pytest.mark.parametrize(
+        "extra",
+        [
+            {"if": "github.ref == 'refs/heads/main'"},
+            {"continue-on-error": True},
+            {"strategy": {"matrix": {"include": [{"x": "1"}]}}},
+            {"steps": [{"run": CHECK_ALL, "continue-on-error": True}]},
+            {"steps": [{"run": "echo ${{ github.sha }}"}]},
+        ],
+    )
+    def test_anything_it_cannot_judge_is_an_error_not_a_skip(
+        self, tmp_path: Path, extra: dict[str, Any]
+    ) -> None:
+        with pytest.raises(first_run.FirstRunError):
+            first_run.read_jobs(_project(tmp_path, _workflow(**extra)), "demo")
+
+    def test_workflow_wide_defaults_are_refused(self, tmp_path: Path) -> None:
+        workflow = _workflow() | {"defaults": {"run": {"shell": "sh"}}}
+
+        with pytest.raises(first_run.FirstRunError, match="defaults"):
+            first_run.read_jobs(_project(tmp_path, workflow), "demo")
+
+    @pytest.mark.parametrize("language", ALIGNED_LANGUAGES)
+    def test_generated_ci_runs_exactly_the_local_commands(
+        self, tmp_path: Path, language: str
+    ) -> None:
+        generator = CIGenerator(language=language, project_name="demo-app")
+        workflow = yaml.safe_load(generator.generate_workflow().content)
+
+        jobs = first_run.read_jobs(_project(tmp_path, workflow), language)
+
+        assert len(jobs) == len(generator.supported_versions)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs steps in a POSIX shell")
+class TestRunStep:
+    """Running one step the way GitHub does."""
+
+    def test_a_failing_line_fails_the_step(self, tmp_path: Path) -> None:
+        step = {"name": "Two lines", "run": "false\ntrue"}
+
+        assert not first_run.run_step(tmp_path, step, {"PATH": "/usr/bin:/bin"})
+
+    def test_step_environment_wins(self, tmp_path: Path) -> None:
+        step = {"run": '[ "$A" = step ]', "env": {"A": "step"}}
+
+        environment = {"PATH": "/usr/bin:/bin", "A": "job"}
+        assert first_run.run_step(tmp_path, step, environment)
+
+    def test_toolchain_actions_use_this_machine(self, tmp_path: Path) -> None:
+        assert first_run.run_step(tmp_path, {"uses": "actions/setup-node@v7"}, {})
+
+
+@pytest.fixture(scope="module")
+def workspace(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Fill a CI job's workspace once; generating a project takes a while."""
+    target: Path = tmp_path_factory.mktemp("workspace")
+    first_run.prepare("ruby", "quality", {"ruby-version": "4.0"}, target)
+    return target
+
+
+class TestGeneratedProject:
+    """The parts that generate a real project, without its tools."""
+
+    def test_steps_become_an_action_git_cannot_see(self, workspace: Path) -> None:
+        text = (workspace / ".git/first-run/action.yml").read_text(encoding="utf-8")
+        action = yaml.safe_load(text)
+
+        steps = action["runs"]["steps"]
+        assert action["runs"]["using"] == "composite"
+        assert steps[0]["with"]["ruby-version"] == "4.0"
+        assert all(step["shell"] == "bash -e {0}" for step in steps if "run" in step)
+        assert first_run.dirty_files(workspace) == []
+
+    def test_files_a_check_leaves_behind_are_failures(self, workspace: Path) -> None:
+        leftover = workspace / "leftover.txt"
+        leftover.write_text("x", encoding="utf-8")
+
+        failures = first_run.dirty_files(workspace)
+        leftover.unlink()
+
+        assert failures == ["left behind after the checks: ?? leftover.txt"]
+
+    def test_a_workspace_in_use_is_left_alone(self, workspace: Path) -> None:
+        with pytest.raises(first_run.FirstRunError, match="not empty"):
+            first_run.prepare("ruby", "quality", {"ruby-version": "4.0"}, workspace)
+
+
+def test_plan_prints_one_entry_per_job(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    job = first_run.Job("go", "quality", "ubuntu-latest", {"go-version": "1.26"}, ())
+    monkeypatch.setattr(first_run, "generate", lambda _language, folder: folder)
+    monkeypatch.setattr(first_run, "read_jobs", lambda _project, _language: [job])
+
+    assert first_run.main(["plan", "go"]) == 0
+
+    assert json.loads(capsys.readouterr().out) == {
+        "include": [
+            {
+                "language": "go",
+                "job": "quality",
+                "runner": "ubuntu-latest",
+                "matrix": '{"go-version": "1.26"}',
+                "label": "go 1.26",
+            }
+        ]
+    }
+
+
+def test_exit_code_follows_the_verdict(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results = {"go": [], "rust": ["quality: Run every quality gate"]}
+    monkeypatch.setattr(
+        first_run, "run_locally", lambda language, _folder: results[language]
+    )
+
+    assert first_run.main(["run", "go"]) == 0
+    assert first_run.main(["run", "rust", "go"]) == 1
+
+    assert "FAILED rust: quality: Run every quality gate" in capsys.readouterr().out

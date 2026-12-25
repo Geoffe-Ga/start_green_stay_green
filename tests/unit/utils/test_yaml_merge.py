@@ -164,6 +164,63 @@ class TestEdgeCases:
         assert kept == 0
 
 
+class TestLocalHooks:
+    """``repo: local`` names no source, so its hooks are matched one by one."""
+
+    def test_second_language_adds_its_own_hooks(self) -> None:
+        """Both languages' gates survive the merge (#570)."""
+        existing = _local(("lint", "./scripts/python/lint.sh"))
+        generated = _local(
+            ("lint", "./scripts/typescript/lint.sh"),
+            ("typecheck", "./scripts/typescript/typecheck.sh"),
+        )
+
+        merged = yaml.safe_load(merge_precommit_configs(existing, generated)[0])
+
+        entries = [h["entry"] for repo in merged["repos"] for h in repo["hooks"]]
+        assert entries == [
+            "./scripts/python/lint.sh",
+            "./scripts/typescript/lint.sh",
+            "./scripts/typescript/typecheck.sh",
+        ]
+
+    def test_running_init_again_adds_nothing(self) -> None:
+        """A hook that is already configured isn't repeated."""
+        config = _local(("lint", "./scripts/lint.sh"))
+
+        merged = yaml.safe_load(merge_precommit_configs(config, config)[0])
+
+        assert merged == yaml.safe_load(config)
+
+    def test_only_the_missing_hook_is_added(self) -> None:
+        """A block that is partly known contributes the rest."""
+        existing = _local(("lint", "./scripts/lint.sh"))
+        generated = _local(
+            ("lint", "./scripts/lint.sh"), ("format", "./scripts/format.sh")
+        )
+
+        merged = yaml.safe_load(merge_precommit_configs(existing, generated)[0])
+
+        assert [[h["id"] for h in repo["hooks"]] for repo in merged["repos"]] == [
+            ["lint"],
+            ["format"],
+        ]
+
+
+def _local(*hooks: tuple[str, str]) -> str:
+    """Build a config with one local block of ``(id, entry)`` hooks."""
+    return yaml.safe_dump(
+        {
+            "repos": [
+                {
+                    "repo": "local",
+                    "hooks": [{"id": id_, "entry": entry} for id_, entry in hooks],
+                }
+            ]
+        }
+    )
+
+
 class TestTopLevelKeys:
     """Test preservation of top-level keys."""
 

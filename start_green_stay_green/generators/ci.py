@@ -38,12 +38,16 @@ if TYPE_CHECKING:
 # than CWD so the generator works whether installed or run in-tree.
 REFERENCE_CI_DIR = Path(__file__).parent.parent.parent / "reference" / "ci"
 
+# The pre-commit release every generated workflow installs. The Python
+# manifest pins the same one (a test compares the two).
+PRE_COMMIT_VERSION = "4.7.0"
+
 # Supported languages and their configurations
 LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
     "python": {
         "test_framework": "pytest",
-        "linters": ["ruff", "pylint", "mypy"],
-        "formatters": ["black", "ruff"],
+        "linters": ["ruff", "vulture", "mypy"],
+        "formatters": ["black", "isort"],
         "security_tools": ["bandit", "pip-audit"],
         "supported_versions": ["3.11", "3.12", "3.13"],
         "package_manager": "pip",
@@ -52,8 +56,8 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
         "test_framework": "jest",
         "linters": ["eslint", "tsc"],
         "formatters": ["prettier", "eslint"],
-        "security_tools": ["npm_audit", "snyk"],
-        "supported_versions": ["18", "20"],
+        "security_tools": ["npm_audit"],
+        "supported_versions": ["22", "24"],
         "package_manager": "npm",
     },
     "go": {
@@ -166,7 +170,7 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
         # reached EOL; verified against ruby-lang.org's branch table).
         # Bump together with reference/ci/ruby.yml's matrix and the
         # generated .rubocop.yml TargetRubyVersion.
-        "supported_versions": ["3.3", "3.4"],
+        "supported_versions": ["3.3", "3.4", "4.0"],
         "package_manager": "bundler",
     },
 }
@@ -253,7 +257,9 @@ class CIGenerator(BaseGenerator):
         self.supported_versions = config["supported_versions"]
         self.reference_dir = reference_dir or REFERENCE_CI_DIR
 
-    def generate_workflow(self, *, windows_ci: bool = False) -> CIWorkflow:
+    def generate_workflow(
+        self, *, windows_ci: bool = False, scripts_dir: str = "scripts"
+    ) -> CIWorkflow:
         """Generate a customized CI workflow.
 
         By default this renders the deterministic ``reference/ci/<language>.yml``
@@ -267,6 +273,9 @@ class CIGenerator(BaseGenerator):
                 job that runs the generated project's quality gates on
                 ``windows-latest`` through Git Bash. Default ``False``
                 leaves the generated workflow byte-for-byte unchanged.
+            scripts_dir: Folder holding this language's gate scripts,
+                relative to the project root. Multi-language projects keep
+                them in ``scripts/<language>``.
 
         Returns:
             CIWorkflow with generated YAML content and validation status.
@@ -282,6 +291,7 @@ class CIGenerator(BaseGenerator):
             return self.generate_workflow_from_template(
                 project_name=self.project_name,
                 windows_ci=windows_ci,
+                scripts_dir=scripts_dir,
             )
 
         # Build context for AI generation
@@ -302,6 +312,7 @@ class CIGenerator(BaseGenerator):
         *,
         project_name: str | None = None,
         windows_ci: bool = False,
+        scripts_dir: str = "scripts",
     ) -> CIWorkflow:
         """Render the deterministic CI template for the configured language.
 
@@ -323,6 +334,8 @@ class CIGenerator(BaseGenerator):
                 ``quality-windows`` job after rendering. Default
                 ``False`` leaves the rendered workflow byte-for-byte
                 unchanged.
+            scripts_dir: Folder holding the gate scripts, as in
+                :meth:`generate_workflow`.
 
         Returns:
             ``CIWorkflow`` with the rendered, validated YAML.
@@ -370,9 +383,14 @@ class CIGenerator(BaseGenerator):
         # baked into the output. ``StrictUndefined`` makes any *other*
         # placeholder added later but not passed here raise loudly at
         # render time instead of silently emitting the empty string.
-        rendered = env.from_string(raw).render(
-            project_name=project_name or "",
-            language=self.language,
+        rendered = (
+            env.from_string(raw)
+            .render(
+                project_name=project_name or "",
+                language=self.language,
+                pre_commit_version=PRE_COMMIT_VERSION,
+            )
+            .replace("./scripts/", f"./{scripts_dir}/")
         )
 
         return self._maybe_append_windows_leg(

@@ -195,12 +195,10 @@ class TestPreCommitGeneratorIntegration:
         parsed = yaml.safe_load(yaml_content)
 
         repos = parsed["repos"]
-        repo_urls = [repo.get("repo", "") for repo in repos]
+        hook_ids = {hook["id"] for repo in repos for hook in repo["hooks"]}
 
-        # Check for critical Python tools
-        critical_tools = ["ruff", "black", "mypy", "bandit"]
-        for tool in critical_tools:
-            assert any(tool in url for url in repo_urls), f"Missing {tool}"
+        assert hook_ids >= {"format", "lint", "typecheck", "complexity"}
+        assert hook_ids >= {"detect-secrets", "shellcheck"}
 
     def test_ci_configuration_present_in_all_languages(
         self, mock_orchestrator: Mock
@@ -273,30 +271,6 @@ class TestPreCommitGeneratorIntegration:
         # Parse again to verify consistency
         reparsed = yaml.safe_load(reserialized)
         assert reparsed == parsed
-
-    def test_language_specific_hooks_for_typescript(
-        self, mock_orchestrator: Mock
-    ) -> None:
-        """Test TypeScript config has prettier (language-specific)."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        config = GenerationConfig(
-            project_name="ts-test",
-            language="typescript",
-            language_config={},
-        )
-        result = generator.generate(config)
-
-        yaml_lines = [
-            line for line in result["content"].split("\n") if not line.startswith("#")
-        ]
-        yaml_content = "\n".join(yaml_lines)
-        parsed = yaml.safe_load(yaml_content)
-
-        repos = parsed["repos"]
-        repo_urls = [repo.get("repo", "") for repo in repos]
-
-        # TypeScript should have prettier
-        assert any("prettier" in url for url in repo_urls)
 
     def test_language_specific_hooks_for_go(self, mock_orchestrator: Mock) -> None:
         """Test Go config has golangci-lint (language-specific)."""

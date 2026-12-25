@@ -1,0 +1,25 @@
+# frozen_string_literal: true
+
+source "https://rubygems.org"
+
+gem "rake", "13.4.2"
+
+# Every tool is pinned exactly and Gemfile.lock pins what they depend on, so
+# your machine and CI always run the same versions.
+group :development, :test do
+  # Test framework; SimpleCov hooks the suite and enforces the >=90%
+  # coverage bound declared in spec/spec_helper.rb (its single home).
+  gem "rspec", "3.13.2"
+  gem "simplecov", "1.3.3", require: false
+
+  # Formatter, linter, complexity (<=10 via Metrics cops), and
+  # source-level security cops in one tool; .rubocop.yml is the single
+  # home of the policy shared by pre-commit, scripts, and CI.
+  gem "rubocop", "1.93.0", require: false
+
+  # Dependency CVE scanning against the ruby-advisory-db
+  # (scripts/security.sh). Brakeman is deliberately absent: it is a
+  # Rails-specific scanner that errors on plain-Ruby projects. Add it
+  # here together with Rails if the project adopts the framework.
+  gem "bundler-audit", "0.9.3", require: false
+end
