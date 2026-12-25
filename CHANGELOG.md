@@ -11,6 +11,15 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Added
+
+- **A Python backend and a TypeScript frontend in one repository.**
+  `green init -l python:backend -l typescript:frontend` puts a whole project
+  in each folder. `./scripts/check-all.sh` at the top checks both and names
+  the side that failed, and CI runs the sides at the same time. The first-run
+  check covers it whenever it covers both languages
+  (Geoffe-Ga/app-goblin#75).
+
 ### Changed
 
 - **The first-run check covers every script in a new Python project.** It

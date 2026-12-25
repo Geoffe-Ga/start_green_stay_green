@@ -149,7 +149,7 @@ green init [OPTIONS]
 **Options:**
 
 - `--project-name, -n TEXT`: Name of the project to generate
-- `--language, -l TEXT`: Programming language(s). Repeat for multi-language: `-l python -l typescript`
+- `--language, -l TEXT`: Programming language(s). Repeat for multi-language: `-l python -l typescript`. For Python and TypeScript, add a folder to give each its own: `-l python:backend -l typescript:frontend`
 - `--agent TEXT`: Agent-context format(s) to generate. Repeat for multiple: `--agent claude --agent agents-md` (choices: `claude` (default), `agents-md`, `aider`)
 - `--output-dir, -o PATH`: Output directory for generated project (default: current directory)
 - `--force, -f`: Overwrite all existing files without prompting
@@ -179,6 +179,10 @@ green init -n my-app -l python --no-interactive
 
 # Multi-language project
 green init -n fullstack-app -l python -l typescript
+
+# A Python backend and a TypeScript frontend, each in its folder,
+# checked by one script and side by side in CI
+green init -n fullstack-app -l python:backend -l typescript:frontend
 
 # Opt into a Windows CI leg for the generated project
 green init -n my-app -l python --windows-ci
