@@ -4027,9 +4027,26 @@ else
 fi
 """
 
+    # Every Kotlin script starts Gradle the same way.
+    _GRADLE_LOOKUP = """\
+# Use the Gradle wrapper once you have made one (`gradle wrapper`), and
+# the installed Gradle until then.
+if [ -x ./gradlew ]; then
+    GRADLE=./gradlew
+elif command -v gradle &> /dev/null; then
+    GRADLE=gradle
+else
+    echo "✗ gradle not found" >&2
+    echo "  Install with: brew install gradle (macOS)" >&2
+    echo "             or: https://gradle.org/install/" >&2
+    exit 1
+fi
+"""
+
     def _kotlin_format_script(self) -> str:
         """Generate Kotlin format.sh script."""
-        return """#!/usr/bin/env bash
+        return (
+            """#!/usr/bin/env bash
 # scripts/format.sh - Check Kotlin formatting (--fix to write it)
 # Usage: ./scripts/format.sh [--check] [--fix] [--verbose] [--help]
 
@@ -4088,18 +4105,9 @@ if $VERBOSE; then
     set -x
 fi
 
-# Use the Gradle wrapper once you have made one (`gradle wrapper`), and
-# the installed Gradle until then.
-if [ -x ./gradlew ]; then
-    GRADLE=./gradlew
-elif command -v gradle &> /dev/null; then
-    GRADLE=gradle
-else
-    echo "✗ gradle not found" >&2
-    echo "  Install with: brew install gradle (macOS)" >&2
-    echo "             or: https://gradle.org/install/" >&2
-    exit 1
-fi
+"""
+            + self._GRADLE_LOOKUP
+            + """\
 
 echo "=== Formatting (ktlint) ==="
 
@@ -4114,10 +4122,12 @@ else
 fi
 exit 0
 """
+        )
 
     def _kotlin_lint_script(self) -> str:
         """Generate Kotlin lint.sh script."""
-        return """#!/usr/bin/env bash
+        return (
+            """#!/usr/bin/env bash
 # scripts/lint.sh - Run static analysis with detekt
 # Usage: ./scripts/lint.sh [--verbose] [--help]
 
@@ -4168,18 +4178,9 @@ if $VERBOSE; then
     set -x
 fi
 
-# Use the Gradle wrapper once you have made one (`gradle wrapper`), and
-# the installed Gradle until then.
-if [ -x ./gradlew ]; then
-    GRADLE=./gradlew
-elif command -v gradle &> /dev/null; then
-    GRADLE=gradle
-else
-    echo "✗ gradle not found" >&2
-    echo "  Install with: brew install gradle (macOS)" >&2
-    echo "             or: https://gradle.org/install/" >&2
-    exit 1
-fi
+"""
+            + self._GRADLE_LOOKUP
+            + """\
 
 echo "=== Static Analysis (detekt) ==="
 
@@ -4188,10 +4189,12 @@ echo "=== Static Analysis (detekt) ==="
 echo "✓ Linting checks passed"
 exit 0
 """
+        )
 
     def _kotlin_test_script(self) -> str:
         """Generate Kotlin test.sh script."""
-        return """#!/usr/bin/env bash
+        return (
+            """#!/usr/bin/env bash
 # scripts/test.sh - Run Kotlin tests via Gradle
 # Usage: ./scripts/test.sh [--coverage] [--verbose] [--help]
 
@@ -4245,18 +4248,9 @@ if $VERBOSE; then
     set -x
 fi
 
-# Use the Gradle wrapper once you have made one (`gradle wrapper`), and
-# the installed Gradle until then.
-if [ -x ./gradlew ]; then
-    GRADLE=./gradlew
-elif command -v gradle &> /dev/null; then
-    GRADLE=gradle
-else
-    echo "✗ gradle not found" >&2
-    echo "  Install with: brew install gradle (macOS)" >&2
-    echo "             or: https://gradle.org/install/" >&2
-    exit 1
-fi
+"""
+            + self._GRADLE_LOOKUP
+            + """\
 
 echo "=== Running Tests (Gradle) ==="
 
@@ -4272,10 +4266,12 @@ fi
 echo "✓ Tests passed"
 exit 0
 """
+        )
 
     def _kotlin_security_script(self) -> str:
         """Generate Kotlin security.sh script."""
-        return """#!/usr/bin/env bash
+        return (
+            """#!/usr/bin/env bash
 # scripts/security.sh - Security checks for Kotlin
 # Usage: ./scripts/security.sh [--verbose] [--help]
 
@@ -4329,18 +4325,9 @@ if $VERBOSE; then
     set -x
 fi
 
-# Use the Gradle wrapper once you have made one (`gradle wrapper`), and
-# the installed Gradle until then.
-if [ -x ./gradlew ]; then
-    GRADLE=./gradlew
-elif command -v gradle &> /dev/null; then
-    GRADLE=gradle
-else
-    echo "✗ gradle not found" >&2
-    echo "  Install with: brew install gradle (macOS)" >&2
-    echo "             or: https://gradle.org/install/" >&2
-    exit 1
-fi
+"""
+            + self._GRADLE_LOOKUP
+            + """\
 
 if ! command -v osv-scanner &> /dev/null; then
     echo "✗ osv-scanner not found - the CVE scan needs it" >&2
@@ -4361,6 +4348,7 @@ osv-scanner scan source --lockfile app/build/gradle.lockfile || \\
 echo "✓ Security checks passed"
 exit 0
 """
+        )
 
     # detekt companion configuration template. Shared by lint.sh and the
     # pre-commit detekt hook, applied on top of detekt's default config
@@ -4369,8 +4357,8 @@ exit 0
     # clippy (Rust), and SwiftLint (Swift). detekt has no dedicated
     # security ruleset, so the security posture is documented explicitly:
     # potential-bugs rules here, secret scanning in pre-commit (gitleaks +
-    # detect-secrets), dependency CVE scanning in security.sh (OWASP
-    # dependency-check).
+    # detect-secrets), dependency CVE scanning in security.sh
+    # (osv-scanner).
     _KTLINT_EDITORCONFIG = """\
 root = true
 
