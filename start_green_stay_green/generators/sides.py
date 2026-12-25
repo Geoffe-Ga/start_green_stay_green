@@ -46,6 +46,15 @@ SHARED_SCRIPTS: Final[tuple[str, ...]] = (
     "typecheck.sh",
 )
 
+#: How long each CI job took in a new project, and when that was measured: the
+#: slowest job of each kind in this repository's First Run workflow.
+MEASURED_ON: Final = "December 25, 2026"
+JOB_TIMES: Final = {
+    "python": "50 seconds",
+    "typescript": "30 seconds",
+    "shared": "35 seconds",
+}
+
 _CHECK_ALL: Final = "./scripts/check-all.sh"
 _FOLDER_NAME: Final = re.compile(r"[a-z][a-z0-9_-]*")
 _RESERVED_FOLDERS: Final = frozenset({"docs", "plans", "scripts"}) | {
@@ -436,6 +445,13 @@ def render_readme(project_name: str, sides: Sequence[Side], license_text: str) -
         "__ROWS__": "\n".join(rows),
         "__SETUP__": "\n".join([*setup, "pre-commit install"]),
         "__FIRST__": sides[0].folder,
+        "__MEASURED_ON__": MEASURED_ON,
+        "__TIMES__": "\n".join(
+            [
+                *(f"| {s.folder} | {JOB_TIMES[s.language]} |" for s in sides),
+                f"| Shared files | {JOB_TIMES['shared']} |",
+            ]
+        ),
         "__LICENSE__": license_text,
     }
     text = _README
@@ -560,14 +576,38 @@ if [[ ${#chosen[@]} -eq 0 ]]; then
     chosen=("${SIDES[@]}")
 fi
 
-failed=()
+# The sides share nothing, so they run at the same time. Each one's output
+# waits in a file, and is shown in one piece when that side is done. The trap
+# runs only when this script ends: Bash doesn't pass it on to the sides.
+OUTPUT=$(mktemp -d)
+trap 'rm -rf "$OUTPUT"' EXIT
+
+run_side() {
+    local side=$1 result=0
+    shift
+    SECONDS=0
+    "./$side/scripts/$SCRIPT" "$@" > "$OUTPUT/$side" 2>&1 || result=$?
+    echo "##### $side took ${SECONDS}s" >> "$OUTPUT/$side"
+    return "$result"
+}
+
+jobs=()
 for side in "${chosen[@]}"; do
-    echo "##### $side: $SCRIPT"
-    if ! "./$side/scripts/$SCRIPT" "$@"; then
-        failed+=("$side")
+    echo "Running $SCRIPT in $side"
+    run_side "$side" "$@" &
+    jobs+=("$!")
+done
+
+failed=()
+for i in "${!chosen[@]}"; do
+    if ! wait "${jobs[$i]}"; then
+        failed+=("${chosen[$i]}")
     fi
     echo ""
+    echo "##### ${chosen[$i]}: $SCRIPT"
+    cat "$OUTPUT/${chosen[$i]}"
 done
+echo ""
 
 if [[ ${#failed[@]} -gt 0 ]]; then
     echo "✗ $SCRIPT failed in: ${failed[*]}" >&2
@@ -593,6 +633,12 @@ _SHARED_JOB: Final = """
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+
+      - name: Keep the hooks' tools between runs
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
       - name: Run pre-commit hooks
         env:
@@ -636,6 +682,18 @@ __SETUP__
 Every script in `scripts/` works this way: it runs the script of the same name
 in each folder, and says which side failed. CI runs the sides at the same time,
 in jobs named after their folders.
+
+## How long CI takes
+
+The jobs run at the same time, so a full run takes about as long as the slowest
+one. These are from a new project on GitHub's free machines, on __MEASURED_ON__:
+
+| Job | Time |
+| --- | --- |
+__TIMES__
+
+Yours grow with your code. GitHub stops a job after 15 minutes, and
+`check-all.sh` prints how long each side took on your machine.
 
 ## License
 

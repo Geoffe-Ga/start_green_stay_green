@@ -26,6 +26,11 @@ Versions up to `1.0.0` were unreleased internal milestones; the
   also runs the ones CI never calls: `fix-all.sh`, `coverage.sh`,
   `mutation.sh`, `analyze_mutations.py` and `pr-status.sh`
   (Geoffe-Ga/app-goblin#73).
+- **A repository with a folder per language checks itself faster.**
+  `./scripts/check-all.sh` runs the folders at the same time, shows each one's
+  output in one piece and says how long it took. CI keeps the pre-commit tools
+  between runs. The generated README says how long each job takes on GitHub's
+  free machines, with the date it was measured (Geoffe-Ga/app-goblin#76).
 
 ### Fixed
 
