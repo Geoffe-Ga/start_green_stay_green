@@ -63,6 +63,16 @@ WORKFLOW: Final = Path(".github/workflows/ci.yml")
 # status nor any linter of the project under test can see it.
 ACTION_DIR: Final = Path(".git/first-run")
 
+# Projects with two languages side by side, named as ``--language`` takes them.
+# Together they cover each way a language's own workflow is laid out, and the
+# one runner that isn't Linux.
+MIXED_PROJECTS: Final = (
+    "python,typescript",
+    "go,ruby",
+    "java,swift",
+    "kotlin,swift",
+)
+
 # What CI runs must be what a developer runs.
 GATE_COMMANDS: Final = (
     "./scripts/check-all.sh",
@@ -177,7 +187,8 @@ def generate(language: str, destination: Path) -> Path:
     project, so one made of several goes without it.
 
     Args:
-        language: Language to generate, or a name from :data:`TOGETHER`.
+        language: Language to generate, several joined with commas, or a name
+            from :data:`TOGETHER`.
         destination: Empty folder to generate into.
 
     Returns:
@@ -261,16 +272,21 @@ def gate_commands(language: str) -> set[str]:
     """Name the commands that CI has to run, and may run.
 
     Args:
-        language: Language, or a name from :data:`TOGETHER`.
+        language: Language, several joined with commas, or a name from
+            :data:`TOGETHER`.
 
     Returns:
-        A developer's two commands. With a folder for each language, the
-        full check runs once for each folder.
+        A developer's two commands. With several languages, the full check
+        runs once for each: by folder, or from ``scripts/<language>``.
     """
     check_all, pre_commit = GATE_COMMANDS
-    values = TOGETHER.get(language, ())
-    folders = [value.partition(":")[2] for value in values]
-    return {pre_commit} | ({f"{check_all} {f}" for f in folders} or {check_all})
+    if language in TOGETHER:
+        folders = [value.partition(":")[2] for value in TOGETHER[language]]
+        return {pre_commit, *(f"{check_all} {folder}" for folder in folders)}
+    names = language.split(",")
+    if len(names) == 1:
+        return {check_all, pre_commit}
+    return {pre_commit, *(f"./scripts/{name}/check-all.sh" for name in names)}
 
 
 def runs_on_push(job_id: str, definition: dict[str, Any]) -> bool:
@@ -711,7 +727,7 @@ def main(argv: list[str] | None = None) -> int:
     """
     arguments = build_parser().parse_args(argv)
     if getattr(arguments, "languages", None) == []:
-        arguments.languages = list(SUPPORTED_LANGUAGES)
+        arguments.languages = [*SUPPORTED_LANGUAGES, *MIXED_PROJECTS]
     if hasattr(arguments, "languages"):
         arguments.languages = with_projects_together(arguments.languages)
     try:

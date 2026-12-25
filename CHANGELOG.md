@@ -256,14 +256,19 @@ Changed entry says otherwise, it describes what 1.1.0 generates.
 - **A new project's review bot reviews the right pull request.** The
   workflow never said which one to read, so with several open the bot
   could review and comment on another. It now gives the number (#708).
+- **A project with several languages gets CI for all of them.** Only the
+  first language used to be checked. `ci.yml` now has a job for each
+  language's `check-all.sh` and one job that runs every hook (#706).
+  When a Swift project also has Java or Kotlin, its Mac job takes a pinned
+  Microsoft JDK and refuses one whose signature doesn't check out.
 
 ### Internal
 
 - **`scripts/first_run.py`** generates a project, makes its first commit
   and runs every step of the CI workflow the project ships with.
   `.github/workflows/first-run.yml` does the same on GitHub's own runners
-  for every supported language, on each pull request that can change a
-  generated project and once a week.
+  for every supported language and four two-language projects, on each
+  pull request that can change a generated project and once a week.
 
 ## 1.0.0 — 2026-05-10
 

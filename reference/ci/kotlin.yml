@@ -44,7 +44,7 @@ jobs:
           cd "$(mktemp -d)"
           curl -fsSLO "https://services.gradle.org/distributions/$zip"
           curl -fsSL "https://services.gradle.org/distributions/$zip.sha256" -o sum
-          echo "$(cat sum)  $zip" | sha256sum --check
+          echo "$(cat sum)  $zip" | shasum -a 256 --check
           sudo unzip -q "$zip" -d /opt
           echo "/opt/gradle-${GRADLE_VERSION}/bin" >> "$GITHUB_PATH"
 
@@ -84,7 +84,7 @@ jobs:
           cd "$(mktemp -d)"
           curl -fsSLO "https://services.gradle.org/distributions/$zip"
           curl -fsSL "https://services.gradle.org/distributions/$zip.sha256" -o sum
-          echo "$(cat sum)  $zip" | sha256sum --check
+          echo "$(cat sum)  $zip" | shasum -a 256 --check
           sudo unzip -q "$zip" -d /opt
           echo "/opt/gradle-${GRADLE_VERSION}/bin" >> "$GITHUB_PATH"
 

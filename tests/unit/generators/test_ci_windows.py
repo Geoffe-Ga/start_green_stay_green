@@ -159,6 +159,14 @@ class TestRenderWindowsJob:
             append_windows_job(base, "python")
 
 
+def test_append_refuses_to_wait_for_a_job_that_is_not_there() -> None:
+    """GitHub rejects a workflow whose ``needs`` names a missing job."""
+    base = _generate_content("python", windows_ci=False)
+
+    with pytest.raises(ValueError, match="waits for 'quality-go'"):
+        append_windows_job(base, "python", needs="quality-go")
+
+
 class TestDefaultOffContract:
     """Test that default output carries no Windows leg at all."""
 

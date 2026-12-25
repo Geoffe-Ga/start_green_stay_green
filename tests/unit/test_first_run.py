@@ -9,6 +9,7 @@ developer doesn't.
 from __future__ import annotations
 
 import importlib.util
+import itertools
 import json
 from pathlib import Path
 import subprocess
@@ -20,6 +21,8 @@ import pytest
 import yaml
 
 from start_green_stay_green.generators.ci import CIGenerator
+from start_green_stay_green.generators.ci import PRE_COMMIT_VERSION
+from start_green_stay_green.generators.ci_combined import combine_workflows
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -198,6 +201,23 @@ class TestRules:
 
         assert first_run.read_jobs(_project(tmp_path, workflow), language)
 
+    @pytest.mark.parametrize("pair", list(itertools.combinations(ALIGNED_LANGUAGES, 2)))
+    def test_a_mixed_projects_ci_runs_every_languages_check_all(
+        self, tmp_path: Path, pair: tuple[str, str]
+    ) -> None:
+        rendered = {
+            name: CIGenerator(language=name, project_name="demo-app")
+            .generate_workflow(scripts_dir=f"scripts/{name}")
+            .content
+            for name in pair
+        }
+        workflow = yaml.safe_load(combine_workflows(rendered, PRE_COMMIT_VERSION))
+
+        jobs = first_run.read_jobs(_project(tmp_path, workflow), ",".join(pair))
+
+        expected = {f"quality-{name}" for name in pair} | {"pre-commit"}
+        assert {job.job_id for job in jobs} == expected
+
 
 @pytest.mark.skipif(sys.platform == "win32", reason="runs steps in a POSIX shell")
 class TestRunStep:
@@ -275,6 +295,18 @@ class TestGeneratedProject:
 def test_optional_extras_are_checked_too(workspace: Path) -> None:
     assert (workspace / "docs" / "metrics.json").is_file()
     assert (workspace / "scripts" / "ralph" / "fleet.sh").is_file()
+
+
+def test_naming_no_language_means_all_and_the_mixed_projects(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(first_run, "run_locally", lambda _language, _folder: [])
+
+    assert first_run.main(["run"]) == 0
+
+    output = capsys.readouterr().out
+    for name in (*first_run.SUPPORTED_LANGUAGES, *first_run.MIXED_PROJECTS):
+        assert f"GREEN {name}: " in output
 
 
 def test_plan_prints_one_entry_per_job(

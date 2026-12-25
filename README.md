@@ -217,8 +217,8 @@ Not supported (the flag fails fast with an explanation): swift and cpp
 (their gate toolchains are not available on `windows-latest`) and
 kotlin (the gate scripts need a Gradle wrapper jar that `init` cannot
 write). For a multi-language project the leg follows the primary
-language (the first `-l` value), matching how the CI workflow itself is
-generated. The go leg runs only its test gate — golangci-lint is
+language (the first `-l` value); the Linux and macOS jobs cover every
+language. The go leg runs only its test gate — golangci-lint is
 provisioned by a Linux-only action in the quality job.
 
 To add the leg to an **existing** scaffolded repo, re-run init with the
