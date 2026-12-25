@@ -150,7 +150,7 @@ artifacts = generator.write_all(Path("output"))
 - **TypeScript**: jest, stryker, eslint, typedoc, npm audit
 - **JavaScript**: jest, stryker, eslint, jsdoc, npm audit
 - **Go**: go test -cover, gremlins, golangci-lint (gocyclo, gosec), godoc, govulncheck
-- **Rust**: cargo-llvm-cov, cargo-mutants, clippy, rustdoc, cargo-audit
+- **Rust**: cargo-llvm-cov, cargo-mutants, lizard (CCN), rustdoc, cargo-audit
 - **Swift**: swift test + llvm-cov, muter, swiftlint, swift-docc, osv-scanner, periphery
 - **Kotlin**: kover (./gradlew koverVerifyDebug), pitest, detekt, dokka, osv-scanner (Gradle lockfile)
 - **C/C++**: gcovr (cmake -DENABLE_COVERAGE=ON + ctest), mull, lizard (CCN), doxygen, cppcheck + flawfinder, osv-scanner (Conan lockfile)
