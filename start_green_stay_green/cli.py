@@ -97,8 +97,19 @@ from start_green_stay_green.generators.precommit import generate_secrets_baselin
 from start_green_stay_green.generators.ralph_loop import copy_ralph_loop
 from start_green_stay_green.generators.readme import ReadmeConfig
 from start_green_stay_green.generators.readme import ReadmeGenerator
+from start_green_stay_green.generators.scripts import GITATTRIBUTES
 from start_green_stay_green.generators.scripts import ScriptConfig
 from start_green_stay_green.generators.scripts import ScriptsGenerator
+from start_green_stay_green.generators.sides import Side
+from start_green_stay_green.generators.sides import compose_workflow
+from start_green_stay_green.generators.sides import merge_hooks
+from start_green_stay_green.generators.sides import parse_sides
+from start_green_stay_green.generators.sides import render_hooks
+from start_green_stay_green.generators.sides import render_readme
+from start_green_stay_green.generators.sides import render_scripts
+from start_green_stay_green.generators.sides import render_side_readme
+from start_green_stay_green.generators.sides import setup_commands
+from start_green_stay_green.generators.sides import shared_job
 from start_green_stay_green.generators.skills import REFERENCE_SKILLS_DIR
 from start_green_stay_green.generators.skills import REQUIRED_SKILLS
 from start_green_stay_green.generators.structure import StructureConfig
@@ -1095,6 +1106,23 @@ def _generate_tests_step(
     console.print("[green]✓[/green] Generated tests")
 
 
+def _generate_source_steps(
+    project_path: Path,
+    project_name: str,
+    language: str,
+    file_writer: FileWriter,
+    project_license: ProjectLicense,
+) -> None:
+    """Generate one language's source, dependency files and tests."""
+    _generate_structure_step(
+        project_path, project_name, language, file_writer, project_license
+    )
+    _generate_dependencies_step(
+        project_path, project_name, language, file_writer, project_license
+    )
+    _generate_tests_step(project_path, project_name, language, file_writer)
+
+
 def _generate_readme_step(
     project_path: Path,
     project_name: str,
@@ -1937,6 +1965,8 @@ class _Pass2Options:
             Ralph fleet-loop scaffolding. Default off.
         project_license: The ``--license`` choice, which reaches the
             LICENSE file, the README and the manifest. Default none.
+        sides: Each language's folder. Default empty, which puts every
+            language at the top of the repository.
     """
 
     orchestrator: AIOrchestrator | None
@@ -1944,6 +1974,29 @@ class _Pass2Options:
     windows_ci: bool = False
     with_ralph_loop: bool = False
     project_license: ProjectLicense = NO_LICENSE
+    sides: tuple[Side, ...] = ()
+
+
+def _generate_agent_files(
+    project_path: Path,
+    project_name: str,
+    language: str,
+    pass2: _Pass2Options,
+    file_writer: FileWriter | None = None,
+) -> None:
+    """Generate what AI assistants read: CLAUDE.md, subagents, other formats."""
+    orchestrator = pass2.orchestrator
+    emit_claude = TARGET_CLAUDE in pass2.agent_targets
+    if emit_claude:
+        _generate_claude_md_step(
+            project_path, project_name, language, orchestrator, file_writer
+        )
+        _generate_subagents_step(
+            project_path, project_name, language, orchestrator, file_writer
+        )
+    _generate_agent_context_step(
+        project_path, project_name, language, pass2.agent_targets, file_writer
+    )
 
 
 def _generate_pass2_polish(
@@ -1974,22 +2027,39 @@ def _generate_pass2_polish(
     calls this Pass 2 to distinguish it from Pass 1's per-language
     scaffold steps.
     """
-    orchestrator = pass2.orchestrator
-    emit_claude = TARGET_CLAUDE in pass2.agent_targets
     _generate_ci_step(project_path, project_name, language, pass2, file_writer)
     _generate_review_step(project_path, file_writer)
-    if emit_claude:
-        _generate_claude_md_step(
-            project_path, project_name, language, orchestrator, file_writer
-        )
     _generate_architecture_step(project_path, project_name, language, file_writer)
-    if emit_claude:
-        _generate_subagents_step(
-            project_path, project_name, language, orchestrator, file_writer
+    _generate_agent_files(project_path, project_name, language, pass2, file_writer)
+
+
+@contextmanager
+def _exit_on_failure() -> Generator[None]:
+    """Turn any generation error into a message and exit code 1."""
+    try:
+        yield
+    except Exception as e:
+        console.print(
+            f"\n[red]Error:[/red] Generation failed: {escape(str(e))}",
+            style="bold",
         )
-    _generate_agent_context_step(
-        project_path, project_name, language, pass2.agent_targets, file_writer
-    )
+        raise typer.Exit(code=1) from e
+
+
+@contextmanager
+def _carry_on_without_ai() -> Generator[None]:
+    """Keep the generated project when only the AI-tuned part fails."""
+    try:
+        yield
+    except (AIGenerationError, OSError) as ai_err:
+        console.print(
+            f"\n[yellow]Warning:[/yellow] AI-powered generation failed: {ai_err}"
+        )
+        console.print(
+            "[yellow]⊘[/yellow] Project generated without AI features "
+            "(CI, CLAUDE.md, architecture rules, subagents)."
+        )
+        console.print("  Re-run with a valid API key to generate these artifacts.\n")
 
 
 def _generate_project_files(
@@ -2018,28 +2088,24 @@ def _generate_project_files(
     Raises:
         typer.Exit: If generation fails.
     """
+    if pass2.sides:
+        _generate_sided_project(project_path, project_name, pass2, file_writer)
+        return
+
     primary_language = languages[0]
 
     multi_language = len(languages) > 1
 
-    try:
+    with _exit_on_failure():
         # Per-language generation
         for language in languages:
-            _generate_structure_step(
+            _generate_source_steps(
                 project_path,
                 project_name,
                 language,
                 file_writer,
                 pass2.project_license,
             )
-            _generate_dependencies_step(
-                project_path,
-                project_name,
-                language,
-                file_writer,
-                pass2.project_license,
-            )
-            _generate_tests_step(project_path, project_name, language, file_writer)
             _generate_scripts_step(
                 project_path,
                 project_name,
@@ -2068,7 +2134,7 @@ def _generate_project_files(
 
         # Pass 2 of the two-pass init model: AI-tunable artifacts.
         # Uses the primary language for cross-language projects.
-        try:
+        with _carry_on_without_ai():
             _generate_pass2_polish(
                 project_path,
                 project_name,
@@ -2076,26 +2142,143 @@ def _generate_project_files(
                 pass2,
                 file_writer,
             )
-        except (AIGenerationError, OSError) as ai_err:
-            console.print(
-                f"\n[yellow]Warning:[/yellow] AI-powered generation failed: {ai_err}"
-            )
-            console.print(
-                "[yellow]⊘[/yellow] Project generated without AI features "
-                "(CI, CLAUDE.md, architecture rules, subagents)."
-            )
-            console.print(
-                "  Re-run with a valid API key to generate these artifacts.\n"
-            )
 
         # Print summary stats
         console.print(f"\n[bold]{file_writer.summary()}[/bold]")
-    except Exception as e:
-        console.print(
-            f"\n[red]Error:[/red] Generation failed: {escape(str(e))}",
-            style="bold",
+
+
+def _generate_sided_project(
+    project_path: Path,
+    project_name: str,
+    pass2: _Pass2Options,
+    file_writer: FileWriter,
+) -> None:
+    """Generate one repository with a folder for each language.
+
+    Each folder gets what a single-language project has, and the files that
+    cover the whole repository go to the top, once.
+
+    Args:
+        project_path: The repository's top folder.
+        project_name: Name of the project.
+        pass2: The options, with each language's folder in ``sides``.
+        file_writer: FileWriter instance for safe file operations.
+
+    Raises:
+        typer.Exit: If generation fails.
+    """
+    sides = pass2.sides
+    with _exit_on_failure():
+        for side in sides:
+            _generate_side(project_path, project_name, side, pass2, file_writer)
+
+        languages = tuple(side.language for side in sides)
+        _generate_gitignore_step(project_path, languages, file_writer)
+        _generate_license_step(project_path, pass2.project_license, file_writer)
+        _generate_shared_files_step(
+            project_path, project_name, sides, pass2.project_license, file_writer
         )
-        raise typer.Exit(code=1) from e
+        _generate_skills_step(project_path, file_writer)
+        _generate_ralph_loop_step(
+            project_path,
+            with_ralph_loop=pass2.with_ralph_loop,
+            file_writer=file_writer,
+        )
+        _generate_review_step(project_path, file_writer)
+        with _carry_on_without_ai():
+            places = " and ".join(f"{s.language} in {s.folder}/" for s in sides)
+            _generate_agent_files(
+                project_path, project_name, places, pass2, file_writer
+            )
+
+        console.print(f"\n[bold]{file_writer.summary()}[/bold]")
+
+
+def _generate_side(
+    project_path: Path,
+    project_name: str,
+    side: Side,
+    pass2: _Pass2Options,
+    file_writer: FileWriter,
+) -> None:
+    """Generate the project inside one side's folder."""
+    folder = project_path / side.folder
+    language = side.language
+    _generate_source_steps(
+        folder, project_name, language, file_writer, pass2.project_license
+    )
+    _generate_scripts_step(folder, project_name, language, file_writer)
+    _generate_architecture_step(folder, project_name, language, file_writer)
+    readme = render_side_readme(project_name, side, package_identifier(project_name))
+    file_writer.write_file(folder / "README.md", readme)
+
+
+def _generate_shared_files_step(
+    project_path: Path,
+    project_name: str,
+    sides: tuple[Side, ...],
+    project_license: ProjectLicense,
+    file_writer: FileWriter,
+) -> None:
+    """Generate the scripts, hooks, workflows and README the sides share."""
+    for name, content in render_scripts(sides).items():
+        file_writer.write_script(project_path / "scripts" / name, content)
+    file_writer.write_file(project_path / ".gitattributes", GITATTRIBUTES)
+
+    hooks = _generate_shared_hooks(project_path, project_name, sides, file_writer)
+    _generate_shared_workflows(project_path, project_name, sides, hooks, file_writer)
+    readme = render_readme(project_name, sides, project_license.readme_text)
+    file_writer.write_file(project_path / "README.md", readme)
+    console.print("[green]✓[/green] Generated the files all sides share")
+
+
+def _generate_shared_hooks(
+    project_path: Path,
+    project_name: str,
+    sides: tuple[Side, ...],
+    file_writer: FileWriter,
+) -> dict[str, Any]:
+    """Generate the pre-commit files from the single-language ones."""
+    generator = PreCommitGenerator()
+    configs = {
+        side.language: str(
+            generator.generate(GenerationConfig(project_name, side.language, {}))[
+                "content"
+            ]
+        )
+        for side in sides
+    }
+    hooks = merge_hooks(sides, configs)
+    hooks_file = project_path / ".pre-commit-config.yaml"
+    file_writer.write_file(hooks_file, render_hooks(project_name, hooks))
+    _write_secrets_baseline(project_path / ".secrets.baseline", file_writer)
+    return hooks
+
+
+def _generate_shared_workflows(
+    project_path: Path,
+    project_name: str,
+    sides: tuple[Side, ...],
+    hooks: Mapping[str, Any],
+    file_writer: FileWriter,
+) -> None:
+    """Generate the CI and mutation workflows from the single-language ones."""
+    generators = {
+        side.language: CIGenerator(language=side.language, project_name=project_name)
+        for side in sides
+    }
+    quality = {
+        language: generator.generate_workflow_from_template().content
+        for language, generator in generators.items()
+    }
+    ci = compose_workflow("Quality Checks", sides, quality) + shared_job(hooks)
+    _write_workflow(project_path, "ci.yml", ci, file_writer)
+    mutation = {
+        language: generator.generate_mutation_workflow() or ""
+        for language, generator in generators.items()
+    }
+    weekly = compose_workflow("Mutation Tests", sides, mutation)
+    _write_workflow(project_path, "mutation.yml", weekly, file_writer)
 
 
 # "python" is intentionally absent: its venv activation line depends on the
@@ -2296,7 +2479,36 @@ def _get_setup_instructions(
     return [cd, *middle, "git init", "pre-commit install", *checks]
 
 
-def _print_setup_instructions(languages: Sequence[str], project_path: Path) -> None:
+def _get_sided_setup_instructions(
+    sides: Sequence[Side],
+    project_path: Path,
+    *,
+    os_name: str,
+    env: Mapping[str, str],
+) -> list[str]:
+    """Return the setup commands for a project with a folder per language.
+
+    Args:
+        sides: Each language and its folder.
+        project_path: Path to the generated project directory.
+        os_name: Platform identifier, typically ``os.name``.
+        env: Environment mapping for shell detection.
+
+    Returns:
+        Ordered list of shell commands to set up and verify the project.
+    """
+    return [
+        f"cd {_quote_path_for_shell(os_name, project_path)}",
+        *setup_commands(sides, _venv_activation_command(os_name, env)),
+        "git init",
+        "pre-commit install",
+        _check_all_command(os_name),
+    ]
+
+
+def _print_setup_instructions(
+    languages: Sequence[str], project_path: Path, sides: Sequence[Side] = ()
+) -> None:
     """Print platform-appropriate setup commands for a generated project.
 
     The command list comes from :func:`_get_setup_instructions` for the
@@ -2310,11 +2522,18 @@ def _print_setup_instructions(languages: Sequence[str], project_path: Path) -> N
         languages: Ordered sequence of programming languages for the
             project.
         project_path: Path to the generated project directory.
+        sides: Each language's folder, when they have one.
     """
     console.print("\nTo get started, run:")
-    for cmd in _get_setup_instructions(
-        languages, project_path, os_name=os.name, env=os.environ
-    ):
+    if sides:
+        commands = _get_sided_setup_instructions(
+            sides, project_path, os_name=os.name, env=os.environ
+        )
+    else:
+        commands = _get_setup_instructions(
+            languages, project_path, os_name=os.name, env=os.environ
+        )
+    for cmd in commands:
         console.print(f"  {cmd}")
     if is_windows():
         console.print(
@@ -2333,6 +2552,7 @@ def _finalize_init(
     languages: Sequence[str],
     *,
     enable_live_dashboard: bool = False,
+    sides: Sequence[Side] = (),
 ) -> None:
     """Generate optional dashboard and print success message.
 
@@ -2343,6 +2563,7 @@ def _finalize_init(
             project. The first is treated as the primary language for
             features that only support one (e.g. dashboard generation).
         enable_live_dashboard: Whether to generate live metrics dashboard.
+        sides: Each language's folder, when they have one.
     """
     if enable_live_dashboard:
         primary_language = languages[0] if languages else ""
@@ -2351,7 +2572,7 @@ def _finalize_init(
     console.print(
         f"\n[green]✓[/green] Project generated successfully at: {project_path}"
     )
-    _print_setup_instructions(languages, project_path)
+    _print_setup_instructions(languages, project_path, sides)
     if enable_live_dashboard:
         console.print(
             "[green]✓[/green] Live metrics dashboard enabled "
@@ -2410,6 +2631,46 @@ def _resolve_language_param(
     except ValueError as e:
         console.print(f"[red]Error:[/red] {e}", style="bold")
         raise typer.Exit(code=1) from e
+
+
+def _resolve_sides(
+    language: list[str] | None, *, top_level_only: Mapping[str, bool]
+) -> tuple[tuple[Side, ...], list[str] | None]:
+    """Read the folders in ``--language`` values like ``python:backend``.
+
+    Args:
+        language: Language list from CLI (None if not provided).
+        top_level_only: Flags that need one language at the top of the
+            repository, and whether each was passed.
+
+    Returns:
+        Each language and its folder, or nothing when no value names one,
+        and the language list without folders.
+
+    Raises:
+        typer.Exit: If the values can't be used, or not with those flags.
+    """
+    try:
+        sides = parse_sides(_split_language_values(language or []))
+    except ValueError as e:
+        console.print(f"[red]Error:[/red] {escape(str(e))}", style="bold")
+        raise typer.Exit(code=1) from e
+    if not sides:
+        return (), language
+    _refuse_flags(top_level_only)
+    return sides, [side.language for side in sides]
+
+
+def _refuse_flags(flags: Mapping[str, bool]) -> None:
+    """Exit if a flag was passed that a folder per language can't use."""
+    refused = [flag for flag, passed in flags.items() if passed]
+    if refused:
+        console.print(
+            f"[red]Error:[/red] {' and '.join(refused)} can't be used with a "
+            "folder per language.",
+            style="bold",
+        )
+        raise typer.Exit(code=1)
 
 
 def _resolve_languages(languages: tuple[str, ...]) -> tuple[str, ...]:
@@ -2713,7 +2974,9 @@ def init(  # noqa: PLR0913
             "-l",
             help=(
                 "Programming language(s). Repeat for multi-language projects: "
-                f"-l python -l typescript. ({', '.join(SUPPORTED_LANGUAGES)})"
+                f"-l python -l typescript. ({', '.join(SUPPORTED_LANGUAGES)}) "
+                "Add a folder to give each language its own, checked side by "
+                "side in CI: -l python:backend -l typescript:frontend."
             ),
         ),
     ] = None,
@@ -2934,6 +3197,13 @@ def init(  # noqa: PLR0913
         "Project name",
         no_interactive=no_interactive,
     )
+    sides, language = _resolve_sides(
+        language,
+        top_level_only={
+            "--windows-ci": windows_ci,
+            "--enable-live-dashboard": enable_live_dashboard,
+        },
+    )
     resolved_languages = _resolve_language_param(
         language, config_data, no_interactive=no_interactive
     )
@@ -2987,18 +3257,20 @@ def init(  # noqa: PLR0913
         console=console,
     )
 
+    options = _Pass2Options(
+        orchestrator=orchestrator,
+        agent_targets=resolved_agents,
+        windows_ci=windows_ci,
+        with_ralph_loop=with_ralph_loop,
+        project_license=project_license,
+        sides=sides,
+    )
     with _maybe_collect_timing(timing_json):
         _generate_project_files(
             project_path,
             resolved_project_name,
             resolved_languages,
-            _Pass2Options(
-                orchestrator=orchestrator,
-                agent_targets=resolved_agents,
-                windows_ci=windows_ci,
-                with_ralph_loop=with_ralph_loop,
-                project_license=project_license,
-            ),
+            options,
             file_writer,
         )
         _finalize_init(
@@ -3006,6 +3278,7 @@ def init(  # noqa: PLR0913
             resolved_project_name,
             resolved_languages,
             enable_live_dashboard=enable_live_dashboard,
+            sides=sides,
         )
 
 

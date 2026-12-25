@@ -340,3 +340,56 @@ def test_the_workflow_checks_every_supported_language() -> None:
 
     # Naming no language means all of them, so a new one is covered from day one.
     assert 'matrix="$(python scripts/first_run.py plan)"' in steps[-1]["run"]
+
+
+@pytest.fixture(scope="module")
+def jobs(tmp_path_factory: pytest.TempPathFactory) -> list[Any]:
+    """Generate a project with both languages once, and read its CI jobs."""
+    name = "python+typescript"
+    project = first_run.generate(name, tmp_path_factory.mktemp("both"))
+    return list(first_run.read_jobs(project, name))
+
+
+class TestLanguagesTogether:
+    """A repository with a folder for Python and one for TypeScript."""
+
+    @pytest.mark.parametrize(
+        ("asked", "checked"),
+        [
+            (["python"], ["python"]),
+            (
+                ["python", "go", "typescript"],
+                ["python", "go", "typescript", "python+typescript"],
+            ),
+            (["python+typescript"], ["python+typescript"]),
+        ],
+    )
+    def test_checked_whenever_both_are(
+        self, asked: list[str], checked: list[str]
+    ) -> None:
+        assert first_run.with_projects_together(asked) == checked
+
+    def test_each_side_and_the_shared_files_have_a_job(self, jobs: list[Any]) -> None:
+        labels = {" ".join(first_run.label_words(job)) for job in jobs}
+
+        assert labels == {
+            "python+typescript backend",
+            "python+typescript frontend",
+            "python+typescript shared",
+        }
+
+    def test_ci_must_check_every_folder(self, jobs: list[Any]) -> None:
+        expected = first_run.gate_commands("python+typescript")
+        without = [job for job in jobs if job.job_id != "frontend"]
+
+        first_run.check_gates(jobs, expected)
+        with pytest.raises(first_run.FirstRunError, match=r"check-all\.sh frontend"):
+            first_run.check_gates(without, expected)
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="runs a POSIX shell")
+    def test_a_step_runs_in_its_folder(self, tmp_path: Path) -> None:
+        (tmp_path / "backend").mkdir()
+        step = {"run": "touch here", "working-directory": "backend"}
+
+        assert first_run.run_step(tmp_path, step, {"PATH": "/usr/bin:/bin"})
+        assert (tmp_path / "backend" / "here").is_file()

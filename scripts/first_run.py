@@ -18,6 +18,10 @@ Three rules make the result mean "local and remote agree":
 Python projects also run the scripts that a first push never reaches, such
 as ``mutation.sh`` and ``fix-all.sh``, so a broken one shows up here too.
 
+Python and TypeScript are also checked together, as one repository with a
+folder for each, whenever both are asked for. ``python+typescript`` names that
+project alone.
+
 Usage:
     scripts/first_run.py run python [typescript ...]   # on this machine
     scripts/first_run.py plan [python ...]             # CI matrix, as JSON
@@ -86,6 +90,10 @@ INSTALL_PREFIXES: Final = (
     "sudo apt-get ",
 )
 
+# Projects with a folder for each language: the name used here, and the
+# ``--language`` values that make one.
+TOGETHER: Final = {"python+typescript": ("python:backend", "typescript:frontend")}
+
 # What an action does beyond picking a toolchain, for runs outside GitHub.
 ACTION_EQUIVALENTS: Final = {"ruby/setup-ruby": "bundle install"}
 
@@ -133,7 +141,9 @@ KNOWN_JOB_KEYS: Final = frozenset(
     {"env", "if", "name", "permissions", "runs-on", "steps", "strategy"}
     | {"timeout-minutes"}
 )
-KNOWN_STEP_KEYS: Final = frozenset({"env", "name", "run", "uses", "with"})
+KNOWN_STEP_KEYS: Final = frozenset(
+    {"env", "name", "run", "uses", "with", "working-directory"}
+)
 
 
 class FirstRunError(Exception):
@@ -163,19 +173,24 @@ def generate(language: str, destination: Path) -> Path:
     """Generate a project with the real CLI and make its first commit.
 
     The optional extras are switched on: they only add files, so whatever is
-    green with them is green without.
+    green with them is green without. The dashboard reads one language's
+    project, so one made of several goes without it.
 
     Args:
-        language: Language to generate.
+        language: Language to generate, or a name from :data:`TOGETHER`.
         destination: Empty folder to generate into.
 
     Returns:
         The project's root folder.
     """
     command = [sys.executable, "-m", "start_green_stay_green.cli", "init"]
-    command += ["--project-name", PROJECT_NAME, "--language", language]
+    command += ["--project-name", PROJECT_NAME]
+    for value in TOGETHER.get(language, (language,)):
+        command += ["--language", value]
     command += ["--output-dir", str(destination), "--offline", "--no-interactive"]
-    command += ["--enable-live-dashboard", "--with-ralph-loop"]
+    command += ["--with-ralph-loop"]
+    if language not in TOGETHER:
+        command += ["--enable-live-dashboard"]
     environment = os.environ | {"PYTHONPATH": str(ROOT)}
     subprocess.run(command, check=True, env=environment, stdout=subprocess.DEVNULL)
     project = destination / PROJECT_NAME
@@ -237,9 +252,25 @@ def read_jobs(project: Path, language: str) -> list[Job]:
         if runs_on_push(job_id, definition)
         for job in expand_job(language, job_id, definition)
     ]
-    check_gates(jobs)
+    check_gates(jobs, gate_commands(language))
     by_hand = HAND_RUN_STEPS.get(language, ())
     return [replace(job, steps=job.steps + by_hand) for job in jobs]
+
+
+def gate_commands(language: str) -> set[str]:
+    """Name the commands that CI has to run, and may run.
+
+    Args:
+        language: Language, or a name from :data:`TOGETHER`.
+
+    Returns:
+        A developer's two commands. With a folder for each language, the
+        full check runs once for each folder.
+    """
+    check_all, pre_commit = GATE_COMMANDS
+    values = TOGETHER.get(language, ())
+    folders = [value.partition(":")[2] for value in values]
+    return {pre_commit} | ({f"{check_all} {f}" for f in folders} or {check_all})
 
 
 def runs_on_push(job_id: str, definition: dict[str, Any]) -> bool:
@@ -349,11 +380,12 @@ def commands(script: str) -> list[str]:
     return [line for line in stripped if line and not line.startswith("#")]
 
 
-def check_gates(jobs: list[Job]) -> None:
+def check_gates(jobs: list[Job], expected: set[str]) -> None:
     """Check that CI runs exactly the commands a developer runs.
 
     Args:
         jobs: Jobs the workflow runs on a push.
+        expected: Those commands, from :func:`gate_commands`.
 
     Raises:
         FirstRunError: If CI runs anything else, or leaves a gate out.
@@ -366,9 +398,9 @@ def check_gates(jobs: list[Job]) -> None:
         for command in commands(step.get("run", ""))
     ]
     gates = {command for command in ran if not command.startswith(INSTALL_PREFIXES)}
-    if gates != set(GATE_COMMANDS):
-        extra = sorted(gates - set(GATE_COMMANDS))
-        missing = sorted(set(GATE_COMMANDS) - gates)
+    if gates != expected:
+        extra = sorted(gates - expected)
+        missing = sorted(expected - gates)
         msg = f"CI and local checks differ. Only in CI: {extra}. Not in CI: {missing}."
         raise FirstRunError(msg)
 
@@ -466,7 +498,7 @@ def run_step(project: Path, step: dict[str, Any], environment: dict[str, str]) -
         script.flush()
         result = subprocess.run(
             ["bash", "-e", script.name],  # noqa: S607  # GitHub's default shell
-            cwd=project,
+            cwd=project / step.get("working-directory", "."),
             env={**environment, **step.get("env", {})},
             check=False,
         )
@@ -508,11 +540,42 @@ def plan(languages: list[str]) -> list[dict[str, Any]]:
                     "job": job.job_id,
                     "runner": job.runner,
                     "matrix": json.dumps(job.matrix),
-                    "label": " ".join([language, *job.matrix.values()]),
+                    "label": " ".join([*label_words(job), *job.matrix.values()]),
                 }
                 for job in read_jobs(generate(language, work_dir), language)
             ]
     return entries
+
+
+def label_words(job: Job) -> list[str]:
+    """Name a job's project, and its folder when there are several.
+
+    Args:
+        job: The job.
+
+    Returns:
+        Words for the start of the job's label.
+    """
+    if job.language in TOGETHER:
+        return [job.language, job.job_id]
+    return [job.language]
+
+
+def with_projects_together(languages: list[str]) -> list[str]:
+    """Add each project from :data:`TOGETHER` whose languages are all there.
+
+    Args:
+        languages: Languages that were asked for.
+
+    Returns:
+        The same names, and the ones this adds.
+    """
+    added = [
+        name
+        for name in TOGETHER
+        if name not in languages and set(name.split("+")) <= set(languages)
+    ]
+    return [*languages, *added]
 
 
 def prepare(language: str, job_id: str, matrix: dict[str, str], target: Path) -> None:
@@ -649,6 +712,8 @@ def main(argv: list[str] | None = None) -> int:
     arguments = build_parser().parse_args(argv)
     if getattr(arguments, "languages", None) == []:
         arguments.languages = list(SUPPORTED_LANGUAGES)
+    if hasattr(arguments, "languages"):
+        arguments.languages = with_projects_together(arguments.languages)
     try:
         return 0 if arguments.handler(arguments) else 1
     except (FirstRunError, subprocess.CalledProcessError, FileNotFoundError) as error:
