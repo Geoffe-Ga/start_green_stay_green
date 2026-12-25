@@ -254,6 +254,65 @@ class TestDependenciesGeneration:
                 assert filepath.is_file(), f"{filename} should be a file"
 
 
+class TestPythonDevToolsAreInstalled:
+    """Every tool the generated checks call is one the app installs."""
+
+    #: Commands the generated scripts run that a Python package provides.
+    TOOLS = (
+        "bandit",
+        "black",
+        "isort",
+        "mutmut",
+        "mypy",
+        "pip-audit",
+        "pylint",
+        "pytest",
+        "radon",
+        "ruff",
+        "vulture",
+        "xenon",
+    )
+
+    @pytest.mark.parametrize("tool", TOOLS)
+    def test_requirements_dev_and_dev_extra_list_the_tool(
+        self, tmp_path: Path, tool: str
+    ) -> None:
+        """Both ways of installing the dev tools bring ``tool``."""
+        DependenciesGenerator(
+            tmp_path,
+            DependencyConfig(
+                project_name="my-app", language="python", package_name="my_app"
+            ),
+        ).generate()
+
+        requirements = (tmp_path / "requirements-dev.txt").read_text(encoding="utf-8")
+        pyproject = tomllib.loads(
+            (tmp_path / "pyproject.toml").read_text(encoding="utf-8")
+        )
+        extra = pyproject["project"]["optional-dependencies"]["dev"]
+
+        assert f"\n{tool}>=" in requirements
+        assert any(entry.startswith(f"{tool}>=") for entry in extra)
+
+    def test_a_pylint_error_fails_whatever_the_score(self, tmp_path: Path) -> None:
+        """The 9.0 floor covers style; an error never passes on average."""
+        DependenciesGenerator(
+            tmp_path,
+            DependencyConfig(
+                project_name="my-app", language="python", package_name="my_app"
+            ),
+        ).generate()
+
+        pyproject = tomllib.loads(
+            (tmp_path / "pyproject.toml").read_text(encoding="utf-8")
+        )
+
+        assert pyproject["tool"]["pylint"]["main"] == {
+            "fail-under": 9.0,
+            "fail-on": ["E", "F"],
+        }
+
+
 class TestDependencyConfigValidation:
     """Test DependencyConfig validation."""
 
