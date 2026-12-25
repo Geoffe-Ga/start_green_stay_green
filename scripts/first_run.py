@@ -15,6 +15,9 @@ Three rules make the result mean "local and remote agree":
 - Afterwards the working tree must be clean: a check that rewrote a file, or
   output that ``.gitignore`` misses, fails.
 
+Python projects also run the scripts that a first push never reaches, such
+as ``mutation.sh`` and ``fix-all.sh``, so a broken one shows up here too.
+
 Usage:
     scripts/first_run.py run python [typescript ...]   # on this machine
     scripts/first_run.py plan [python ...]             # CI matrix, as JSON
@@ -26,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from dataclasses import replace
 import itertools
 import json
 import os
@@ -84,6 +88,40 @@ INSTALL_PREFIXES: Final = (
 
 # What an action does beyond picking a toolchain, for runs outside GitHub.
 ACTION_EQUIVALENTS: Final = {"ruby/setup-ruby": "bundle install"}
+
+# What a first push never runs: the scripts people start by hand, and the
+# weekly mutation tests. pr-status.sh asks GitHub about a pull request, so a
+# stand-in for gh answers with one that is green and approved.
+HAND_RUN_STEPS: Final = {
+    "python": (
+        {"name": "Fix everything", "run": "./scripts/fix-all.sh"},
+        {"name": "Report coverage", "run": "./scripts/coverage.sh"},
+        {
+            "name": "Test the tests",
+            "run": "./scripts/mutation.sh\npython scripts/analyze_mutations.py",
+        },
+        {
+            "name": "Read a pull request's status",
+            "run": """\
+stand_in="$(mktemp -d)"
+cat > "$stand_in/gh" << 'GH'
+#!/usr/bin/env bash
+case "$1 $2" in
+    "repo view") echo example/demo-app ;;
+    "pr view") echo '{"title": "First", "headRefName": "first",
+        "comments": [{"body": "Verdict: LGTM"}]}' ;;
+    "run list") echo '[{"databaseId": 1, "conclusion": "success",
+        "status": "completed"}]' ;;
+    "run view") echo '{"jobs": [{"name": "Tests", "conclusion": "success"}]}' ;;
+    *) echo "gh stand-in: unexpected call: $*" >&2; exit 1 ;;
+esac
+GH
+chmod +x "$stand_in/gh"
+PATH="$stand_in:$PATH" ./scripts/pr-status.sh status 1
+""",
+        },
+    ),
+}
 
 # Jobs with one of these conditions never run on a push or pull request.
 OFF_PUSH_CONDITION: Final = re.compile(
@@ -186,7 +224,8 @@ def read_jobs(project: Path, language: str) -> list[Job]:
         language: Language it was generated for.
 
     Returns:
-        One entry per job and matrix combination.
+        One entry per job and matrix combination, each ending with the steps
+        in :data:`HAND_RUN_STEPS` for this language.
     """
     workflow = yaml.safe_load((project / WORKFLOW).read_text(encoding="utf-8"))
     if "defaults" in workflow:
@@ -199,7 +238,8 @@ def read_jobs(project: Path, language: str) -> list[Job]:
         for job in expand_job(language, job_id, definition)
     ]
     check_gates(jobs)
-    return jobs
+    by_hand = HAND_RUN_STEPS.get(language, ())
+    return [replace(job, steps=job.steps + by_hand) for job in jobs]
 
 
 def runs_on_push(job_id: str, definition: dict[str, Any]) -> bool:

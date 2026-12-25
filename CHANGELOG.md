@@ -11,6 +11,13 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Changed
+
+- **The first-run check covers every script in a new Python project.** It
+  also runs the ones CI never calls: `fix-all.sh`, `coverage.sh`,
+  `mutation.sh`, `analyze_mutations.py` and `pr-status.sh`
+  (Geoffe-Ga/app-goblin#73).
+
 ## [1.1.0] — 2026-12-25
 
 The first version on PyPI: `pipx install start-green-stay-green`.
