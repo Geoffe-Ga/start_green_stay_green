@@ -947,7 +947,8 @@ class TestLazySdkResolution:
         assert str(exc.value) == (
             "The 'anthropic' provider requires an optional dependency "
             "that is not installed. Install it with: "
-            "pip install 'start-green-stay-green[anthropic]'"
+            "pip install 'start-green-stay-green[anthropic]' "
+            "(with pipx: pipx inject start-green-stay-green anthropic)"
         )
 
     def test_missing_sdk_error_chains_original_import_error(

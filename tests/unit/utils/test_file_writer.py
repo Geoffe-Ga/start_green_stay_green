@@ -218,6 +218,22 @@ class TestCopyTree:
         assert (target / "sub" / "nested.txt").read_text() == "nested"
         assert writer.created == 2
 
+    def test_leaves_out_compiled_bytecode(self, tmp_path: Path) -> None:
+        """pip compiles bundled ``.py`` files, so an install has these."""
+        source = tmp_path / "source"
+        cache = source / "scripts" / "__pycache__"
+        cache.mkdir(parents=True)
+        (source / "scripts" / "tool.py").write_text("pass\n")
+        (cache / "tool.cpython-311.pyc").write_bytes(b"\xa7\r\r\n")
+
+        target = tmp_path / "target"
+        writer = FileWriter(project_root=tmp_path)
+        writer.copy_tree(source, target)
+
+        assert (target / "scripts" / "tool.py").read_text() == "pass\n"
+        assert not (target / "scripts" / "__pycache__").exists()
+        assert writer.created == 1
+
 
 class TestSummary:
     """Test FileWriter summary output."""

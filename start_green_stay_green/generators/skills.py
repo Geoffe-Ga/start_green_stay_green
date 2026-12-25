@@ -23,21 +23,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
-from pathlib import Path
 from typing import Any
 from typing import TYPE_CHECKING
 
 from start_green_stay_green.ai.tuner import ContentTuner
 from start_green_stay_green.generators.base import BaseGenerator
+from start_green_stay_green.utils.assets import ASSET_ROOT
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from start_green_stay_green.ai.orchestrator import AIOrchestrator
 
 
 logger = logging.getLogger(__name__)
 
 # Reference skills directory
-REFERENCE_SKILLS_DIR = Path(__file__).parent.parent.parent / "reference" / "skills"
+REFERENCE_SKILLS_DIR = ASSET_ROOT / "reference" / "skills"
 
 # Required skills that must be present (directory names)
 REQUIRED_SKILLS = [

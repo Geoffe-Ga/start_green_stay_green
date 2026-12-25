@@ -155,7 +155,8 @@ def _raise_missing_sdk(exc: ImportError) -> Never:
     msg = (
         f"The {_INSTALL_EXTRA!r} provider requires an optional dependency "
         f"that is not installed. Install it with: "
-        f"pip install 'start-green-stay-green[{_INSTALL_EXTRA}]'"
+        f"pip install 'start-green-stay-green[{_INSTALL_EXTRA}]' "
+        f"(with pipx: pipx inject start-green-stay-green {_INSTALL_EXTRA})"
     )
     raise ProviderUnavailableError(msg) from exc
 

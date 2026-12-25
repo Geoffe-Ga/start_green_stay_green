@@ -8,26 +8,28 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from pathlib import Path
 import re
 from typing import Any
 from typing import TYPE_CHECKING
 
 from start_green_stay_green.ai.tuner import ContentTuner
 from start_green_stay_green.generators.base import BaseGenerator
+from start_green_stay_green.utils.assets import ASSET_ROOT
 
 # Bounded concurrency keeps us under Anthropic's per-tier rate limits even
 # when the user has eight subagents (or more, post-Phase 3) to tune.
 DEFAULT_MAX_CONCURRENCY = 8
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from start_green_stay_green.ai.batch import ToolUseBatchRequest
     from start_green_stay_green.ai.orchestrator import AIOrchestrator
     from start_green_stay_green.ai.types import ToolUseResult
 
 
 # Default reference directory (can be overridden)
-REFERENCE_AGENTS_DIR = Path(__file__).parent.parent.parent / ".claude" / "agents"
+REFERENCE_AGENTS_DIR = ASSET_ROOT / ".claude" / "agents"
 
 # Source context for tuning: describes the origin of reference agents
 # Reference agents were designed for a Mojo ML research project with
