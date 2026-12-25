@@ -531,16 +531,7 @@ func main() {{
         src_dir = self.output_dir / "src"
         src_dir.mkdir(parents=True, exist_ok=True)
 
-        # Generate lib.rs, and the main.rs that prints its greeting. A crate that
-        # keeps its own lib.rs has no greeting to print.
-        library = self._rust_lib_rs()
-        library_path = self._write_file(src_dir / "lib.rs", library)
-        files["src/lib.rs"] = library_path
-        if library_path.read_text(encoding="utf-8") == library:
-            files["src/main.rs"] = self._write_file(
-                src_dir / "main.rs",
-                self._rust_main_rs(),
-            )
+        files.update(self._generate_rust_sources(src_dir))
 
         # The lockfile matches the generated manifest only. A project that keeps
         # its own Cargo.toml gets a lockfile from cargo, through the scripts.
@@ -554,6 +545,50 @@ func main() {{
             )
 
         return files
+
+    def _generate_rust_sources(self, src_dir: Path) -> dict[str, Path]:
+        """Write lib.rs, and the main.rs that prints its greeting.
+
+        The two belong together. A program that keeps its own main.rs gets no
+        library, and a crate that keeps its own lib.rs gets no program.
+
+        Args:
+            src_dir: The project's ``src/`` folder.
+
+        Returns:
+            Dictionary mapping file names to file paths
+        """
+        if self._keeps_own_rust_program(src_dir / "main.rs"):
+            return {}
+        library = self._rust_lib_rs()
+        library_path = self._write_file(src_dir / "lib.rs", library)
+        files = {"src/lib.rs": library_path}
+        if library_path.read_text(encoding="utf-8") == library:
+            files["src/main.rs"] = self._write_file(
+                src_dir / "main.rs",
+                self._rust_main_rs(),
+            )
+        return files
+
+    def _keeps_own_rust_program(self, main_path: Path) -> bool:
+        """Tell whether ``main.rs`` holds a program that isn't the starter.
+
+        Args:
+            main_path: Where the program would be.
+
+        Returns:
+            False when there is no program yet, when it is the starter of this
+            or an earlier release, or when ``--force`` replaces it.
+        """
+        forced = self._file_writer is None or self._file_writer.is_force
+        if forced or not main_path.exists():
+            return False
+        program = main_path.read_text(encoding="utf-8")
+        starters = (
+            self._rust_main_rs(),
+            f"Hello from {self.config.project_name}!",
+        )
+        return not any(starter in program for starter in starters)
 
     def _rust_main_rs(self) -> str:
         """Generate Rust main.rs content.

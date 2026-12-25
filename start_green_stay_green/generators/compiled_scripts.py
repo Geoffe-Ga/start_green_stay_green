@@ -409,6 +409,10 @@ fi
 if $COVERAGE; then
     cargo llvm-cov --locked --all-features --fail-under-lines "$THRESHOLD" ||
         fail "Tests failed, or coverage is below ${{THRESHOLD}}%"
+    # cargo llvm-cov leaves out doc tests, which only a library can have.
+    if [[ -f src/lib.rs ]]; then
+        cargo test --locked --all-features --doc || fail "Doc tests failed"
+    fi
 else
     cargo test --locked --all-features || fail "Tests failed"
 fi

@@ -182,6 +182,8 @@ Phase 6 follow-ups in progress (issues #316–#319).
 - Swift projects whose name starts with a digit or is a Swift keyword
   compile: the app and test types get an `App` prefix (#557, #643). Rust crate
   names get the same guard.
+- Running `green init` in a Go, Rust or Swift project that has its own
+  code no longer adds a starter test that checks the starter app.
 - **A new Python app's checks read the app's own code.** The generated CI
   aimed Bandit, Xenon, Radon and Vulture at `src/`, which the generator
   doesn't create, and Bandit and Xenon pass when a folder is missing.

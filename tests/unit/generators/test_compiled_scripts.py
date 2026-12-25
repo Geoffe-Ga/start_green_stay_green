@@ -276,6 +276,27 @@ class TestSwiftSecurity:
         assert ("brew install osv-scanner" in result.stderr) is has_dependencies
 
 
+class TestRustCoverage:
+    """Coverage mode runs every test that a plain run does."""
+
+    @pytest.mark.parametrize("has_library", [True, False])
+    def test_doc_tests_run_for_a_library(
+        self, tmp_path: Path, *, has_library: bool
+    ) -> None:
+        """cargo llvm-cov skips them, and a program has none."""
+        project = Project(tmp_path, "rust")
+        project.add_tool("cargo", "[[ $* != *--doc* ]]")
+        project.add_tool("cargo-llvm-cov")
+        if has_library:
+            (tmp_path / "src").mkdir()
+            (tmp_path / "src/lib.rs").touch()
+
+        result = project.run("test.sh", "--coverage")
+
+        assert result.returncode == int(has_library)
+        assert ("Doc tests failed" in result.stderr) is has_library
+
+
 class TestRustLockfile:
     """An older Rust project gains the gates before it has a Cargo.lock."""
 

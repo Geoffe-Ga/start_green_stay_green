@@ -10,6 +10,12 @@ import pytest
 from start_green_stay_green.generators.base import SUPPORTED_LANGUAGES
 from start_green_stay_green.generators.structure import StructureConfig
 from start_green_stay_green.generators.structure import StructureGenerator
+from start_green_stay_green.generators.tests_gen import (
+    TestsConfig as StarterTestsConfig,
+)
+from start_green_stay_green.generators.tests_gen import (
+    TestsGenerator as StarterTestsGenerator,
+)
 from start_green_stay_green.utils.cpp import tizen_app_id
 from start_green_stay_green.utils.file_writer import FileWriter
 from start_green_stay_green.utils.ruby import ruby_module_name
@@ -577,6 +583,46 @@ class TestMultiLanguageStructure:
         assert (tmp_path / "Cargo.lock").exists() is not own_manifest
         kept = (tmp_path / "Cargo.toml").read_text(encoding="utf-8")
         assert (kept == manifest) is own_manifest
+
+    def test_rust_program_gains_no_starter_files(self, tmp_path: Path) -> None:
+        """The starter test would run a program that never says hello."""
+        (tmp_path / "src").mkdir()
+        program = 'fn main() {\n    println!("3 widgets");\n}\n'
+        (tmp_path / "src/main.rs").write_text(program, encoding="utf-8")
+        writer = FileWriter(project_root=tmp_path)
+        names = {"project_name": "demo", "language": "rust", "package_name": "demo"}
+
+        StructureGenerator(
+            tmp_path, StructureConfig(**names), file_writer=writer
+        ).generate()
+        StarterTestsGenerator(
+            tmp_path, StarterTestsConfig(**names), file_writer=writer
+        ).generate()
+
+        assert (tmp_path / "src/main.rs").read_text(encoding="utf-8") == program
+        assert not (tmp_path / "src/lib.rs").exists()
+        assert not (tmp_path / "tests/integration_test.rs").exists()
+
+    @pytest.mark.parametrize("force", [True, False])
+    def test_rust_starter_program_keeps_its_library_and_test(
+        self, tmp_path: Path, *, force: bool
+    ) -> None:
+        """An earlier release's starter, or --force, gets the whole set."""
+        (tmp_path / "src").mkdir()
+        program = "fn main() {}\n" if force else '// prints "Hello from demo!"\n'
+        (tmp_path / "src/main.rs").write_text(program, encoding="utf-8")
+        writer = FileWriter(project_root=tmp_path, force=force)
+        names = {"project_name": "demo", "language": "rust", "package_name": "demo"}
+
+        StructureGenerator(
+            tmp_path, StructureConfig(**names), file_writer=writer
+        ).generate()
+        StarterTestsGenerator(
+            tmp_path, StarterTestsConfig(**names), file_writer=writer
+        ).generate()
+
+        assert (tmp_path / "src/lib.rs").exists()
+        assert (tmp_path / "tests/integration_test.rs").exists()
 
     def test_rust_library_crate_gains_no_program(self, tmp_path: Path) -> None:
         """The generated main.rs calls a function that only our lib.rs has."""

@@ -6,6 +6,8 @@ developer's machine and in CI, so rustfmt and clippy give one verdict.
 
 from __future__ import annotations
 
+import re
+
 RUST_VERSION = "1.101.0"
 CARGO_LLVM_COV_VERSION = "0.9.4"
 CARGO_AUDIT_VERSION = "0.23.0"
@@ -26,15 +28,17 @@ _RUST_KEYWORDS = (
     " super test trait true try type typeof unsafe unsized use virtual where while"
     " yield"
 )
-_RESERVED_CRATE_NAMES = frozenset(_RUST_KEYWORDS.split())
+# Folders Cargo itself makes under target/, which a program can't be named after.
+_CARGO_FOLDERS = ("build", "deps", "examples", "incremental")
+_RESERVED_CRATE_NAMES = frozenset((*_RUST_KEYWORDS.split(), *_CARGO_FOLDERS))
 
 
 def cargo_package_name(project_name: str) -> str:
     """Derive a package name that Cargo and clippy accept.
 
-    Cargo refuses a leading digit and Rust keywords, and rustc warns about
-    crate names with capitals, which clippy's ``-D warnings`` turns into an
-    error.
+    Cargo refuses a leading digit, Rust keywords and its own folder names.
+    rustc warns about crate names with capitals or doubled separators, which
+    clippy's ``-D warnings`` turns into an error.
 
     Args:
         project_name: The project name given to ``green init``.
@@ -42,7 +46,7 @@ def cargo_package_name(project_name: str) -> str:
     Returns:
         A lowercase package name, prefixed with ``app-`` where needed.
     """
-    name = project_name.lower()
+    name = re.sub(r"[-_]{2,}", "-", project_name.lower())
     if name[:1].isdigit() or name.replace("-", "_") in _RESERVED_CRATE_NAMES:
         return f"app-{name}"
     return name

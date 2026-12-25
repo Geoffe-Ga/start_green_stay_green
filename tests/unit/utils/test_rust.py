@@ -22,6 +22,8 @@ from start_green_stay_green.utils.rust import crate_identifier
         ("3d-printer", "app-3d-printer", "app_3d_printer"),
         ("async", "app-async", "app_async"),
         ("proc-macro", "app-proc-macro", "app_proc_macro"),
+        ("build", "app-build", "app_build"),
+        ("app--x__y", "app-x-y", "app_x_y"),
     ],
 )
 def test_names_are_legal_for_cargo_and_rustc(
