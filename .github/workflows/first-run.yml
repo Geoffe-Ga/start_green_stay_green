@@ -102,3 +102,26 @@ jobs:
         env:
           RESULTS: ${{ needs.plan.result }} ${{ needs.first-run.result }}
         run: '[ "$RESULTS" = "success success" ]'
+
+  # Nobody watches a scheduled run, so a broken week goes into an issue. Weeks
+  # in a row share one.
+  report:
+    name: Report a broken week
+    needs: result
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Open the issue, or add to the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/weekly_issue.py --run "$GITHUB_RUN_ID"
