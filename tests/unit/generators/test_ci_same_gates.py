@@ -127,7 +127,6 @@ class TestSameGatesAsLocal:
             "actions/setup-python": "v7",
             "actions/setup-java": "v6",
             "actions/setup-dotnet": "v6",
-            "codecov/codecov-action": "v7",
         }
         used = [step["uses"] for step in _steps(_workflow(language)) if "uses" in step]
         assert used
@@ -156,6 +155,14 @@ class TestSameGatesAsLocal:
             for name, version in job.get("env", {}).items():
                 assert pins.setdefault(name, version) == version, name
 
+    def test_nothing_is_uploaded(self, language: str) -> None:
+        """Codecov refuses uploads without a token, which a new repo lacks.
+
+        The upload could only log an error, and it left its own files in
+        the working tree. The coverage bound is enforced by check-all.
+        """
+        assert "codecov" not in _content(language).lower()
+
     def test_nothing_is_exported_to_github_env(self, language: str) -> None:
         """No step writes GITHUB_ENV, the documented injection route."""
         commands = _runs(_steps(_workflow(language)))
@@ -180,13 +187,6 @@ class TestOsvScannerInstall:
             if "osv-scanner_linux_amd64" in command
         )
         assert install.index("sha256sum --check") < install.index("sudo install")
-
-
-@pytest.mark.parametrize("language", ("java", "csharp"))
-def test_codecov_upload_cannot_fail_ci(language: str) -> None:
-    """A new project has no CODECOV_TOKEN; the bound lives in the manifest."""
-    (upload,) = _setup_with(_workflow(language), "codecov/codecov-action")
-    assert upload["fail_ci_if_error"] is False
 
 
 class TestJavaWorkflow:

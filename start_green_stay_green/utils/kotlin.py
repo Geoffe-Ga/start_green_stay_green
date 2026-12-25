@@ -33,6 +33,7 @@ GRADLE_WRAPPER_VERSION = "9.6.0"
 # Highest API level the Compose libraries above compile against; the app
 # still runs on Wear OS 3 (minSdk 30).
 COMPILE_SDK = 37
+COMPILE_SDK_MINOR = 2
 TARGET_SDK = 36
 # The JDK that runs the build. detekt 1.23 does not start on newer ones.
 KOTLIN_BUILD_JDK = "21"

@@ -43,6 +43,7 @@ from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.kotlin import ACTIVITY_COMPOSE_VERSION
 from start_green_stay_green.utils.kotlin import AGP_VERSION
 from start_green_stay_green.utils.kotlin import COMPILE_SDK
+from start_green_stay_green.utils.kotlin import COMPILE_SDK_MINOR
 from start_green_stay_green.utils.kotlin import COMPOSE_BOM_VERSION
 from start_green_stay_green.utils.kotlin import DETEKT_VERSION
 from start_green_stay_green.utils.kotlin import GRADLE_WRAPPER_VERSION
@@ -1186,7 +1187,7 @@ kotlin.code.style=official
             Android application module configured for Wear OS: minSdk 30
             (Wear OS 3, the Galaxy Watch 4+ baseline), Compose enabled,
             Jetpack Compose for Wear OS dependencies, a JUnit
-            ``testImplementation`` so ``./gradlew test`` runs the
+            ``testImplementation`` so ``testDebugUnitTest`` runs the
             generated unit-test scaffold, the Kover coverage gate
             (>=90% on the debug variant, run by ``scripts/test.sh
             --coverage``), and the Konsist dependency backing the
@@ -1202,7 +1203,9 @@ plugins {{
 
 android {{
     namespace = "{namespace}"
-    compileSdk = {COMPILE_SDK}
+    compileSdk {{
+        version = release({COMPILE_SDK}) {{ minorApiLevel = {COMPILE_SDK_MINOR} }}
+    }}
 
     defaultConfig {{
         applicationId = "{namespace}"

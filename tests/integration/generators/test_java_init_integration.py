@@ -256,7 +256,7 @@ class TestJavaInitManifests:
         content = (java_project / ".github" / "workflows" / "ci.yml").read_text()
         parsed = yaml.safe_load(content)
         assert parsed["name"] == "Java Quality Checks"
-        assert parsed["jobs"]["quality"]["steps"][-2]["run"] == "./scripts/check-all.sh"
+        assert parsed["jobs"]["quality"]["steps"][-1]["run"] == "./scripts/check-all.sh"
         assert (java_project / "scripts" / "check-all.sh").is_file()
 
     def test_security_script_compiles_before_spotbugs(self, java_project: Path) -> None:
@@ -268,27 +268,6 @@ class TestJavaInitManifests:
         """
         script = (java_project / "scripts" / "security.sh").read_text()
         assert "mvn -q compile spotbugs:check" in script
-
-    def test_ci_codecov_upload_cannot_fail_a_fresh_project(
-        self, java_project: Path
-    ) -> None:
-        """The Codecov upload is best-effort in generated projects (#368).
-
-        A fresh `green init` project ships no CODECOV_TOKEN secret, so
-        `fail_ci_if_error: true` would start the project red; the real
-        coverage gate is the pom-backed `mvn jacoco:check` step.
-        """
-        content = (java_project / ".github" / "workflows" / "ci.yml").read_text()
-        parsed = yaml.safe_load(content)
-        codecov_steps = [
-            step
-            for job in parsed["jobs"].values()
-            for step in job["steps"]
-            if "codecov" in step.get("uses", "")
-        ]
-        assert codecov_steps, "CI must still upload coverage to Codecov"
-        for step in codecov_steps:
-            assert step["with"]["fail_ci_if_error"] is False
 
 
 class TestJavaInitSources:

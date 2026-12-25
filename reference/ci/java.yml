@@ -49,14 +49,6 @@ jobs:
       - name: Run every quality check
         run: ./scripts/check-all.sh
 
-      # Informational: the enforced coverage bound is in pom.xml, and a
-      # new project has no CODECOV_TOKEN yet.
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7
-        with:
-          files: ./target/site/jacoco/jacoco.xml
-          fail_ci_if_error: false
-
   pre-commit:
     name: Pre-commit hooks
     runs-on: ubuntu-latest

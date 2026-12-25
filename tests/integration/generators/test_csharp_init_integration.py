@@ -221,7 +221,7 @@ class TestCsharpInitManifest:
         content = (csharp_project / ".github" / "workflows" / "ci.yml").read_text()
         parsed = yaml.safe_load(content)
         assert parsed["name"] == "C# Quality Checks"
-        assert parsed["jobs"]["quality"]["steps"][-2]["run"] == "./scripts/check-all.sh"
+        assert parsed["jobs"]["quality"]["steps"][-1]["run"] == "./scripts/check-all.sh"
         test_script = (csharp_project / "scripts" / "test.sh").read_text()
         assert "/p:CollectCoverage=true" in test_script
         assert "/p:Threshold=" not in content + test_script
@@ -234,27 +234,6 @@ class TestCsharpInitManifest:
         assert sdk["version"].startswith("10.0.")
         csproj = (csharp_project / f"{_PROJECT_NAME}.csproj").read_text()
         assert "<TargetFramework>net10.0</TargetFramework>" in csproj
-
-    def test_ci_codecov_upload_cannot_fail_a_fresh_project(
-        self, csharp_project: Path
-    ) -> None:
-        """The Codecov upload is best-effort in generated projects.
-
-        A fresh `green init` project ships no CODECOV_TOKEN secret, so
-        `fail_ci_if_error: true` would start the project red; the real
-        coverage gate is the csproj-backed Coverlet run (#368 lesson).
-        """
-        content = (csharp_project / ".github" / "workflows" / "ci.yml").read_text()
-        parsed = yaml.safe_load(content)
-        codecov_steps = [
-            step
-            for job in parsed["jobs"].values()
-            for step in job["steps"]
-            if "codecov" in step.get("uses", "")
-        ]
-        assert codecov_steps, "CI must still upload coverage to Codecov"
-        for step in codecov_steps:
-            assert step["with"]["fail_ci_if_error"] is False
 
 
 class TestCsharpInitSources:
