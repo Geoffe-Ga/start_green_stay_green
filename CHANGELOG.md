@@ -109,7 +109,19 @@ Phase 6 follow-ups in progress (issues #316–#319).
   foundation scaffold + CI (#373), tests (#374), documentation
   (#375). A real generated example lives in `examples/ruby/`.
 
+- **`pipx install start-green-stay-green`** — the wheel now carries the
+  reference files that `green init` copies, so it works with no checkout
+  present. Before, an installed copy held only the Python modules, and
+  `green init` could not find its templates. `start-green-stay-green` is
+  also a command, so `uvx start-green-stay-green` works.
+- **Release workflow** — publishing a GitHub release builds the package,
+  verifies a pipx install, and publishes to PyPI with Trusted Publishing,
+  so no token is stored.
+
 ### Changed
+
+- The package is built with hatchling instead of setuptools, and its
+  metadata links to this repository.
 
 - **`address-feedback` turns on auto-merge once every gate passes.**
   After a current trusted `LGTM`, or a `COMMENTS` verdict with every

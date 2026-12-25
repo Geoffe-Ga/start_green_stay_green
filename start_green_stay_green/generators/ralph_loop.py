@@ -15,16 +15,18 @@ in two reference trees.
 
 from __future__ import annotations
 
-from pathlib import Path
 import shutil
 from typing import TYPE_CHECKING
 
+from start_green_stay_green.utils.assets import ASSET_ROOT
+
 if TYPE_CHECKING:
+    from pathlib import Path
     from start_green_stay_green.utils.file_writer import FileWriter
 
 # Reference source directories
-REFERENCE_RALPH_DIR = Path(__file__).parent.parent.parent / "reference" / "ralph"
-REFERENCE_SKILLS_DIR = Path(__file__).parent.parent.parent / "reference" / "skills"
+REFERENCE_RALPH_DIR = ASSET_ROOT / "reference" / "ralph"
+REFERENCE_SKILLS_DIR = ASSET_ROOT / "reference" / "skills"
 
 # Skills the ralph-loop bundle requires, sourced from the shared skills tree.
 # discord-ralph-recap is a standalone skill (not part of any bundle upstream)

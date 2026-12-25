@@ -42,6 +42,7 @@ import typer
 from typer.testing import CliRunner
 import yaml
 
+from start_green_stay_green import __version__
 from start_green_stay_green import cli
 from start_green_stay_green.ai.batch_dispatch import ResumeOutcome
 from start_green_stay_green.ai.orchestrator import AIOrchestrator
@@ -82,7 +83,7 @@ class TestVersionCommand:
         """Test get_version returns __version__."""
         version = cli.get_version()
         assert isinstance(version, str)
-        assert version == "1.0.0"
+        assert version == __version__
 
     def test_get_version_is_semantic_versioning(self) -> None:
         """Test get_version returns valid semantic version."""

@@ -69,6 +69,21 @@ gh pr create --fill
 - ❌ Commenting out failing tests
 - ❌ Direct tool invocation (use `./scripts/*`)
 
+## Releasing
+
+Publishing a GitHub release sends the package to PyPI
+(`.github/workflows/release.yml`). A PyPI version can never be replaced, so
+the version has to be right before the release is published.
+
+1. In a pull request, set the new version in `pyproject.toml` (`[project]`
+   and `[tool.commitizen]`) and `start_green_stay_green/__init__.py`, and
+   give the `[Unreleased]` notes in `CHANGELOG.md` that version and a date.
+2. Run `./scripts/verify-package.sh`. It builds the package, installs it with
+   pipx and runs `green init` for every language. CI runs it too.
+3. After the merge, publish a GitHub release on `main` with the tag
+   `v<version>`. The workflow stops if the tag and the version differ.
+4. Approve the `pypi` deployment when GitHub asks.
+
 ## Getting Help
 
 - Issues: https://github.com/Geoffe-Ga/start_green_stay_green/issues

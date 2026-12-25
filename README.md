@@ -5,7 +5,7 @@
 [![CI](https://github.com/Geoffe-Ga/start_green_stay_green/workflows/CI/badge.svg)](https://github.com/Geoffe-Ga/start_green_stay_green/actions)
 [![Coverage](https://img.shields.io/badge/coverage-96.99%25-brightgreen)](https://github.com/Geoffe-Ga/start_green_stay_green)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/LICENSE)
 
 📊 **[View Live Quality Metrics Dashboard](https://geoffe-ga.github.io/start_green_stay_green/dashboard.html)** - Auto-updated after every PR merge
 
@@ -25,7 +25,7 @@ Start Green Stay Green is a meta-tool that scaffolds new software projects with 
 
 ### What Gets Generated
 
-When you run `start-green-stay-green init`, you get:
+When you run `green init`, you get:
 
 - **CI/CD Pipeline**: GitHub Actions with comprehensive quality checks
 - **Pre-commit Hooks**: 32 quality hooks including format, lint, type, security, tests
@@ -41,12 +41,35 @@ When you run `start-green-stay-green init`, you get:
 ### Prerequisites
 
 - Python 3.11 or higher
-- pip or pipx
+- [pipx](https://pipx.pypa.io/stable/installation/) (`brew install pipx` on macOS)
 
 ### Install via pipx (Recommended)
 
 ```bash
 pipx install start-green-stay-green
+green --version
+```
+
+The package is called `start-green-stay-green`; the command it installs is
+`green`. A different project owns the name
+[`green`](https://pypi.org/project/green/) on PyPI, a Python test runner
+whose command is also `green`. If you use both, run this one as `sgsg`,
+which is the same command under a second name.
+
+The [AI polish](#ai-enhancement) needs a provider's SDK. Leave it out if you
+only use `green init --offline`:
+
+```bash
+pipx install 'start-green-stay-green[anthropic]'   # or [openai]
+```
+
+To upgrade later, run `pipx upgrade start-green-stay-green`.
+
+### Try it without installing
+
+```bash
+uvx start-green-stay-green init
+# or: pipx run start-green-stay-green init
 ```
 
 ### Install via pip
@@ -69,7 +92,7 @@ pip install -e .
 
 ```bash
 # Start interactive project creation
-start-green-stay-green init
+green init
 
 # Follow the prompts:
 # Project name: my-awesome-project
@@ -80,7 +103,7 @@ start-green-stay-green init
 
 ```bash
 # Specify all options upfront
-start-green-stay-green init \
+green init \
   --project-name my-awesome-project \
   --language python \
   --output-dir ~/projects \
@@ -92,7 +115,7 @@ start-green-stay-green init \
 Preview what would be generated without creating files:
 
 ```bash
-start-green-stay-green init \
+green init \
   --project-name my-project \
   --language python \
   --dry-run
@@ -108,7 +131,7 @@ language: python
 EOF
 
 # Use config file
-start-green-stay-green init --config config.yaml
+green init --config config.yaml
 ```
 
 ## Command Reference
@@ -120,7 +143,7 @@ Generate a new project with quality controls.
 **Usage:**
 
 ```bash
-start-green-stay-green init [OPTIONS]
+green init [OPTIONS]
 ```
 
 **Options:**
@@ -147,28 +170,28 @@ start-green-stay-green init [OPTIONS]
 
 ```bash
 # Interactive mode
-start-green-stay-green init
+green init
 
 # Non-interactive with all options
-start-green-stay-green init -n my-app -l python --no-interactive
+green init -n my-app -l python --no-interactive
 
 # Multi-language project
-start-green-stay-green init -n fullstack-app -l python -l typescript
+green init -n fullstack-app -l python -l typescript
 
 # Opt into a Windows CI leg for the generated project
-start-green-stay-green init -n my-app -l python --windows-ci
+green init -n my-app -l python --windows-ci
 
 # Re-run safely in existing project (skips existing files)
-start-green-stay-green init -n my-app -l python
+green init -n my-app -l python
 
 # Force overwrite everything
-start-green-stay-green init -n my-app -l python --force
+green init -n my-app -l python --force
 
 # Interactively choose per file
-start-green-stay-green init -n my-app -l python --interactive
+green init -n my-app -l python --interactive
 
 # Dry run to preview
-start-green-stay-green init -n my-app -l typescript --dry-run
+green init -n my-app -l typescript --dry-run
 ```
 
 #### `--windows-ci`: opt-in Windows CI leg for generated projects
@@ -212,7 +235,7 @@ Show the current version of Start Green Stay Green.
 **Usage:**
 
 ```bash
-start-green-stay-green version [OPTIONS]
+green version [OPTIONS]
 ```
 
 **Options:**
@@ -223,10 +246,10 @@ start-green-stay-green version [OPTIONS]
 
 ```bash
 # Simple version
-start-green-stay-green version
+green version
 
 # Verbose version with details
-start-green-stay-green version --verbose
+green version --verbose
 ```
 
 ### Global Options
@@ -241,7 +264,7 @@ These options work with all commands:
 ### `providers` - List Registered LLM Providers
 
 ```bash
-start-green-stay-green providers
+green providers
 ```
 
 Shows, for each provider the `--provider` flag accepts: the default
@@ -313,7 +336,7 @@ Limits and trade-offs:
   abort the whole batch — successful agents land on disk, failed
   ones are listed with their names so the user can re-run.
 
-See [`plans/architecture/ADR-001-batch-enhance.md`](plans/architecture/ADR-001-batch-enhance.md)
+See [`plans/architecture/ADR-001-batch-enhance.md`](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/plans/architecture/ADR-001-batch-enhance.md)
 for the full design rationale.
 
 
@@ -392,25 +415,25 @@ Comprehensive documentation for using Start Green Stay Green:
 
 ### User Documentation
 
-- **[Tutorials](docs/TUTORIALS.md)** - Step-by-step guides and common workflows
+- **[Tutorials](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/TUTORIALS.md)** - Step-by-step guides and common workflows
   - Getting started with your first project
   - Common use cases and patterns
   - Advanced project customization
   - Troubleshooting guide
 
-- **[CLI Reference](docs/CLI_REFERENCE.md)** - Complete command-line reference
+- **[CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md)** - Complete command-line reference
   - All commands with options and examples
   - Configuration file formats
   - Environment variables
   - Error codes and troubleshooting
 
-- **[Generator Guide](docs/GENERATOR_GUIDE.md)** - Generator documentation
+- **[Generator Guide](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/GENERATOR_GUIDE.md)** - Generator documentation
   - Built-in generator reference (PreCommit, Scripts, CI, Subagents, etc.)
   - Custom generator development
   - Integration patterns
   - Examples for all generators
 
-- **[AI Orchestration](docs/AI_ORCHESTRATION.md)** - AI features guide
+- **[AI Orchestration](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/AI_ORCHESTRATION.md)** - AI features guide
   - API key management and credential storage
   - Using AI-powered generators
   - Error handling and best practices
@@ -418,13 +441,13 @@ Comprehensive documentation for using Start Green Stay Green:
 
 ### Developer Documentation
 
-- **[CLI Reference](docs/CLI_REFERENCE.md)** - Complete command-line interface documentation
-- **[Generator Guide](docs/GENERATOR_GUIDE.md)** - Component generator API reference
-- **[AI Orchestration](docs/AI_ORCHESTRATION.md)** - AI integration and API usage
-- **[Tutorials](docs/TUTORIALS.md)** - Step-by-step guides and examples
-- **[Contributing](CONTRIBUTING.md)** - Contribution guidelines
-- **[Architecture](plan/SPEC.md)** - Project specification and design
-- **[Quality Standards](reference/MAXIMUM_QUALITY_ENGINEERING.md)** - Quality framework
+- **[CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md)** - Complete command-line interface documentation
+- **[Generator Guide](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/GENERATOR_GUIDE.md)** - Component generator API reference
+- **[AI Orchestration](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/AI_ORCHESTRATION.md)** - AI integration and API usage
+- **[Tutorials](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/TUTORIALS.md)** - Step-by-step guides and examples
+- **[Contributing](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/CONTRIBUTING.md)** - Contribution guidelines
+- **[Architecture](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/plan/SPEC.md)** - Project specification and design
+- **[Quality Standards](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/reference/MAXIMUM_QUALITY_ENGINEERING.md)** - Quality framework
 
 ### Viewing Documentation
 
@@ -439,7 +462,7 @@ Comprehensive documentation for using Start Green Stay Green:
 
 **For generated projects:**
 
-Once you run `start-green-stay-green init` to create a project, you can generate documentation for that project:
+Once you run `green init` to create a project, you can generate documentation for that project:
 
 ```bash
 # Navigate to your generated project
@@ -453,7 +476,6 @@ cd my-project
 
 ### Online Documentation
 
-- **[ReadTheDocs](https://start-green-stay-green.readthedocs.io)** - Hosted API documentation (auto-deployed on commits to main)
 - **[GitHub Pages Dashboard](https://geoffe-ga.github.io/start_green_stay_green/)** - Live metrics dashboard with quality metrics
 
 ## Configuration
@@ -517,7 +539,7 @@ Project names must follow these rules:
 - **C#**: dotnet test (≥90% coverage via Coverlet), dotnet format, Roslyn analyzers (CA1502 complexity ≤10), SecurityCodeScan + vulnerable-package scan
 - **Ruby**: bundle exec rspec (≥90% coverage via SimpleCov), RuboCop (format + lint + complexity ≤10 + Security cops in one `.rubocop.yml` policy home), bundler-audit
 
-See the [CLI Reference](docs/CLI_REFERENCE.md#--language---l-text-optional) for the
+See the [CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for the
 full per-language toolchain table and prerequisites.
 
 (More languages coming soon)
@@ -527,7 +549,7 @@ full per-language toolchain table and prerequisites.
 ### Example 1: Python Project with All Features
 
 ```bash
-start-green-stay-green init \
+green init \
   --project-name data-pipeline \
   --language python \
   --output-dir ~/projects \
@@ -544,13 +566,13 @@ cd ~/projects/data-pipeline
 ### Example 2: TypeScript Project
 
 ```bash
-start-green-stay-green init \
+green init \
   --project-name web-app \
   --language typescript \
   --dry-run  # Preview first
 
 # If preview looks good, run without --dry-run
-start-green-stay-green init \
+green init \
   --project-name web-app \
   --language typescript
 ```
@@ -566,7 +588,7 @@ llm_model: claude-opus-4-5
 EOF
 
 # Generate project with team standards
-start-green-stay-green init \
+green init \
   --project-name new-service \
   --config team-standard.yaml
 ```
@@ -576,7 +598,7 @@ start-green-stay-green init \
 ```bash
 # Create multiple projects with same standards
 for name in service-a service-b service-c; do
-  start-green-stay-green init \
+  green init \
     --project-name "$name" \
     --language python \
     --no-interactive
@@ -590,7 +612,7 @@ done
 # plus the local quality toolchain for the generated pre-commit hooks:
 brew install swiftlint swift-format gitleaks
 
-start-green-stay-green init \
+green init \
   --project-name wrist-timer \
   --language swift \
   --no-interactive
@@ -604,8 +626,8 @@ pre-commit install
 
 The generated CI pipeline runs on macOS runners with a Swift
 5.9/5.10/6.0 version matrix and a watchOS-simulator build-and-test job.
-See [examples/swift/](examples/swift/) for real generated output and the
-[CLI Reference](docs/CLI_REFERENCE.md#--language---l-text-optional) for
+See [examples/swift/](https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/examples/swift/) for real generated output and the
+[CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for
 the full Swift toolchain table.
 
 ### Example 6: Kotlin (Wear OS) Project
@@ -616,7 +638,7 @@ the full Swift toolchain table.
 # quality toolchain for the generated pre-commit hooks:
 brew install gradle ktlint detekt   # or your platform's SDK manager
 
-start-green-stay-green init \
+green init \
   --project-name wrist-counter \
   --language kotlin \
   --no-interactive
@@ -631,9 +653,9 @@ pre-commit install
 The generated CI pipeline runs on ubuntu runners with a JDK 17/21 test
 matrix, a quality job enforcing the Kover ≥90% coverage gate, and a
 Wear OS debug-APK build (CI provisions its own pinned Gradle, so it is
-green before you commit a wrapper). See [examples/kotlin/](examples/kotlin/)
+green before you commit a wrapper). See [examples/kotlin/](https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/examples/kotlin/)
 for real generated output and the
-[CLI Reference](docs/CLI_REFERENCE.md#--language---l-text-optional) for
+[CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for
 the full Kotlin toolchain table.
 
 ### Example 7: C/C++ (Tizen) Project
@@ -647,7 +669,7 @@ the full Kotlin toolchain table.
 brew install clang-format llvm cppcheck lcov
 pip install lizard flawfinder
 
-start-green-stay-green init \
+green init \
   --project-name wrist-pulse \
   --language cpp \
   --no-interactive
@@ -669,8 +691,8 @@ scripts themselves (≥90% lcov coverage gate included). The scaffold
 deliberately splits into two builds: unit tests need only CMake + Conan,
 while packaging the installable `.tpk` watch app requires the Tizen
 Studio CLI (a manual install — see the generated README). See
-[examples/cpp/](examples/cpp/) for real generated output and the
-[CLI Reference](docs/CLI_REFERENCE.md#--language---l-text-optional) for
+[examples/cpp/](https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/examples/cpp/) for real generated output and the
+[CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for
 the full C/C++ toolchain table.
 
 ### Example 8: Java (Wear OS legacy) Project
@@ -681,7 +703,7 @@ the full C/C++ toolchain table.
 # pinned in the generated pom.xml - no extra installs):
 brew install google-java-format
 
-start-green-stay-green init \
+green init \
   --project-name wrist-tempo \
   --language java \
   --no-interactive
@@ -698,9 +720,9 @@ build, including the pom-backed `mvn jacoco:check` ≥90% coverage gate.
 The scaffold deliberately splits into two builds: the pure logic and
 its JUnit 4 tests build with plain Maven on any host, while the watch
 APK requires Android tooling (Android Studio / Gradle — see the
-generated README). See [examples/java/](examples/java/) for real
+generated README). See [examples/java/](https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/examples/java/) for real
 generated output and the
-[CLI Reference](docs/CLI_REFERENCE.md#--language---l-text-optional) for
+[CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for
 the full Java toolchain table.
 
 ### Example 9: C# (.NET) Project
@@ -711,7 +733,7 @@ the full Java toolchain table.
 # (Debian/Ubuntu: apt-get install dotnet-sdk-8.0):
 brew install dotnet-sdk
 
-start-green-stay-green init \
+green init \
   --project-name wrist-ledger \
   --language csharp \
   --no-interactive
@@ -727,8 +749,8 @@ quality job (the generated csproj targets net8.0) running the same
 dotnet CLI gates as the local build — the csproj is the single home of
 the analyzer policy and the ≥90% Coverlet coverage bound, so the
 scripts, hooks, and CI cannot drift from it. See
-[examples/csharp/](examples/csharp/) for real generated output and the
-[CLI Reference](docs/CLI_REFERENCE.md#--language---l-text-optional) for
+[examples/csharp/](https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/examples/csharp/) for real generated output and the
+[CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for
 the full C# toolchain table.
 
 ### Example 10: Ruby Project
@@ -740,7 +762,7 @@ the full C# toolchain table.
 # (Debian/Ubuntu: apt-get install ruby-full):
 brew install ruby
 
-start-green-stay-green init \
+green init \
   --project-name wrist-cadence \
   --language ruby \
   --no-interactive
@@ -758,13 +780,13 @@ the local build — RuboCop reads the same `.rubocop.yml` (the single
 home of the format/lint/complexity/security-cop policy) and the ≥90%
 SimpleCov coverage bound lives only in `spec/spec_helper.rb`, so the
 scripts, hooks, and CI cannot drift from them. See
-[examples/ruby/](examples/ruby/) for real generated output and the
-[CLI Reference](docs/CLI_REFERENCE.md#--language---l-text-optional) for
+[examples/ruby/](https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/examples/ruby/) for real generated output and the
+[CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for
 the full Ruby toolchain table.
 
 ## Project Structure
 
-After running `start-green-stay-green init`, your project will have:
+After running `green init`, your project will have:
 
 ```
 my-project/
@@ -825,7 +847,7 @@ All generated projects follow the Stay Green workflow with 3 sequential quality 
 
 **Never request review with failing checks. Never merge without LGTM.**
 
-See [Stay Green Workflow](reference/workflows/stay-green.md) for complete documentation.
+See [Stay Green Workflow](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/reference/workflows/stay-green.md) for complete documentation.
 
 ### Local Development
 
@@ -856,7 +878,7 @@ All generated projects include GitHub Actions workflows that run:
 
 ## Contributing
 
-We welcome contributions! Please see our [Contributing Guidelines](CONTRIBUTING.md).
+We welcome contributions! Please see our [Contributing Guidelines](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/CONTRIBUTING.md).
 
 ### Development Setup
 
@@ -945,7 +967,7 @@ All contributions must:
 - 📋 Project upgrade command
 - 📋 Integration with more CI platforms
 
-See [SPEC.md](plan/SPEC.md) for complete project specification.
+See [SPEC.md](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/plan/SPEC.md) for complete project specification.
 
 ## Troubleshooting
 
@@ -954,11 +976,8 @@ See [SPEC.md](plan/SPEC.md) for complete project specification.
 **Issue**: Command not found after installation
 
 ```bash
-# Ensure pip install location is in PATH
-python -m pip show start-green-stay-green
-
-# Or use python -m
-python -m start_green_stay_green init
+# Put pipx's command directory on PATH, then open a new terminal
+pipx ensurepath
 ```
 
 **Issue**: Pre-commit hooks failing on generated project
@@ -976,23 +995,23 @@ pre-commit install --install-hooks
 
 ```bash
 # Valid names: letters, numbers, hyphens, underscores
-start-green-stay-green init --project-name my-app-123  # ✅ Valid
+green init --project-name my-app-123  # ✅ Valid
 
 # Invalid names
-start-green-stay-green init --project-name "my app"     # ❌ Spaces
-start-green-stay-green init --project-name -my-app      # ❌ Starts with -
-start-green-stay-green init --project-name con          # ❌ Windows reserved
+green init --project-name "my app"     # ❌ Spaces
+green init --project-name -my-app      # ❌ Starts with -
+green init --project-name con          # ❌ Windows reserved
 ```
 
 ### Getting Help
 
-- **Documentation**: [CLAUDE.md](CLAUDE.md)
+- **Documentation**: [CLAUDE.md](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/CLAUDE.md)
 - **Issues**: [GitHub Issues](https://github.com/Geoffe-Ga/start_green_stay_green/issues)
 - **Discussions**: [GitHub Discussions](https://github.com/Geoffe-Ga/start_green_stay_green/discussions)
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License - see the [LICENSE](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/LICENSE) file for details.
 
 ## Acknowledgments
 

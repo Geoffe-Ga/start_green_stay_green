@@ -6,13 +6,14 @@ Generates CLAUDE.md customized to target project.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 from typing import TYPE_CHECKING
 
 from start_green_stay_green.ai.prompts.manager import get_default_manager
+from start_green_stay_green.utils.assets import ASSET_ROOT
 
 if TYPE_CHECKING:
+    from pathlib import Path
     from start_green_stay_green.ai.orchestrator import AIOrchestrator
 
 
@@ -76,15 +77,11 @@ class ClaudeMdGenerator:
         self.orchestrator = orchestrator
 
         if reference_dir is None:
-            # Default to reference/claude relative to project root
-            project_root = Path(__file__).parent.parent.parent
-            reference_dir = project_root / "reference" / "claude"
+            reference_dir = ASSET_ROOT / "reference" / "claude"
 
         if quality_ref_path is None:
-            # Default to reference/MAXIMUM_QUALITY_ENGINEERING.md
-            project_root = Path(__file__).parent.parent.parent
             quality_ref_path = (
-                project_root / "reference" / "MAXIMUM_QUALITY_ENGINEERING.md"
+                ASSET_ROOT / "reference" / "MAXIMUM_QUALITY_ENGINEERING.md"
             )
 
         self.reference_dir = reference_dir

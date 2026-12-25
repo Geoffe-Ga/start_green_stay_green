@@ -58,6 +58,9 @@ hypothesis>=6.98.0,<7.0.0
 # mutmut entry / the reference-mutmut-tooling memory doc.
 mutmut==2.5.1
 
+# Packaging (tests/integration/test_packaging.py builds the wheel offline)
+hatchling>=1.27,<2.0
+
 # Pre-commit and git hooks
 pre-commit>=3.6.0,<5.0.0
 commitizen>=3.13.0,<5.0.0
