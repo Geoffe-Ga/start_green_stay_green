@@ -182,6 +182,11 @@ Phase 6 follow-ups in progress (issues #316–#319).
 
 ### Fixed
 
+- **No project claims a license it has no file for.** Every generated
+  README, and the Python, TypeScript and Rust manifests, said MIT with no
+  LICENSE file. Now `green init --license mit` or `apache-2.0` writes the
+  file and names it everywhere, and without a choice the README says there
+  is no license yet (Geoffe-Ga/app-goblin#72).
 - Swift projects whose name starts with a digit or is a Swift keyword
   compile: the app and test types get an `App` prefix (#557, #643). Rust crate
   names get the same guard.

@@ -512,6 +512,22 @@ score) plus the GitHub Actions workflow that refreshes it after every merge.
 start-green-stay-green init --project-name my-app --language python --enable-live-dashboard
 ```
 
+##### `--license` and `--copyright-holder` (Optional)
+
+Pick the new project's license: `none` (the default), `mit` or `apache-2.0`.
+`init` writes the `LICENSE` file and names the license in the README and in
+`pyproject.toml`, `package.json` or `Cargo.toml`. The MIT license names its
+owner, so it needs `--copyright-holder`.
+
+With `none`, nothing claims a license, and the README says that nobody else
+may use the code until you add one.
+
+**Example**:
+```bash
+start-green-stay-green init --project-name my-app --language python \
+  --license mit --copyright-holder "Ada Lovelace"
+```
+
 ##### `--windows-ci` (Optional)
 
 Add an opt-in `windows-latest` job to the generated CI workflow that runs

@@ -161,6 +161,8 @@ green init [OPTIONS]
 - `--enable-live-dashboard`: Generate a live metrics dashboard with an auto-updating workflow
 - `--windows-ci`: Add an opt-in `windows-latest` job to the generated CI workflow (default off; see below)
 - `--with-ralph-loop`: Generate the opt-in Ralph autonomous fleet-loop scaffolding — subagent taxonomy, fleet orchestrator, worktree scripts, and maintenance-scan GitHub Actions (default off; assumes a GitHub-hosted issue/PR backlog and git worktrees)
+- `--license TEXT`: License for the new project: `none` (default), `mit` or `apache-2.0`. With `none`, the README says the project has no license yet
+- `--copyright-holder TEXT`: Name for the copyright line; needed with `--license mit`
 - `--timing-json PATH`: Write a timing/telemetry report to PATH; no effect on default output
 - `--config, --config-file PATH`: Path to configuration file (YAML or TOML)
 - `--provider TEXT`: LLM provider override (see [AI Enhancement](#ai-enhancement))

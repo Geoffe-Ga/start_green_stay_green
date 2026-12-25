@@ -117,6 +117,10 @@ from start_green_stay_green.utils.enhance_state import load_state
 from start_green_stay_green.utils.enhance_state import save_state
 from start_green_stay_green.utils.file_writer import FileWriter
 from start_green_stay_green.utils.fs import is_windows
+from start_green_stay_green.utils.licensing import LICENSE_CHOICES
+from start_green_stay_green.utils.licensing import NO_LICENSE
+from start_green_stay_green.utils.licensing import NO_LICENSE_CHOICE
+from start_green_stay_green.utils.licensing import ProjectLicense
 from start_green_stay_green.utils.naming import package_identifier
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
@@ -1027,6 +1031,7 @@ def _generate_structure_step(
     project_name: str,
     language: str,
     file_writer: FileWriter | None = None,
+    project_license: ProjectLicense = NO_LICENSE,
 ) -> None:
     """Generate source code structure."""
     with step_timer("structure"), console.status("Generating source structure..."):
@@ -1034,10 +1039,24 @@ def _generate_structure_step(
             project_name=project_name,
             language=language,
             package_name=package_identifier(project_name),
+            project_license=project_license,
         )
         generator = StructureGenerator(project_path, config, file_writer=file_writer)
         generator.generate()
     console.print("[green]✓[/green] Generated source structure")
+
+
+def _generate_license_step(
+    project_path: Path,
+    project_license: ProjectLicense,
+    file_writer: FileWriter,
+) -> None:
+    """Write the LICENSE file, when a license was picked."""
+    text = project_license.file_text()
+    if text is None:
+        return
+    file_writer.write_file(project_path / "LICENSE", text)
+    console.print(f"[green]✓[/green] Generated {project_license.spdx_id} license")
 
 
 def _generate_dependencies_step(
@@ -1045,6 +1064,7 @@ def _generate_dependencies_step(
     project_name: str,
     language: str,
     file_writer: FileWriter | None = None,
+    project_license: ProjectLicense = NO_LICENSE,
 ) -> None:
     """Generate dependencies files."""
     with step_timer("dependencies"), console.status("Generating dependencies..."):
@@ -1052,6 +1072,7 @@ def _generate_dependencies_step(
             project_name=project_name,
             language=language,
             package_name=package_identifier(project_name),
+            project_license=project_license,
         )
         generator = DependenciesGenerator(project_path, config, file_writer=file_writer)
         generator.generate()
@@ -1081,6 +1102,7 @@ def _generate_readme_step(
     project_name: str,
     language: str,
     file_writer: FileWriter | None = None,
+    project_license: ProjectLicense = NO_LICENSE,
 ) -> None:
     """Generate README.md."""
     with step_timer("readme"), console.status("Generating README..."):
@@ -1088,6 +1110,7 @@ def _generate_readme_step(
             project_name=project_name,
             language=language,
             package_name=package_identifier(project_name),
+            project_license=project_license,
         )
         generator = ReadmeGenerator(project_path, config, file_writer=file_writer)
         generator.generate()
@@ -1914,12 +1937,15 @@ class _Pass2Options:
             Default off keeps the generated CI unchanged.
         with_ralph_loop: Opt-in ``--with-ralph-loop`` flag: generate the
             Ralph fleet-loop scaffolding. Default off.
+        project_license: The ``--license`` choice, which reaches the
+            LICENSE file, the README and the manifest. Default none.
     """
 
     orchestrator: AIOrchestrator | None
     agent_targets: tuple[str, ...] = (TARGET_CLAUDE,)
     windows_ci: bool = False
     with_ralph_loop: bool = False
+    project_license: ProjectLicense = NO_LICENSE
 
 
 def _generate_pass2_polish(
@@ -2001,9 +2027,19 @@ def _generate_project_files(
     try:
         # Per-language generation
         for language in languages:
-            _generate_structure_step(project_path, project_name, language, file_writer)
+            _generate_structure_step(
+                project_path,
+                project_name,
+                language,
+                file_writer,
+                pass2.project_license,
+            )
             _generate_dependencies_step(
-                project_path, project_name, language, file_writer
+                project_path,
+                project_name,
+                language,
+                file_writer,
+                pass2.project_license,
             )
             _generate_tests_step(project_path, project_name, language, file_writer)
             _generate_scripts_step(
@@ -2017,7 +2053,14 @@ def _generate_project_files(
 
         # Shared steps (run once, using primary language)
         _generate_gitignore_step(project_path, languages, file_writer)
-        _generate_readme_step(project_path, project_name, primary_language, file_writer)
+        _generate_license_step(project_path, pass2.project_license, file_writer)
+        _generate_readme_step(
+            project_path,
+            project_name,
+            primary_language,
+            file_writer,
+            pass2.project_license,
+        )
         _generate_skills_step(project_path, file_writer)
         _generate_ralph_loop_step(
             project_path,
@@ -2598,6 +2641,28 @@ def _validate_pass2_flags(
         raise typer.Exit(code=1)
 
 
+def _resolve_license(choice: str, holder: str) -> ProjectLicense:
+    """Turn ``--license`` and ``--copyright-holder`` into a license.
+
+    Runs before any file is written, so a wrong value costs nothing.
+
+    Args:
+        choice: The ``--license`` value, in any case.
+        holder: The ``--copyright-holder`` value.
+
+    Returns:
+        The license every generator uses.
+
+    Raises:
+        typer.Exit: If the license is unknown, or needs a holder.
+    """
+    try:
+        return ProjectLicense(choice.strip().lower(), holder, datetime.now(UTC).year)
+    except ValueError as e:
+        console.print(f"[red]Error:[/red] {escape(str(e))}", style="bold")
+        raise typer.Exit(code=1) from e
+
+
 def _validate_windows_ci_language(
     *,
     windows_ci: bool,
@@ -2781,6 +2846,24 @@ def init(  # noqa: PLR0913
             ),
         ),
     ] = False,
+    license_choice: Annotated[
+        str,
+        typer.Option(
+            "--license",
+            help=(
+                "License for the new project: "
+                f"{', '.join(LICENSE_CHOICES)}. With none, the README "
+                "says the project has no license yet."
+            ),
+        ),
+    ] = NO_LICENSE_CHOICE,
+    copyright_holder: Annotated[
+        str,
+        typer.Option(
+            "--copyright-holder",
+            help="Name for the copyright line. Needed with --license mit.",
+        ),
+    ] = "",
     timing_json: Annotated[
         Path | None,
         typer.Option(
@@ -2828,6 +2911,9 @@ def init(  # noqa: PLR0913
             fleet-loop scaffolding. Default off — most generated
             projects don't want this heavier, opinionated system by
             default.
+        license_choice: License for the project (``--license``). The
+            default, none, leaves a note in the README instead.
+        copyright_holder: Name for the copyright line of the MIT license.
         timing_json: Optional path to write a timing/telemetry JSON report.
         config: Configuration file path.
         provider: Optional LLM provider override (``--provider``).
@@ -2858,6 +2944,7 @@ def init(  # noqa: PLR0913
         windows_ci=windows_ci,
         primary_language=resolved_languages[0],
     )
+    project_license = _resolve_license(license_choice, copyright_holder)
 
     # Validate project name and paths
     try:
@@ -2912,6 +2999,7 @@ def init(  # noqa: PLR0913
                 agent_targets=resolved_agents,
                 windows_ci=windows_ci,
                 with_ralph_loop=with_ralph_loop,
+                project_license=project_license,
             ),
             file_writer,
         )

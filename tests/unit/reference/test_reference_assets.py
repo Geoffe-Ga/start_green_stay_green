@@ -5,7 +5,6 @@ and are properly structured for use by generators.
 """
 
 from pathlib import Path
-from typing import ClassVar
 
 import pytest
 import yaml

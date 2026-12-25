@@ -590,14 +590,11 @@ class TestMultiLanguageStructure:
         program = 'fn main() {\n    println!("3 widgets");\n}\n'
         (tmp_path / "src/main.rs").write_text(program, encoding="utf-8")
         writer = FileWriter(project_root=tmp_path)
-        names = {"project_name": "demo", "language": "rust", "package_name": "demo"}
+        structure = StructureConfig("demo", language="rust", package_name="demo")
+        starter = StarterTestsConfig("demo", language="rust", package_name="demo")
 
-        StructureGenerator(
-            tmp_path, StructureConfig(**names), file_writer=writer
-        ).generate()
-        StarterTestsGenerator(
-            tmp_path, StarterTestsConfig(**names), file_writer=writer
-        ).generate()
+        StructureGenerator(tmp_path, structure, file_writer=writer).generate()
+        StarterTestsGenerator(tmp_path, starter, file_writer=writer).generate()
 
         assert (tmp_path / "src/main.rs").read_text(encoding="utf-8") == program
         assert not (tmp_path / "src/lib.rs").exists()
@@ -612,14 +609,11 @@ class TestMultiLanguageStructure:
         program = "fn main() {}\n" if force else '// prints "Hello from demo!"\n'
         (tmp_path / "src/main.rs").write_text(program, encoding="utf-8")
         writer = FileWriter(project_root=tmp_path, force=force)
-        names = {"project_name": "demo", "language": "rust", "package_name": "demo"}
+        structure = StructureConfig("demo", language="rust", package_name="demo")
+        starter = StarterTestsConfig("demo", language="rust", package_name="demo")
 
-        StructureGenerator(
-            tmp_path, StructureConfig(**names), file_writer=writer
-        ).generate()
-        StarterTestsGenerator(
-            tmp_path, StarterTestsConfig(**names), file_writer=writer
-        ).generate()
+        StructureGenerator(tmp_path, structure, file_writer=writer).generate()
+        StarterTestsGenerator(tmp_path, starter, file_writer=writer).generate()
 
         assert (tmp_path / "src/lib.rs").exists()
         assert (tmp_path / "tests/integration_test.rs").exists()
