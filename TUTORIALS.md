@@ -374,10 +374,10 @@ start-green-stay-green init --project-name "myapp"           # simple OK
 echo $ANTHROPIC_API_KEY
 
 # Check keyring (macOS)
-security find-generic-password -s "anthropic_api_key" -a "$USER"
+security find-generic-password -s sgsg -a claude_api_key
 
 # Clear keyring and re-enter
-security delete-generic-password -s "anthropic_api_key" -a "$USER"
+security delete-generic-password -s sgsg -a claude_api_key
 ```
 
 #### Non-Interactive Mode Missing Options

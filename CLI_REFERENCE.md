@@ -597,7 +597,8 @@ order:
    default `anthropic` provider, `OPENAI_API_KEY` for `openai` (see
    `--provider` below).
 2. The OS keyring (macOS Keychain, Linux Secret Service, Windows Credential
-   Manager) — populated by a prior interactive run.
+   Manager) — populated by a prior interactive run. macOS can show two
+   dialogs for it; see [Managing Credentials](AI_ORCHESTRATION.md#managing-credentials).
 3. An interactive prompt (unless `--no-interactive` or `--offline`), with the
    option to save the entered key to the keyring for next time.
 
