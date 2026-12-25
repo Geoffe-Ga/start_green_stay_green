@@ -11,6 +11,13 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Changed
+
+- **The first-run check covers every script in a new Python project.** It
+  also runs the ones CI never calls: `fix-all.sh`, `coverage.sh`,
+  `mutation.sh`, `analyze_mutations.py` and `pr-status.sh`
+  (Geoffe-Ga/app-goblin#73).
+
 ### Fixed
 
 - **No project claims a license it has no file for.** Every generated
