@@ -12,6 +12,8 @@ on:
       - "reference/manifests/**"
       - "templates/**"
       - "scripts/first_run.py"
+      - "scripts/planted_flaws.py"
+      - "tests/languages/**"
       - ".github/workflows/first-run.yml"
   # Weekly: a new CVE or a tool that vanished shows up before a user finds it
   schedule:
