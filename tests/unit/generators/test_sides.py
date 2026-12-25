@@ -12,6 +12,8 @@ import pytest
 from typer.testing import CliRunner
 import yaml
 
+from start_green_stay_green import cli
+from start_green_stay_green.ai.orchestrator import GenerationError
 from start_green_stay_green.cli import _get_sided_setup_instructions
 from start_green_stay_green.cli import app
 from start_green_stay_green.generators.ci import CIGenerator
@@ -116,6 +118,26 @@ class TestCommandLine:
 
         assert result.exit_code == 0
         assert mine.read_text(encoding="utf-8") == "mine"
+
+    def test_the_project_survives_a_failure_of_the_ai(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Only the files for AI assistants are missing, and the user hears why."""
+
+        def fail(*_arguments: object) -> None:
+            msg = "the model is busy"
+            raise GenerationError(msg)
+
+        monkeypatch.setattr(cli, "_generate_agent_files", fail)
+
+        result = _init(tmp_path, "-l", "python:backend", "-l", "typescript:frontend")
+
+        top = tmp_path / "demo-app"
+        assert result.exit_code == 0
+        assert "the model is busy" in result.output
+        assert not (top / "CLAUDE.md").exists()
+        for name in (".github/workflows/ci.yml", "backend/README.md", "README.md"):
+            assert (top / name).is_file(), name
 
     def test_a_license_reaches_both_sides(self, tmp_path: Path) -> None:
         sides = ("-l", "python:backend", "-l", "typescript:frontend")
