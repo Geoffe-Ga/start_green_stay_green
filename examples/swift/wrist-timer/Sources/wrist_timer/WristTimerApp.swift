@@ -9,8 +9,6 @@ import SwiftUI
 #endif
 struct WristTimerApp: App {
     @SceneBuilder var body: some Scene {
-        WindowGroup {
-            ContentView()
-        }
+        WindowGroup(content: ContentView.init)
     }
 }

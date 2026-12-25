@@ -603,6 +603,19 @@ class TestMultiLanguageStructure:
             content = files["Package.swift"].read_text()
             assert content == package_swift("test_project")
 
+    def test_swift_app_name_is_legal_for_digit_leading_names(
+        self, tmp_path: Path
+    ) -> None:
+        """A Swift type can't start with a digit, so it gains a prefix (#557)."""
+        config = StructureConfig(
+            project_name="123proj", language="swift", package_name="123proj"
+        )
+
+        files = StructureGenerator(tmp_path, config).generate()
+
+        app = files["Sources/app_123proj/App123projApp.swift"].read_text()
+        assert "struct App123projApp: App {" in app
+
     def test_swift_creates_watchos_app_entry(self) -> None:
         """Test Swift generates a SwiftUI App entry point for watchOS."""
         with tempfile.TemporaryDirectory() as tmpdir:

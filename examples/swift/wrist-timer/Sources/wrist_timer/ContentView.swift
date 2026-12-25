@@ -1,12 +1,10 @@
 import SwiftUI
 
 struct ContentView: View {
+    static let greeting = "Hello from wrist-timer!"
+
     var body: some View {
-        Text("Hello from wrist-timer!")
+        Text(Self.greeting)
             .padding()
     }
-}
-
-#Preview {
-    ContentView()
 }

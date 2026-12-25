@@ -25,9 +25,10 @@ command reproduces them byte-for-byte.
 | `Sources/wrist_timer/WristTimerApp.swift` | SwiftUI `@main` watchOS entry point |
 | `Sources/wrist_timer/ContentView.swift` | SwiftUI starter view |
 | `Tests/wrist_timerTests/wrist_timerTests.swift` | XCTest starter suite |
+| `.swift-format` | swift-format config: 4-space indentation, 120 columns |
 | `.swiftlint.yml` | SwiftLint config — cyclomatic complexity ≤10, crash-safety and insecure-randomness opt-in rules |
-| `.pre-commit-config.yaml` | Hooks: swift-format, SwiftLint (strict), gitleaks, detect-secrets, shellcheck, hygiene checks |
-| `.github/workflows/ci.yml` | macOS-runner CI: quality job (swift-format, SwiftLint, gitleaks, ≥90% llvm-cov coverage gate), Swift 5.9/5.10/6.0 test matrix, watchOS-simulator build-and-test job |
+| `.pre-commit-config.yaml` | Hooks: swift-format, SwiftLint, gitleaks, detect-secrets, shellcheck, hygiene checks |
+| `.github/workflows/ci.yml` | macOS-runner CI: one job for `scripts/check-all.sh`, one for the pre-commit hooks |
 
 ## What the full generation also produces (omitted here for brevity)
 
@@ -43,20 +44,17 @@ repository (`reference/subagents/`, `.claude/skills/`, templates):
 - `plans/architecture/` — SwiftLint custom-rule architecture enforcement
   (`.swiftlint-architecture.yml`, `run-check.sh`)
 - `scripts/` — `check-all.sh`, `format.sh`, `lint.sh`, `test.sh`
-  (≥90% coverage via llvm-cov), `security.sh` (Periphery dead-code scan),
-  `pr-status.sh`
+  (≥90% coverage via llvm-cov), `build.sh` (watchOS build), `security.sh`
+  (OSV-Scanner and Periphery), `pr-status.sh`
 
 ## Prerequisites
 
-- Swift 5.9, 5.10, or 6.0 with Swift Package Manager (SPM)
-- `brew install swiftlint swift-format gitleaks` for the pre-commit hooks
-- `brew install periphery` for `scripts/security.sh` dead-code scans
+- A Mac with Xcode 16 or later (swift-format ships with it)
+- `brew install swiftlint osv-scanner periphery` for the scripts
 
 ## Getting started with a generated project
 
 ```bash
-swift package resolve
-swift build
 pre-commit install
 ./scripts/check-all.sh
 ```

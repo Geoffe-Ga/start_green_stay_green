@@ -223,7 +223,7 @@ class TestMissingTools:
         result = project.run(name, *args)
         assert result.returncode == 2
         assert hint in result.stderr
-        assert project.calls() == []
+        assert not project.calls()
 
 
 class TestGoGates:

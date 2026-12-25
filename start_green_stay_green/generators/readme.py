@@ -23,7 +23,10 @@ from start_green_stay_green.utils.java import ANDROIDX_WEAR_VERSION
 from start_green_stay_green.utils.java import JAVA_RELEASE
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
-from start_green_stay_green.utils.naming import pascal_case
+from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
+from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
+from start_green_stay_green.utils.swift import swift_module_name
+from start_green_stay_green.utils.swift import swift_type_name
 
 if TYPE_CHECKING:
     from start_green_stay_green.utils.file_writer import FileWriter
@@ -507,8 +510,8 @@ Start Green Stay Green.
 This project was generated with maximum quality standards from day one, including:
 
 - ✅ Comprehensive testing infrastructure (go test with 90%+ coverage requirement)
-- ✅ Code quality tools (golangci-lint, gofmt)
-- ✅ Security scanning (gosec)
+- ✅ Code quality tools (golangci-lint, with goimports formatting)
+- ✅ Security scanning (govulncheck, plus gosec inside golangci-lint)
 - ✅ Type safety (Go's strong typing system)
 - ✅ Pre-commit hooks (quality checks)
 - ✅ CI/CD pipeline (GitHub Actions)
@@ -521,7 +524,7 @@ This project was generated with maximum quality standards from day one, includin
 git clone <repository-url>
 cd {self.config.project_name}
 
-# Download dependencies
+# Download dependencies. The scripts fetch their own pinned tools.
 go mod download
 
 # Install pre-commit hooks
@@ -546,24 +549,27 @@ Hello from {self.config.project_name}!
 ### Running Quality Checks
 
 ```bash
-# Run all tests
-go test ./...
+# Every gate CI runs
+./scripts/check-all.sh
 
-# Run tests with coverage
-go test -cover ./...
+# The pre-commit hooks, which CI also runs
+pre-commit run --all-files
 
-# Generate coverage report
-go test -coverprofile=coverage.out ./...
+# One gate at a time
+./scripts/format.sh --check
+./scripts/lint.sh
+./scripts/test.sh --coverage
+./scripts/build.sh
+./scripts/security.sh
+
+# Fix the formatting
+./scripts/format.sh --fix
+
+# See which lines the tests miss
 go tool cover -html=coverage.out
 
-# Run linter
-golangci-lint run
-
-# Format code
-gofmt -w .
-
-# Build project
-go build ./...
+# Mutation testing (weekly in CI)
+./scripts/mutation.sh
 ```
 
 ### Quality Tools
@@ -571,23 +577,25 @@ go build ./...
 This project includes:
 
 - **go test**: Built-in testing framework with 90%+ coverage requirement
-- **golangci-lint**: Comprehensive Go linter (runs multiple linters)
-- **gofmt**: Official Go code formatter
-- **gosec**: Security vulnerability scanner
+- **golangci-lint**: Linting, goimports formatting and complexity ≤10
+  (.golangci.yml)
+- **govulncheck**: Scans dependencies and the standard library for known
+  vulnerabilities
+- **gremlins**: Mutation testing (.gremlins.yaml)
 
 ### Project Structure
 
 ```
 {self.config.project_name}/
-├── cmd/                  # Command-line applications
-│   └── main.go
-├── pkg/                  # Reusable packages
-├── internal/             # Private application code
+├── cmd/
+│   └── {self.config.package_name}/
+│       ├── main.go       # Entry point
+│       └── main_test.go
 ├── scripts/              # Quality control scripts
 ├── .github/workflows/    # CI/CD pipelines
 ├── .claude/              # AI subagents and skills
-├── go.mod                # Go module definition
-└── go.sum                # Dependency checksums
+├── .golangci.yml         # Lint and format rules
+└── go.mod                # Go module definition
 ```
 
 ### Testing
@@ -613,7 +621,7 @@ This project maintains MAXIMUM QUALITY standards:
 - **Test Coverage**: ≥90% required
 - **Type Safety**: 100% compile-time type checking
 - **All Linters**: Must pass with zero violations
-- **Code Style**: Enforced by gofmt
+- **Code Style**: Enforced by goimports
 
 ## License
 
@@ -667,8 +675,10 @@ This project was generated with maximum quality standards from day one, includin
 git clone <repository-url>
 cd {self.config.project_name}
 
-# Build the project
-cargo build
+# Install the pinned toolchain and the tools the scripts use
+rustup toolchain install
+cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}
+cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}
 
 # Install pre-commit hooks
 pre-commit install
@@ -692,29 +702,24 @@ Hello from {self.config.project_name}!
 ### Running Quality Checks
 
 ```bash
-# Run all tests
-cargo test
+# Every gate CI runs
+./scripts/check-all.sh
 
-# Run tests with output
-cargo test -- --nocapture
+# The pre-commit hooks, which CI also runs
+pre-commit run --all-files
 
-# Run linter
-cargo clippy
+# One gate at a time
+./scripts/format.sh --check
+./scripts/lint.sh
+./scripts/test.sh --coverage
+./scripts/build.sh
+./scripts/security.sh
 
-# Run linter with strict checks
-cargo clippy -- -D warnings
+# Fix the formatting
+./scripts/format.sh --fix
 
-# Format code
-cargo fmt
-
-# Check formatting
-cargo fmt -- --check
-
-# Build project
-cargo build
-
-# Build for release
-cargo build --release
+# Mutation testing (weekly in CI)
+./scripts/mutation.sh
 ```
 
 ### Quality Tools
@@ -725,18 +730,21 @@ This project includes:
 - **clippy**: Rust linter for catching common mistakes
 - **rustfmt**: Official Rust code formatter
 - **cargo audit**: Security vulnerability scanner
-- **cargo-tarpaulin**: Code coverage tool
+- **cargo-llvm-cov**: Code coverage tool
+- **cargo-mutants**: Mutation testing
 
 ### Project Structure
 
 ```
 {self.config.project_name}/
 ├── src/                  # Source code
+│   ├── lib.rs
 │   └── main.rs
 ├── tests/                # Integration tests
 ├── scripts/              # Quality control scripts
 ├── .github/workflows/    # CI/CD pipelines
 ├── .claude/              # AI subagents and skills
+├── rust-toolchain.toml   # Pinned Rust version
 ├── Cargo.toml            # Package manifest
 └── Cargo.lock            # Dependency lock file
 ```
@@ -748,7 +756,7 @@ This project includes:
 cargo test
 
 # Run tests with coverage
-cargo tarpaulin --out Html
+cargo llvm-cov --html
 
 # Run tests with verbose output
 cargo test -- --nocapture
@@ -1399,20 +1407,14 @@ Generated with [Start Green Stay Green](https://github.com/Geoffe-Ga/start_green
         """Generate Swift README.md content.
 
         Only artifacts the scaffold actually generates carry a checkmark.
-        With the #352 quality toolchain (SwiftLint/swift-format,
-        pre-commit hooks, quality scripts, llvm-cov coverage gate,
-        SwiftLint custom-rule architecture enforcement) and the #353 CI
-        pipeline both generated, every roadmap item is real and the
-        'Planned / coming soon' section is gone (fixed with #365, where
-        the stale disclosure was caught alongside the identical C/C++
-        flip).
 
         Returns:
             Content for README.md
         """
         # Convert project name to title case for display
         display_name = self.config.project_name.replace("-", " ").title()
-        type_name = pascal_case(self.config.package_name)
+        module = swift_module_name(self.config.package_name)
+        type_name = swift_type_name(self.config.package_name)
 
         return f"""# {self.config.project_name}
 
@@ -1427,14 +1429,14 @@ are generated today:
 - ✅ Apple Watch (watchOS) app target built with SwiftUI
 - ✅ Swift Package Manager manifest (Package.swift)
 - ✅ XCTest test target
-- ✅ Code quality tools (SwiftLint + swift-format, configured in .swiftlint.yml)
+- ✅ Code quality tools (SwiftLint in .swiftlint.yml, swift-format in
+  .swift-format)
 - ✅ Pre-commit hooks (format, lint, secret scanning via gitleaks)
 - ✅ Quality scripts (./scripts/check-all.sh with a 90%+ coverage gate)
-- ✅ Security & dead-code scanning (Periphery via ./scripts/security.sh)
+- ✅ Security & dead-code scanning (OSV-Scanner and Periphery via
+  ./scripts/security.sh)
 - ✅ Architecture enforcement (SwiftLint custom rules)
-- ✅ CI/CD pipeline (.github/workflows/ci.yml — macOS runners, quality
-  job with the ≥90% llvm-cov coverage gate, Swift 5.9, 5.10, and 6.0
-  test matrix, watchOS-simulator build-and-test job)
+- ✅ CI/CD pipeline (.github/workflows/ci.yml, on a macOS runner)
 - ✅ This README
 
 ## Installation
@@ -1444,23 +1446,14 @@ are generated today:
 git clone <repository-url>
 cd {self.config.project_name}
 
-# Resolve package dependencies
-swift package resolve
-
-# Install the quality toolchain (Homebrew)
-brew install swiftlint swift-format periphery
+# Install the quality tools (swift-format ships with Xcode)
+brew install swiftlint osv-scanner periphery
 
 # Install the pre-commit hooks
 pre-commit install
 ```
 
 ## Usage
-
-Build and run the watchOS Hello World app:
-
-```bash
-swift build
-```
 
 Open the package in Xcode to run the SwiftUI app on the Apple Watch
 simulator:
@@ -1479,21 +1472,27 @@ Hello from {self.config.project_name}!
 ### Building and Testing
 
 ```bash
-# Build the package
-swift build
-
-# Run all tests
-swift test
-
-# Run tests with code coverage
-swift test --enable-code-coverage
-
-# Run every quality gate (format, lint, tests + coverage, security)
+# Every gate CI runs
 ./scripts/check-all.sh
+
+# The pre-commit hooks, which CI also runs
+pre-commit run --all-files
+
+# One gate at a time
+./scripts/format.sh --check
+./scripts/lint.sh
+./scripts/test.sh --coverage
+./scripts/build.sh
+./scripts/security.sh
+
+# Fix the formatting
+./scripts/format.sh --fix
+
+# A quick build for the Mac (./scripts/build.sh builds for the watch)
+swift build
 ```
 
-> **Note:** CI runs these same gates on every push and pull request via
-> the generated GitHub Actions pipeline (see *Quality Tools* below).
+The scripts need a Mac with Xcode 16 or later and its watchOS platform.
 
 ### Quality Tools
 
@@ -1502,21 +1501,20 @@ This scaffold currently includes:
 - **XCTest**: Built-in testing framework
 - **Swift Package Manager**: Dependency management and build tooling
 - **SwiftLint**: Linting with cyclomatic complexity ≤10 (.swiftlint.yml)
-- **swift-format**: Code formatting (./scripts/format.sh)
+- **swift-format**: Code formatting (.swift-format, ./scripts/format.sh)
+- **OSV-Scanner**: Known vulnerabilities in packages (./scripts/security.sh)
 - **Periphery**: Dead-code detection (./scripts/security.sh)
 - **Pre-commit hooks**: swift-format, SwiftLint, gitleaks, detect-secrets
 - **Architecture rules**: SwiftLint custom rules (plans/architecture/)
-- **CI pipeline**: GitHub Actions (.github/workflows/ci.yml) on macOS
-  runners — quality job (swift-format, SwiftLint, gitleaks, ≥90%
-  llvm-cov coverage gate), tests on Swift 5.9, 5.10, and 6.0, and a
-  watchOS-simulator build-and-test job
+- **CI pipeline**: GitHub Actions (.github/workflows/ci.yml) on a macOS
+  runner, with one job for ./scripts/check-all.sh and one for pre-commit
 
 ### Project Structure
 
 ```
 {self.config.project_name}/
 ├── Sources/             # Swift source code (watchOS app target)
-│   └── {self.config.package_name}/
+│   └── {module}/
 │       ├── {type_name}App.swift  # SwiftUI @main App entry
 │       └── ContentView.swift     # SwiftUI watchOS view
 ├── Tests/               # XCTest test target
@@ -1541,13 +1539,11 @@ swift test --filter TestName
 This scaffold is a MAXIMUM QUALITY Swift project. Today it provides:
 
 - **Type Safety**: 100% compile-time type checking (inherent to Swift)
-- **XCTest test target**: ready for you to add tests
 - **Coverage gate**: ./scripts/test.sh --coverage enforces ≥90% line coverage
 - **Complexity gate**: SwiftLint errors on cyclomatic complexity >10
 - **Formatting & linting**: swift-format and SwiftLint, locally and in
   pre-commit
-- **CI enforcement**: every gate above also runs in GitHub Actions on
-  every push and pull request, across the Swift 5.9/5.10/6.0 matrix
+- **CI enforcement**: every gate above also runs in GitHub Actions
 
 ## License
 

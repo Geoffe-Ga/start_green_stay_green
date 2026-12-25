@@ -140,7 +140,7 @@ Primary programming language for the project.
 - `typescript` - TypeScript with Node.js
 - `go` - Go 1.21+
 - `rust` - Rust 1.70+
-- `swift` - Swift 5.9/5.10/6.0 with Swift Package Manager (SPM), watchOS-ready
+- `swift` - Swift 6 with Swift Package Manager (SPM), watchOS-ready
 - `kotlin` - Kotlin 2.0 with Gradle (Kotlin DSL) on JDK 17/21, Wear OS-ready
 - `cpp` - C/C++ (C++17 pinned, C++20-ready sources) with CMake ≥3.20 + Conan 2, Tizen-watch-ready
 - `java` - Java 17 with Maven (pure logic), Wear OS (legacy Android Wear)-ready
@@ -174,19 +174,20 @@ wired with this quality toolchain:
 
 | Concern | Tool | Where it runs |
 |---------|------|---------------|
-| Formatting | swift-format | `scripts/format.sh`, pre-commit, CI |
+| Formatting | swift-format (`.swift-format`) | `scripts/format.sh`, pre-commit, CI |
 | Linting + complexity (≤10) | SwiftLint (`.swiftlint.yml`) | `scripts/lint.sh`, pre-commit, CI |
 | Tests | XCTest via `swift test` | `scripts/test.sh`, CI |
 | Coverage (≥90%) | llvm-cov export from `swift test --enable-code-coverage` | `scripts/test.sh --coverage`, CI |
+| watchOS build | `xcodebuild` for the watch simulator | `scripts/build.sh`, CI |
 | Secret scanning | gitleaks + detect-secrets | pre-commit, CI |
-| Dead-code analysis | Periphery | `scripts/security.sh` |
+| Known vulnerabilities | OSV-Scanner on `Package.resolved` | `scripts/security.sh`, CI |
+| Dead-code analysis | Periphery | `scripts/security.sh`, CI |
 | Mutation testing | muter | periodic quality gate (tracked by the opt-in metrics dashboard) |
 
-CI runs on macOS runners with a Swift 5.9/5.10/6.0 version matrix plus a
-watchOS-simulator build-and-test job. Local prerequisites: a Swift
-5.9/5.10/6.0 toolchain with SPM, and
-`brew install swiftlint swift-format gitleaks` for the generated
-pre-commit hooks (`brew install periphery` for dead-code scans).
+CI runs `scripts/check-all.sh` and the pre-commit hooks on a macOS
+runner, so a local run and CI agree. Local prerequisites: a Mac with
+Xcode 16 or later (swift-format ships with it) and
+`brew install swiftlint osv-scanner periphery`.
 
 **Kotlin Toolchain**:
 
@@ -1124,8 +1125,8 @@ start-green-stay-green init \
 ### Creating a Swift (watchOS) Project
 
 ```bash
-# Local prerequisites for the generated pre-commit hooks
-brew install swiftlint swift-format gitleaks
+# Local prerequisites for the generated scripts, besides Xcode 16 or later
+brew install swiftlint osv-scanner periphery
 
 start-green-stay-green init \
   --project-name wrist-timer \
@@ -1133,8 +1134,6 @@ start-green-stay-green init \
   --no-interactive
 
 cd wrist-timer
-swift package resolve
-swift build
 pre-commit install
 ./scripts/check-all.sh
 ```

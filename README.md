@@ -530,9 +530,9 @@ Project names must follow these rules:
 
 - **Python**: pytest, mypy, ruff, black, isort, bandit
 - **TypeScript**: jest, eslint, prettier, typescript
-- **Go**: go test, golangci-lint, gofmt
-- **Rust**: cargo test, clippy, rustfmt
-- **Swift**: swift test (≥90% coverage via llvm-cov), SwiftLint, swift-format, Periphery
+- **Go**: go test (≥90% coverage), golangci-lint, govulncheck, gremlins
+- **Rust**: cargo test (≥90% coverage via cargo-llvm-cov), clippy, rustfmt, cargo-audit, cargo-mutants
+- **Swift**: swift test (≥90% coverage via llvm-cov), SwiftLint, swift-format, OSV-Scanner, Periphery
 - **Kotlin**: ./gradlew test (≥90% coverage via Kover), detekt, ktlint, OWASP dependency-check
 - **C/C++**: ctest (≥90% coverage via gcov/lcov), clang-format, clang-tidy + cppcheck, lizard, flawfinder
 - **Java**: mvn test (≥90% coverage via JaCoCo), google-java-format, Checkstyle + PMD, SpotBugs, OWASP dependency-check
@@ -608,9 +608,9 @@ done
 ### Example 5: Swift (watchOS) Project
 
 ```bash
-# Prerequisites: Swift 5.9, 5.10, or 6.0 with Swift Package Manager (SPM),
-# plus the local quality toolchain for the generated pre-commit hooks:
-brew install swiftlint swift-format gitleaks
+# Prerequisites: a Mac with Xcode 16 or later (swift-format ships with it),
+# plus the tools the quality scripts use:
+brew install swiftlint osv-scanner periphery
 
 green init \
   --project-name wrist-timer \
@@ -618,14 +618,12 @@ green init \
   --no-interactive
 
 cd wrist-timer
-swift package resolve
-swift build
 pre-commit install
-./scripts/check-all.sh  # swift-format, SwiftLint, swift test + ≥90% llvm-cov coverage
+./scripts/check-all.sh  # swift-format, SwiftLint, tests + ≥90% coverage, watchOS build, security
 ```
 
-The generated CI pipeline runs on macOS runners with a Swift
-5.9/5.10/6.0 version matrix and a watchOS-simulator build-and-test job.
+The generated CI pipeline runs the same `./scripts/check-all.sh` and the
+pre-commit hooks on a macOS runner.
 See [examples/swift/](https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/examples/swift/) for real generated output and the
 [CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for
 the full Swift toolchain table.

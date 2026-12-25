@@ -537,6 +537,19 @@ class TestMultiLanguageTests:
             assert "ContentView().body" in content
             assert "TestProjectApp().body" in content
 
+    def test_swift_test_class_name_is_legal_for_digit_leading_names(
+        self, tmp_path: Path
+    ) -> None:
+        """A Swift type can't start with a digit, so it gains a prefix (#643)."""
+        config = Config(
+            project_name="123-my-app", language="swift", package_name="123_my_app"
+        )
+
+        files = Generator(tmp_path, config).generate()
+
+        content = files["Tests/app_123_my_appTests/app_123_my_appTests.swift"]
+        assert "final class App123MyAppTests: XCTestCase" in content.read_text()
+
     def test_kotlin_test_is_a_junit_class(self) -> None:
         """Kotlin test file uses JUnit 4 with @Test methods (#356)."""
         with tempfile.TemporaryDirectory() as tmpdir:
