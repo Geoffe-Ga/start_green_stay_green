@@ -31,6 +31,8 @@ from typing import Final
 from typing import Protocol
 from typing import TYPE_CHECKING
 
+from start_green_stay_green.ai.models import ModelConfig
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -82,12 +84,9 @@ __all__ = [
     "supported_providers",
 ]
 
-# Built-in default model id. Mirrors the value tracer T1 hardcoded on
-# ``ModelConfig.SONNET`` so the no-flags / no-env / no-config path is
-# identical to today's behavior. Duplicated here as a literal (rather
-# than importing ``ModelConfig``) to keep this selection layer free of
-# any dependency on the orchestrator; the equality is pinned by a test.
-DEFAULT_MODEL: Final[str] = "claude-sonnet-4-5-20250929"
+# Built-in default model id, used when no flag, env var or config key
+# names one.
+DEFAULT_MODEL: Final[str] = ModelConfig.SONNET
 
 # Built-in default provider. Anthropic remains the zero-config default.
 DEFAULT_PROVIDER: Final[str] = "anthropic"

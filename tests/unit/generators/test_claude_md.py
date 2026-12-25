@@ -200,7 +200,7 @@ class TestClaudeMdGeneratorGenerate:
             content="# Generated CLAUDE.md\n\nCustomized content",
             format="markdown",
             token_usage=TokenUsage(input_tokens=2000, output_tokens=1000),
-            model="claude-opus-4-5-20251101",
+            model="claude-opus-5-6",
             message_id="msg_test123",
         )
 
@@ -253,7 +253,7 @@ class TestClaudeMdGeneratorGenerate:
             content="# CLAUDE.md",
             format="markdown",
             token_usage=TokenUsage(input_tokens=100, output_tokens=50),
-            model="claude-opus-4-5-20251101",
+            model="claude-opus-5-6",
             message_id="msg_test",
         )
 
@@ -288,7 +288,7 @@ class TestClaudeMdGeneratorGenerate:
             content="# CLAUDE.md",
             format="markdown",
             token_usage=TokenUsage(input_tokens=100, output_tokens=50),
-            model="claude-opus-4-5-20251101",
+            model="claude-opus-5-6",
             message_id="msg_test",
         )
 
@@ -378,7 +378,7 @@ class TestClaudeMdGeneratorIntegration:
             content=generated_content,
             format="markdown",
             token_usage=TokenUsage(input_tokens=3000, output_tokens=1500),
-            model="claude-opus-4-5-20251101",
+            model="claude-opus-5-6",
             message_id="msg_integration",
         )
 
@@ -603,7 +603,7 @@ class TestClaudeMdGeneratorModular:
             content="# Claude Code Project Context: modular-demo\n\nTuned index",
             format="markdown",
             token_usage=TokenUsage(input_tokens=1200, output_tokens=300),
-            model="claude-opus-4-5-20251101",
+            model="claude-opus-5-6",
             message_id="msg_modular",
         )
         generator = ClaudeMdGenerator(orchestrator)
@@ -964,7 +964,7 @@ class TestGenerateReferenceFlow:
             content="# Tuned\n",
             format="markdown",
             token_usage=TokenUsage(input_tokens=1, output_tokens=1),
-            model="claude-opus-4-5-20251101",
+            model="claude-opus-5-6",
             message_id="msg",
         )
         ref = tmp_path / "claude"

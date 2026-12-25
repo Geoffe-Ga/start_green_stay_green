@@ -32,6 +32,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from start_green_stay_green.ai.batch import SUBAGENT_CUSTOM_ID_PREFIX
 from start_green_stay_green.generators.subagents import SubagentsGenerator
 from start_green_stay_green.utils.enhance_state import save_state
 
@@ -520,7 +521,7 @@ def _write_one_agent(
     # ``custom_id`` whose source is the code-defined
     # :data:`REQUIRED_AGENTS` map, so traversal payloads cannot
     # reach here. The guard protects against a future phase widening
-    # the input to user-supplied custom IDs (e.g. ``skill:<name>``)
+    # the input to user-supplied custom IDs (e.g. ``skill-<name>``)
     # — see issue #317. Runs before any content work so a bad name
     # never reaches ``apply_batch_result``.
     resolved_target = target_dir.resolve()
@@ -550,12 +551,12 @@ def _lookup_from_state(state: EnhanceState) -> dict[str, str]:
     ``custom_id → top-level target`` (so Phase 5b reconciliation can
     skip targets it does not handle). The agent-level mapping is
     encoded in the ``custom_id`` itself by convention
-    (``"subagent:<agent_name>"``); this helper extracts it back.
+    (``"subagent-<agent_name>"``); this helper extracts it back.
 
     Note: passes an explicit empty fallback dict to
     :func:`_agent_name_from_custom_id` because Phase 5b only
-    supports the ``subagent:`` id schema. A future phase introducing
-    a new id shape (e.g. ``skill:<name>``) should also extend
+    supports the ``subagent-`` id schema. A future phase introducing
+    a new id shape (e.g. ``skill-<name>``) should also extend
     :data:`BATCH_TARGET_SUBAGENTS` and thread its own lookup table
     here — silently widening the fallback would route results to
     the wrong target.
@@ -576,16 +577,15 @@ def _agent_name_from_custom_id(
     custom_id: str,
     fallback_lookup: dict[str, str],
 ) -> str | None:
-    """Return the agent name encoded in a ``subagent:<name>`` custom id.
+    """Return the agent name encoded in a ``subagent-<name>`` custom id.
 
     Falls back to ``fallback_lookup`` for any unrecognised shape
     (Phase 6 might introduce alternate id schemas). Returns ``None``
     when no name is recoverable — the caller drops the entry rather
     than mis-routing a result.
     """
-    prefix = "subagent:"
-    if custom_id.startswith(prefix):
-        name = custom_id[len(prefix) :]
+    if custom_id.startswith(SUBAGENT_CUSTOM_ID_PREFIX):
+        name = custom_id[len(SUBAGENT_CUSTOM_ID_PREFIX) :]
         return name or None
     return fallback_lookup.get(custom_id)
 

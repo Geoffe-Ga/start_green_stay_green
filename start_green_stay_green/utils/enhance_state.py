@@ -94,7 +94,7 @@ class BatchProgress:
             the basis for the 24 h SLA expiry check.
         custom_id_map: Map from each submitted ``custom_id`` to the
             top-level :class:`EnhanceState` ``completed`` target it
-            belongs under (e.g. ``"subagent:architecture-review"
+            belongs under (e.g. ``"subagent-architecture-review"
             → "subagents"``). The direction is **custom_id → target**
             because the Phase 5b reconciliation path iterates
             :attr:`BatchResultsBundle.successes` (already keyed by

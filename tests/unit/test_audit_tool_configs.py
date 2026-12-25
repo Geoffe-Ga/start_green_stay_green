@@ -24,6 +24,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
 
 from anthropic.types import TextBlock
+from anthropic.types import ThinkingBlock
 from audit_tool_configs import AnalysisError
 from audit_tool_configs import AuditResult
 from audit_tool_configs import AuditorError
@@ -36,6 +37,8 @@ from audit_tool_configs import ToolConfig
 from audit_tool_configs import get_api_key
 from audit_tool_configs import main
 from audit_tool_configs import parse_args
+
+from start_green_stay_green.ai.models import ModelConfig
 
 
 @pytest.fixture
@@ -281,9 +284,13 @@ class TestClaudeAnalyzer:
         mock_text_block = TextBlock(type="text", text=text_content)
 
         mock_response = Mock()
-        mock_response.content = [mock_text_block]
+        mock_response.content = [
+            ThinkingBlock(type="thinking", thinking="", signature="s"),
+            mock_text_block,
+        ]
+        mock_response.stop_reason = "end_turn"
         mock_response.usage = Mock(input_tokens=100, output_tokens=200)
-        mock_response.model = "claude-sonnet-4-5-20250929"
+        mock_response.model = ModelConfig.SONNET
 
         mock_client = Mock()
         mock_client.messages.create.return_value = mock_response
@@ -296,6 +303,26 @@ class TestClaudeAnalyzer:
         assert result.conflicts[0].severity == "HIGH"
         assert result.token_usage["input_tokens"] == 100
         assert result.token_usage["output_tokens"] == 200
+
+    @pytest.mark.parametrize(
+        ("stop_reason", "message"),
+        [("max_tokens", "output token limit"), ("end_turn", "Expected TextBlock")],
+    )
+    @patch("audit_tool_configs.Anthropic")
+    def test_analyze_conflicts_rejects_an_unusable_response(
+        self,
+        mock_anthropic: Mock,
+        sample_configs: list[ToolConfig],
+        stop_reason: str,
+        message: str,
+    ) -> None:
+        """A cut-off or textless answer is an error, not "no conflicts"."""
+        response = Mock(content=[], stop_reason=stop_reason)
+        mock_anthropic.return_value.messages.create.return_value = response
+        analyzer = ClaudeAnalyzer("test-key", dry_run=False)
+
+        with pytest.raises(AnalysisError, match=message):
+            analyzer.analyze_conflicts(sample_configs)
 
     def test_build_analysis_prompt(self, sample_configs: list[ToolConfig]) -> None:
         """Test building analysis prompt."""

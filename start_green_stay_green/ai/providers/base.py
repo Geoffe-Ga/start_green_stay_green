@@ -252,10 +252,12 @@ class LLMProvider(ABC):
         system_blocks: list[dict[str, object]],
         tool_schema: dict[str, object],
     ) -> ToolUseResult:
-        """Run a structured (forced tool-use) generation.
+        """Run a structured (tool-use) generation.
 
-        The model is forced to invoke ``tool_schema`` and the parsed
+        The model answers by invoking ``tool_schema`` and the parsed
         ``input`` dict is returned, replacing free-form text parsing.
+        Not every provider can force the call, so ``system_blocks`` or
+        ``prompt`` must tell the model to answer with the tool.
 
         Args:
             prompt: User-message body (per-call delta). Must be

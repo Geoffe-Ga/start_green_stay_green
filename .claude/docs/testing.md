@@ -67,7 +67,7 @@ def mock_orchestrator(mocker):
         content="# Generated Content\\n\\nThis is a test.",
         format="markdown",
         token_usage=TokenUsage(input_tokens=100, output_tokens=50),
-        model="claude-sonnet-4-5-20250929",
+        model="claude-sonnet-5-6",
         message_id="msg_test123",
     )
     return mock

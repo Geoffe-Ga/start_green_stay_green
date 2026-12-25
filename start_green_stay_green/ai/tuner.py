@@ -34,11 +34,13 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-# Tool definition for the structured-output path. The model is
-# *forced* to invoke this tool (via ``tool_choice``) so the response
-# is always a JSON object matching the schema — no regex parsing.
+# Tool definition for the structured-output path. The prompt template
+# tells the model to answer with this tool, and ``strict`` (which needs
+# ``additionalProperties: False``) holds its input to the schema, so the
+# response is a JSON object — no regex parsing.
 _REPORT_TUNING_TOOL: dict[str, object] = {
     "name": "report_tuning",
+    "strict": True,
     "description": (
         "Report the tuned content and a bullet list of changes made "
         "while adapting the source content to the target context."
@@ -60,6 +62,7 @@ _REPORT_TUNING_TOOL: dict[str, object] = {
             },
         },
         "required": ["tuned_content", "changes"],
+        "additionalProperties": False,
     },
 }
 
@@ -288,7 +291,7 @@ class ContentTuner:
         Args:
             custom_id: Unique identifier within the batch the caller
                 will submit. Conventional shape:
-                ``"<kind>:<name>"`` (e.g. ``"subagent:architecture"``).
+                ``"<kind>-<name>"`` (e.g. ``"subagent-architecture"``).
             source_content: Original content to adapt.
             source_context: Description of source repository.
             target_context: Description of target repository.

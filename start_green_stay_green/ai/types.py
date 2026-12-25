@@ -36,6 +36,10 @@ class GenerationError(Exception):
         self.cause = cause
 
 
+class RetryableResponseError(GenerationError):
+    """The API answered, but not usably; sending the request again can work."""
+
+
 @dataclass(frozen=True)
 class TokenUsage:
     """Token usage information from API response.
