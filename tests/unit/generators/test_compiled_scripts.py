@@ -14,6 +14,11 @@ from start_green_stay_green.generators.compiled_scripts import render_compiled_s
 from start_green_stay_green.generators.scripts import ScriptConfig
 from start_green_stay_green.generators.scripts import ScriptsGenerator
 from start_green_stay_green.utils.fs import make_executable
+from start_green_stay_green.utils.go import GOVULNCHECK_VERSION
+from start_green_stay_green.utils.go import GREMLINS_VERSION
+from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
+from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
+from start_green_stay_green.utils.rust import CARGO_MUTANTS_VERSION
 
 LANGUAGES = ("go", "rust", "swift")
 SCRIPTS = [
@@ -49,6 +54,8 @@ class Project:
             ScriptConfig(language=language, package_name="demo"),
             project_root=root,
         ).generate()
+        if language == "rust":
+            (root / "Cargo.lock").touch()
 
     def add_tool(self, name: str, body: str = "") -> None:
         """Add a stand-in that logs its arguments, then runs ``body``."""
@@ -202,11 +209,26 @@ class TestMissingTools:
     @pytest.mark.parametrize(
         ("language", "name", "args", "hint"),
         [
-            ("rust", "test.sh", ("--coverage",), "cargo install --locked cargo-llvm"),
-            ("rust", "security.sh", (), "cargo install --locked cargo-audit@"),
-            ("rust", "mutation.sh", (), "cargo install --locked cargo-mutants@"),
-            ("swift", "lint.sh", (), "brew install swiftlint"),
-            ("swift", "security.sh", (), "brew install osv-scanner"),
+            (
+                "rust",
+                "test.sh",
+                ("--coverage",),
+                f"cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}\n",
+            ),
+            (
+                "rust",
+                "security.sh",
+                (),
+                f"cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}\n",
+            ),
+            (
+                "rust",
+                "mutation.sh",
+                (),
+                f"cargo install --locked cargo-mutants@{CARGO_MUTANTS_VERSION}\n",
+            ),
+            ("swift", "lint.sh", (), "brew install swiftlint\n"),
+            ("swift", "security.sh", (), "brew install periphery\n"),
         ],
     )
     def test_missing_tool_fails_with_its_install_command(
@@ -224,6 +246,62 @@ class TestMissingTools:
         assert result.returncode == 2
         assert hint in result.stderr
         assert not project.calls()
+
+
+class TestSwiftSecurity:
+    """osv-scanner is needed only when there is something to scan."""
+
+    @pytest.mark.parametrize(("has_dependencies", "code"), [(False, 0), (True, 2)])
+    def test_osv_scanner_is_required_for_dependencies(
+        self, tmp_path: Path, code: int, *, has_dependencies: bool
+    ) -> None:
+        """Package.resolved exists once the package has a dependency."""
+        project = Project(tmp_path, "swift")
+        project.add_tool("periphery")
+        if has_dependencies:
+            (tmp_path / "Package.resolved").touch()
+
+        result = project.run("security.sh")
+
+        assert result.returncode == code
+        assert ("brew install osv-scanner" in result.stderr) is has_dependencies
+
+
+class TestRustLockfile:
+    """An older Rust project gains the gates before it has a Cargo.lock."""
+
+    @pytest.mark.parametrize(
+        ("name", "args"),
+        [
+            ("lint.sh", ()),
+            ("test.sh", ()),
+            ("test.sh", ("--coverage",)),
+            ("build.sh", ()),
+            ("security.sh", ()),
+        ],
+    )
+    def test_a_missing_lockfile_is_created_first(
+        self, tmp_path: Path, name: str, args: tuple[str, ...]
+    ) -> None:
+        """`--locked` would otherwise refuse to run."""
+        project = Project(tmp_path, "rust")
+        (tmp_path / "Cargo.lock").unlink()
+        project.add_tool("cargo")
+        project.add_tool("cargo-llvm-cov")
+        project.add_tool("cargo-audit")
+
+        result = project.run(name, *args)
+
+        assert result.returncode == 0, result.stderr
+        assert "commit it" in result.stdout
+        assert project.calls()[0] == "cargo generate-lockfile"
+
+    def test_a_lockfile_is_left_alone(self, tmp_path: Path) -> None:
+        """The versions someone committed never change under them."""
+        project = Project(tmp_path, "rust")
+        project.add_tool("cargo")
+        assert project.run("build.sh").returncode == 0
+        assert project.calls() == ["cargo build --locked --release"]
 
 
 class TestGoGates:
@@ -252,6 +330,21 @@ esac""",
         project = self._project(tmp_path)
         assert project.run(name).returncode == 0
         assert project.calls()[-1] == "toolchain go9.9.9"
+
+    @pytest.mark.parametrize(
+        ("name", "tool"),
+        [
+            ("security.sh", f"govulncheck@v{GOVULNCHECK_VERSION}"),
+            ("mutation.sh", f"gremlins@v{GREMLINS_VERSION}"),
+        ],
+    )
+    def test_tools_have_exact_versions(
+        self, tmp_path: Path, name: str, tool: str
+    ) -> None:
+        """A gate that fetches the latest tool could change overnight."""
+        project = self._project(tmp_path)
+        project.run(name)
+        assert any(tool in call for call in project.calls())
 
     @pytest.mark.parametrize(("percent", "code"), [("90.0%", 0), ("89.9%", 1)])
     def test_coverage_threshold(self, tmp_path: Path, percent: str, code: int) -> None:

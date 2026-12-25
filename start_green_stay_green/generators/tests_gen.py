@@ -266,6 +266,26 @@ describe("main", () => {{
 }});
 """
 
+    def _has_starter_app(self, marker: str, *sources: str) -> bool:
+        """Tell whether the project still holds the generated Hello World.
+
+        The starter tests check the starter app, so they would fail in an
+        existing project that has code of its own.
+
+        Args:
+            marker: Text that only the generated source holds.
+            *sources: Where that source lives, relative to the project.
+
+        Returns:
+            True when a source holds ``marker``, or when none exists yet.
+        """
+        present = [
+            path for source in sources if (path := self.output_dir / source).exists()
+        ]
+        return not present or any(
+            marker in path.read_text(encoding="utf-8") for path in present
+        )
+
     def _generate_go_tests(self) -> dict[str, Path]:
         """Generate Go tests structure.
 
@@ -273,6 +293,11 @@ describe("main", () => {{
             Dictionary mapping file names to file paths
         """
         files: dict[str, Path] = {}
+        if not self._has_starter_app(
+            f"Hello from {self.config.project_name}!",
+            f"cmd/{self.config.package_name}/main.go",
+        ):
+            return files
 
         # Create cmd/{package_name} directory
         cmd_dir = self.output_dir / "cmd" / self.config.package_name
@@ -310,6 +335,10 @@ func Example_main() {{
             Dictionary mapping file names to file paths
         """
         files: dict[str, Path] = {}
+        if not self._has_starter_app(
+            f"Hello from {self.config.project_name}!", "src/lib.rs", "src/main.rs"
+        ):
+            return files
 
         # Create tests directory
         tests_dir = self.output_dir / "tests"
@@ -620,9 +649,14 @@ end
             Dictionary mapping file names to file paths
         """
         files: dict[str, Path] = {}
+        module = swift_module_name(self.config.package_name)
+        if not self._has_starter_app(
+            "static let greeting", f"Sources/{module}/ContentView.swift"
+        ):
+            return files
 
         # Create Tests/{package_name}Tests directory per SPM convention
-        test_target = f"{swift_module_name(self.config.package_name)}Tests"
+        test_target = f"{module}Tests"
         test_dir = self.output_dir / "Tests" / test_target
         test_dir.mkdir(parents=True, exist_ok=True)
 

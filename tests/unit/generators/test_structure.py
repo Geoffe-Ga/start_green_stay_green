@@ -11,6 +11,7 @@ from start_green_stay_green.generators.base import SUPPORTED_LANGUAGES
 from start_green_stay_green.generators.structure import StructureConfig
 from start_green_stay_green.generators.structure import StructureGenerator
 from start_green_stay_green.utils.cpp import tizen_app_id
+from start_green_stay_green.utils.file_writer import FileWriter
 from start_green_stay_green.utils.ruby import ruby_module_name
 from start_green_stay_green.utils.swift import package_swift
 
@@ -557,6 +558,50 @@ class TestMultiLanguageStructure:
                 i for i, line in enumerate(lines) if line.startswith("module ")
             )
             assert lines[module_index - 1].startswith("#")
+
+    @pytest.mark.parametrize("own_manifest", [True, False])
+    def test_rust_lockfile_only_joins_the_generated_manifest(
+        self, tmp_path: Path, *, own_manifest: bool
+    ) -> None:
+        """A lockfile for another manifest would fail every `--locked` gate."""
+        config = StructureConfig(
+            project_name="demo", language="rust", package_name="demo"
+        )
+        writer = FileWriter(project_root=tmp_path)
+        manifest = '[package]\nname = "mine"\nversion = "2.0.0"\n'
+        if own_manifest:
+            (tmp_path / "Cargo.toml").write_text(manifest, encoding="utf-8")
+
+        StructureGenerator(tmp_path, config, file_writer=writer).generate()
+
+        assert (tmp_path / "Cargo.lock").exists() is not own_manifest
+        kept = (tmp_path / "Cargo.toml").read_text(encoding="utf-8")
+        assert (kept == manifest) is own_manifest
+
+    def test_rust_library_crate_gains_no_program(self, tmp_path: Path) -> None:
+        """The generated main.rs calls a function that only our lib.rs has."""
+        config = StructureConfig(
+            project_name="demo", language="rust", package_name="demo"
+        )
+        (tmp_path / "src").mkdir()
+        (tmp_path / "src/lib.rs").write_text("// my own code\n", encoding="utf-8")
+        writer = FileWriter(project_root=tmp_path)
+
+        StructureGenerator(tmp_path, config, file_writer=writer).generate()
+
+        assert not (tmp_path / "src/main.rs").exists()
+
+    def test_rust_lockfile_returns_with_a_forced_manifest(self, tmp_path: Path) -> None:
+        """--force replaces the manifest, so the lockfile must come with it."""
+        config = StructureConfig(
+            project_name="demo", language="rust", package_name="demo"
+        )
+        (tmp_path / "Cargo.toml").write_text("[package]\n", encoding="utf-8")
+        writer = FileWriter(project_root=tmp_path, force=True)
+
+        StructureGenerator(tmp_path, config, file_writer=writer).generate()
+
+        assert 'name = "demo"' in (tmp_path / "Cargo.lock").read_text(encoding="utf-8")
 
     def test_swift_creates_package_swift(self) -> None:
         """Test Swift generates an SPM Package.swift manifest."""

@@ -2586,7 +2586,7 @@ class TestMutationKillers:
         """Test Rust clippy hook entry is exact."""
         hooks = LANGUAGE_CONFIGS["rust"]["hooks"][1]["hooks"]
         assert hooks[1]["entry"] == (
-            "cargo clippy --locked --all-targets --all-features -- -D warnings"
+            "cargo clippy --all-targets --all-features -- -D warnings"
         )
 
     def test_rust_clippy_hook_language_exact(self) -> None:

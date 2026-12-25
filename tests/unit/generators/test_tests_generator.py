@@ -537,6 +537,28 @@ class TestMultiLanguageTests:
             assert "ContentView().body" in content
             assert "TestProjectApp().body" in content
 
+    @pytest.mark.parametrize(
+        ("language", "source", "starter"),
+        [
+            ("go", "cmd/demo/main.go", 'fmt.Println("Hello from demo!")'),
+            ("rust", "src/lib.rs", '"Hello from demo!"'),
+            ("swift", "Sources/demo/ContentView.swift", "static let greeting"),
+        ],
+    )
+    def test_starter_tests_need_the_starter_app(
+        self, tmp_path: Path, language: str, source: str, starter: str
+    ) -> None:
+        """An existing project's own code gets no Hello World test."""
+        config = Config(project_name="demo", language=language, package_name="demo")
+        path = tmp_path / source
+        path.parent.mkdir(parents=True)
+
+        path.write_text("// my own code", encoding="utf-8")
+        assert not Generator(tmp_path, config).generate()
+
+        path.write_text(starter, encoding="utf-8")
+        assert len(Generator(tmp_path, config).generate()) == 1
+
     def test_swift_test_class_name_is_legal_for_digit_leading_names(
         self, tmp_path: Path
     ) -> None:

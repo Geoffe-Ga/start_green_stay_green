@@ -344,7 +344,7 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                         "id": "clippy",
                         "name": "clippy",
                         "entry": (
-                            "cargo clippy --locked --all-targets --all-features"
+                            "cargo clippy --all-targets --all-features"
                             " -- -D warnings"
                         ),
                         "language": "system",

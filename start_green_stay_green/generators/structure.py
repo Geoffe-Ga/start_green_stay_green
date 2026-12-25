@@ -493,26 +493,23 @@ func main() {{
         src_dir = self.output_dir / "src"
         src_dir.mkdir(parents=True, exist_ok=True)
 
-        # Generate main.rs
-        main_key = "src/main.rs"
-        files[main_key] = self._write_file(
-            src_dir / "main.rs",
-            self._rust_main_rs(),
-        )
+        # Generate lib.rs, and the main.rs that prints its greeting. A crate that
+        # keeps its own lib.rs has no greeting to print.
+        library = self._rust_lib_rs()
+        library_path = self._write_file(src_dir / "lib.rs", library)
+        files["src/lib.rs"] = library_path
+        if library_path.read_text(encoding="utf-8") == library:
+            files["src/main.rs"] = self._write_file(
+                src_dir / "main.rs",
+                self._rust_main_rs(),
+            )
 
-        # Generate lib.rs
-        lib_key = "src/lib.rs"
-        files[lib_key] = self._write_file(
-            src_dir / "lib.rs",
-            self._rust_lib_rs(),
-        )
-
-        # Generate Cargo.toml, with a lockfile only when the manifest is new:
-        # an existing project's lockfile must keep matching its own manifest.
-        manifest_path = self.output_dir / "Cargo.toml"
-        manifest_is_new = not manifest_path.exists()
-        files["Cargo.toml"] = self._write_file(manifest_path, self._rust_cargo_toml())
-        if manifest_is_new:
+        # The lockfile matches the generated manifest only. A project that keeps
+        # its own Cargo.toml gets a lockfile from cargo, through the scripts.
+        manifest = self._rust_cargo_toml()
+        manifest_path = self._write_file(self.output_dir / "Cargo.toml", manifest)
+        files["Cargo.toml"] = manifest_path
+        if manifest_path.read_text(encoding="utf-8") == manifest:
             files["Cargo.lock"] = self._write_file(
                 self.output_dir / "Cargo.lock",
                 cargo_lock(self.config.project_name),

@@ -138,8 +138,8 @@ Primary programming language for the project.
 **Supported Languages**:
 - `python` - Python 3.11+
 - `typescript` - TypeScript with Node.js
-- `go` - Go 1.21+
-- `rust` - Rust 1.70+
+- `go` - Go 1.27.5, pinned in `go.mod`
+- `rust` - Rust 1.101.0, pinned in `rust-toolchain.toml`
 - `swift` - Swift 6 with Swift Package Manager (SPM), watchOS-ready
 - `kotlin` - Kotlin 2.0 with Gradle (Kotlin DSL) on JDK 17/21, Wear OS-ready
 - `cpp` - C/C++ (C++17 pinned, C++20-ready sources) with CMake ≥3.20 + Conan 2, Tizen-watch-ready

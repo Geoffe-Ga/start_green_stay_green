@@ -129,7 +129,7 @@ Phase 6 follow-ups in progress (issues #316–#319).
   `Cargo.lock`, cargo-llvm-cov, cargo-audit and cargo-mutants. Swift
   moves to tools version 6.0, builds for the watch, formats with the
   swift-format that ships with Xcode, and scans with OSV-Scanner.
-  Mutation testing runs weekly instead of on every push.
+  Go and Rust mutation testing runs weekly instead of on every push.
 
 - The package is built with hatchling instead of setuptools, and its
   metadata links to this repository.
@@ -159,7 +159,8 @@ Phase 6 follow-ups in progress (issues #316–#319).
 ### Fixed
 
 - Swift projects whose name starts with a digit or is a Swift keyword
-  compile: the app and test types get an `App` prefix (#557, #643).
+  compile: the app and test types get an `App` prefix (#557, #643). Rust crate
+  names get the same guard.
 - **A new Python app's checks read the app's own code.** The generated CI
   aimed Bandit, Xenon, Radon and Vulture at `src/`, which the generator
   doesn't create, and Bandit and Xenon pass when a folder is missing.

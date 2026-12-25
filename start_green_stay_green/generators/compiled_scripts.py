@@ -345,6 +345,14 @@ esac
 _LLVM_COV_INSTALL = f"cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}"
 _AUDIT_INSTALL = f"cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}"
 _MUTANTS_INSTALL = f"cargo install --locked cargo-mutants@{CARGO_MUTANTS_VERSION}"
+# A project from before `green init` shipped a lockfile has none, and `--locked`
+# refuses to run without one.
+_LOCKFILE = """\
+if [[ ! -f Cargo.lock ]]; then
+    echo "Cargo.lock is missing. Creating it now: commit it to keep these versions."
+    cargo generate-lockfile || fail "cargo could not create Cargo.lock"
+fi
+"""
 _CLIPPY = "cargo clippy --locked --all-targets --all-features"
 
 _RUST_SCRIPTS: dict[str, _Script] = {
@@ -377,6 +385,7 @@ echo "✓ Formatting is right"
         options=_LINT_OPTIONS,
         defaults=("FIX=false",),
         body=f"""\
+{_LOCKFILE}
 if $FIX; then
     {_CLIPPY} --fix --allow-dirty --allow-staged ||
         fail "clippy could not fix everything"
@@ -392,7 +401,11 @@ echo "✓ Linting passed"
         defaults=("COVERAGE=false", f"THRESHOLD={COVERAGE_THRESHOLD}"),
         body=f"""\
 if $COVERAGE; then
-{indent(_require("cargo-llvm-cov", _LLVM_COV_INSTALL), "    ")}
+{indent(_require("cargo-llvm-cov", _LLVM_COV_INSTALL).rstrip(), "    ")}
+fi
+
+{_LOCKFILE}
+if $COVERAGE; then
     cargo llvm-cov --locked --all-features --fail-under-lines "$THRESHOLD" ||
         fail "Tests failed, or coverage is below ${{THRESHOLD}}%"
 else
@@ -404,7 +417,8 @@ echo "✓ Tests passed"
     ),
     "build.sh": _Script(
         purpose="Build the Rust crate for release",
-        body="""\
+        body=f"""\
+{_LOCKFILE}
 cargo build --locked --release || fail "Build failed"
 echo "✓ Build passed"
 """,
@@ -414,6 +428,7 @@ echo "✓ Build passed"
         details="cargo-audit compares every locked crate with the RustSec database.",
         body=f"""\
 {_require("cargo-audit", _AUDIT_INSTALL)}
+{_LOCKFILE}
 cargo audit || fail "cargo audit failed"
 echo "✓ No known vulnerabilities"
 """,
@@ -588,9 +603,10 @@ echo "✓ Build passed"
             "dependency. Periphery looks for unused code. Secrets are pre-commit's job."
         ),
         body=f"""\
-{_require("osv-scanner", "brew install osv-scanner")}
 {_require("periphery", "brew install periphery")}
 if [[ -f Package.resolved ]]; then
+{indent(_require("osv-scanner", "brew install osv-scanner").rstrip(), "    ")}
+
     osv-scanner scan source --lockfile Package.resolved || fail "osv-scanner failed"
     echo "✓ No known vulnerabilities"
 else
