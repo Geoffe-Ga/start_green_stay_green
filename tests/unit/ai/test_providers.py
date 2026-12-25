@@ -28,6 +28,7 @@ from unittest.mock import patch
 
 import anthropic
 from anthropic.types import TextBlock
+from anthropic.types import ThinkingBlock
 from anthropic.types import ToolUseBlock
 import pytest
 
@@ -974,9 +975,9 @@ class TestLazySdkResolution:
 class TestConstants:
     """Pin numeric / capability constants survivors mutate off-by-one."""
 
-    def test_max_tokens_is_exactly_4096(self) -> None:
-        """The shared per-call max_tokens is exactly 4096."""
-        assert anthropic_provider._MAX_TOKENS == 4096
+    def test_max_tokens_leaves_room_for_thinking_without_streaming(self) -> None:
+        """The shared limit is 20,000: the SDK refuses over 21,333 unstreamed."""
+        assert anthropic_provider._MAX_TOKENS == 20_000
 
     def test_provider_name_constant_is_anthropic(self) -> None:
         """The registry name constant is exactly ``anthropic``."""
@@ -1066,7 +1067,7 @@ class TestSyncGenerateRequest:
 
         kwargs = client.messages.create.call_args.kwargs
         assert kwargs["model"] == ModelConfig.OPUS
-        assert kwargs["max_tokens"] == 4096
+        assert kwargs["max_tokens"] == 20_000
         assert kwargs["system"] == (
             "Generate toml output. Follow the instructions precisely."
         )
@@ -1127,7 +1128,7 @@ class TestSyncGenerateRequest:
         assert result.cache_creation_tokens == 2
 
     def test_uses_first_content_block(self) -> None:
-        """The text is taken from ``content[0]``, not a later index."""
+        """The first text block wins when there are several."""
         first = MagicMock(spec=TextBlock)
         first.text = "first"
         second = MagicMock(spec=TextBlock)
@@ -1143,8 +1144,38 @@ class TestSyncGenerateRequest:
 
         assert result.content == "first"
 
-    def test_non_text_first_block_raises_exact_message(self) -> None:
-        """A non-TextBlock first block raises with the exact error text."""
+    def test_text_after_a_thinking_block_is_returned(self) -> None:
+        """Claude 5.6 always thinks, so ``thinking`` can come before the text."""
+        response = _full_text_response(text="the-body")
+        response.content = [MagicMock(spec=ThinkingBlock), *response.content]
+        client_cls, _client = _sync_client_cls(MagicMock(return_value=response))
+        provider = AnthropicProvider("sk-test", model=ModelConfig.SONNET)
+
+        with patch.object(anthropic_provider, "Anthropic", client_cls, create=True):
+            result = provider.generate("p", "yaml")
+
+        assert result.content == "the-body"
+
+    @pytest.mark.parametrize("stop_reason", ["refusal", "max_tokens"])
+    def test_unfinished_text_raises_once_and_is_not_returned(
+        self, stop_reason: str
+    ) -> None:
+        """A declined or cut-off answer is an error, not a finished file."""
+        response = _full_text_response(text="half a fi")
+        response.stop_reason = stop_reason
+        create = MagicMock(return_value=response)
+        client_cls, _client = _sync_client_cls(create)
+        provider = AnthropicProvider("sk-test", model=ModelConfig.SONNET)
+
+        with (
+            patch.object(anthropic_provider, "Anthropic", client_cls, create=True),
+            pytest.raises(GenerationError, match=f"stop_reason: {stop_reason}"),
+        ):
+            provider.generate("p", "yaml")
+        assert create.call_count == 1
+
+    def test_response_without_text_raises_exact_message(self) -> None:
+        """A response with no TextBlock raises with the exact error text."""
         response = MagicMock()
         response.usage = _usage()
         response.content = [MagicMock()]
@@ -1300,7 +1331,7 @@ class TestAsyncGenerateRequest:
 
         kwargs = create.call_args.kwargs
         assert kwargs["model"] == ModelConfig.OPUS
-        assert kwargs["max_tokens"] == 4096
+        assert kwargs["max_tokens"] == 20_000
         assert kwargs["system"] == (
             "Generate toml output. Follow the instructions precisely."
         )
@@ -1437,10 +1468,13 @@ class TestToolUseRequestAndMapping:
 
         kwargs = create.call_args.kwargs
         assert kwargs["model"] == ModelConfig.OPUS
-        assert kwargs["max_tokens"] == 4096
+        assert kwargs["max_tokens"] == 20_000
         assert kwargs["system"] == [{"type": "text", "text": "S"}]
         assert kwargs["tools"] == [{"name": "report_tuning", "x": 1}]
-        assert kwargs["tool_choice"] == {"type": "tool", "name": "report_tuning"}
+        assert kwargs["tool_choice"] == {
+            "type": "auto",
+            "disable_parallel_tool_use": True,
+        }
         assert kwargs["messages"] == [{"role": "user", "content": "do it"}]
 
     @pytest.mark.asyncio
@@ -1475,15 +1509,19 @@ class TestToolUseRequestAndMapping:
         assert result.cache_creation_tokens == 1
 
     @pytest.mark.asyncio
-    async def test_no_tool_block_raises_exact_message(self) -> None:
-        """A response without a tool-use block raises the exact error text."""
+    async def test_no_tool_block_retries_then_raises_exact_message(self) -> None:
+        """Nothing forces the call, so its absence is retried, then named."""
         response = MagicMock()
         response.usage = _usage()
         response.content = [MagicMock(spec=TextBlock)]
-        provider = AnthropicProvider("sk-test", model=ModelConfig.SONNET)
-        provider._async_client = _async_client(AsyncMock(return_value=response))
+        create = AsyncMock(return_value=response)
+        provider = AnthropicProvider("sk-test", model=ModelConfig.SONNET, max_retries=1)
+        provider._async_client = _async_client(create)
         try:
-            with pytest.raises(GenerationError) as exc:
+            with (
+                patch(_ASYNC_SLEEP, AsyncMock()),
+                pytest.raises(GenerationError) as exc,
+            ):
                 await provider.generate_tool_use_async(
                     "p",
                     system_blocks=[{"type": "text", "text": "S"}],
@@ -1492,6 +1530,49 @@ class TestToolUseRequestAndMapping:
         finally:
             await provider.aclose()
         assert str(exc.value) == "Expected ToolUseBlock in response"
+        assert create.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_retry_after_a_missing_tool_call_can_succeed(self) -> None:
+        """One answer in prose doesn't fail the tune when the next is a call."""
+        prose = MagicMock()
+        prose.content = [MagicMock(spec=TextBlock)]
+        create = AsyncMock(side_effect=[prose, _tool_response(tool_input={"a": 1})])
+        provider = AnthropicProvider("sk-test", model=ModelConfig.SONNET)
+        provider._async_client = _async_client(create)
+        with patch(_ASYNC_SLEEP, AsyncMock()):
+            result = await provider.generate_tool_use_async(
+                "p", system_blocks=[], tool_schema={"name": "report_tuning"}
+            )
+        assert result.tool_input == {"a": 1}
+
+    @pytest.mark.asyncio
+    async def test_tool_call_cut_short_is_discarded_not_returned(self) -> None:
+        """A tool block beside ``max_tokens`` is partial, and not worth resending."""
+        response = _tool_response()
+        response.stop_reason = "max_tokens"
+        create = AsyncMock(return_value=response)
+        provider = AnthropicProvider("sk-test", model=ModelConfig.SONNET)
+        provider._async_client = _async_client(create)
+        with pytest.raises(GenerationError, match="cut off at the output token limit"):
+            await provider.generate_tool_use_async(
+                "p", system_blocks=[], tool_schema={"name": "report_tuning"}
+            )
+        assert create.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_schema_failure_is_retried(self) -> None:
+        """``schema_enforcement_failed`` is resent; its tool block isn't used."""
+        failed = _tool_response(tool_input={"partial": True})
+        failed.stop_reason = "schema_enforcement_failed"
+        create = AsyncMock(side_effect=[failed, _tool_response(tool_input={"a": 1})])
+        provider = AnthropicProvider("sk-test", model=ModelConfig.SONNET)
+        provider._async_client = _async_client(create)
+        with patch(_ASYNC_SLEEP, AsyncMock()):
+            result = await provider.generate_tool_use_async(
+                "p", system_blocks=[], tool_schema={"name": "report_tuning"}
+            )
+        assert result.tool_input == {"a": 1}
 
     @pytest.mark.asyncio
     async def test_non_dict_input_raises_exact_message(self) -> None:
@@ -1574,10 +1655,13 @@ class TestToolRequestParams:
             "messages",
         }
         assert params["model"] == ModelConfig.OPUS
-        assert params["max_tokens"] == 4096
+        assert params["max_tokens"] == 20_000
         assert params["system"] == [{"type": "text", "text": "S"}]
         assert params["tools"] == [{"name": "report_tuning"}]
-        assert params["tool_choice"] == {"type": "tool", "name": "report_tuning"}
+        assert params["tool_choice"] == {
+            "type": "auto",
+            "disable_parallel_tool_use": True,
+        }
         assert params["messages"] == [{"role": "user", "content": "the-prompt"}]
 
     def test_system_is_a_copy_not_the_caller_list(self) -> None:
@@ -1636,7 +1720,10 @@ class TestBatchRequestEnvelope:
         assert envelope["custom_id"] == "req-1"
         params = envelope["params"]
         assert isinstance(params, dict)
-        assert params["tool_choice"] == {"type": "tool", "name": "report_tuning"}
+        assert params["tool_choice"] == {
+            "type": "auto",
+            "disable_parallel_tool_use": True,
+        }
         assert params["messages"] == [{"role": "user", "content": "p"}]
 
 

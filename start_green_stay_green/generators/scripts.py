@@ -4130,8 +4130,8 @@ Usage: $(basename "$0") [OPTIONS]
 
 Run static analysis via the Maven goals the pom pins and configures
 (pom.xml is the single source of tool versions and configuration):
-  - Checkstyle (google_checks): mvn -q checkstyle:check
-  - PMD: mvn -q pmd:check — runs the maven-pmd-plugin default rules
+  - Checkstyle (google_checks): mvn -ntp checkstyle:check
+  - PMD: mvn -ntp pmd:check — runs the maven-pmd-plugin default rules
     plus the pmd-ruleset.xml companion at the project root, the single
     home of the CyclomaticComplexity <=10 gate (PMD reports methods at
     complexity >= 11).
@@ -4173,12 +4173,13 @@ fi
 
 echo "=== Static Analysis (Checkstyle + PMD) ==="
 
+# Without -q: Maven's quiet mode hides which line breaks which rule.
 echo "--- Checkstyle (google_checks, pinned in pom.xml) ---"
-mvn -q checkstyle:check || \\
+mvn -ntp checkstyle:check || \\
     { echo "✗ Checkstyle found issues" >&2; exit 1; }
 
 echo "--- PMD (default rules + pmd-ruleset.xml CCN <=10 gate) ---"
-mvn -q pmd:check || \\
+mvn -ntp pmd:check || \\
     { echo "✗ PMD found issues" >&2; exit 1; }
 
 echo "✓ Linting checks passed"

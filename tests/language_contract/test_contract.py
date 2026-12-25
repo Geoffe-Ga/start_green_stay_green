@@ -17,7 +17,6 @@ import re
 import shutil
 import subprocess
 import sys
-from typing import Any
 
 import pytest
 import yaml
@@ -26,7 +25,6 @@ from start_green_stay_green.generators.base import SUPPORTED_LANGUAGES
 from tests.language_contract.contract import CONTRACT
 from tests.language_contract.contract import MAX_MINUTES
 from tests.language_contract.contract import Terms
-from tests.language_contract.contract import WITHOUT_FLAWS
 
 _ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(_ROOT / "scripts"))
@@ -166,26 +164,18 @@ def test_the_app_has_its_own_folder(project: Path, terms: Terms) -> None:
     assert [name for name in _tracked(project) if name.startswith(folder)]
 
 
-def _flaws(language: str) -> tuple[Any, ...]:
-    """Read a language's flaws, which :data:`WITHOUT_FLAWS` may excuse."""
-    assert planted_flaws.has_flaws(language) is (language not in WITHOUT_FLAWS)
-    return () if language in WITHOUT_FLAWS else planted_flaws.read_flaws(language)
-
-
 class TestPlantedFlaws:
     """Each language's flaws fit its projects, and leave out no check."""
 
     def test_every_check_has_one_to_catch(self, language: str, project: Path) -> None:
         """A check that no flaw can fail might not be checking anything."""
-        flaws = _flaws(language)
+        flaws = planted_flaws.read_flaws(language)
 
-        if flaws:
-            checks = planted_flaws.read_checks(project)
-            assert {flaw.check for flaw in flaws} == set(checks)
+        assert {flaw.check for flaw in flaws} == set(planted_flaws.read_checks(project))
 
     def test_each_fits_a_new_project(self, language: str, project: Path) -> None:
         """Planting one changes files that git sees, and taking it out undoes it."""
-        for flaw in _flaws(language):
+        for flaw in planted_flaws.read_flaws(language):
             planted_flaws.plant(project, flaw)
             changed = first_run.dirty_files(project)
             planted_flaws.take_out(project, flaw)
@@ -197,9 +187,10 @@ class TestPlantedFlaws:
         self, language: str, terms: Terms
     ) -> None:
         """The checks of the code's form and content have to look there."""
-        for flaw in _flaws(language):
+        for flaw in planted_flaws.read_flaws(language):
             if flaw.check in {"format.sh", "lint.sh"}:
-                assert all(name.startswith(f"{terms.app}/") for name in flaw.files)
+                names = [*flaw.files, *flaw.edits]
+                assert all(name.startswith(f"{terms.app}/") for name in names)
 
 
 def test_every_job_ends_within_15_minutes(project: Path) -> None:

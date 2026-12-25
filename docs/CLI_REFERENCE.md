@@ -61,7 +61,7 @@ but ignored; pass those on the command line.
 project_name: my-awesome-project
 language: python
 llm_provider: anthropic  # optional; --provider / GREEN_LLM_PROVIDER override this
-llm_model: claude-opus-4-5  # optional; --model / GREEN_LLM_MODEL override this
+llm_model: claude-opus-5-6  # optional; --model / GREEN_LLM_MODEL override this
 ```
 
 **Configuration File Format (TOML)**:
@@ -69,7 +69,7 @@ llm_model: claude-opus-4-5  # optional; --model / GREEN_LLM_MODEL override this
 project_name = "my-awesome-project"
 language = "python"
 llm_provider = "anthropic"
-llm_model = "claude-opus-4-5"
+llm_model = "claude-opus-5-6"
 ```
 
 **Note**: API keys are never read from the config file. Set
@@ -188,6 +188,13 @@ CI runs `scripts/check-all.sh` and the pre-commit hooks on a macOS
 runner, so a local run and CI agree. Local prerequisites: a Mac with
 Xcode 16 or later (swift-format ships with it) and
 `brew install swiftlint osv-scanner periphery`.
+
+Both of its CI jobs need GitHub's Mac machines: SwiftUI, `xcodebuild` and
+the watch simulator exist nowhere else. A push of a new project uses about
+5 Mac minutes. That's free in a public repository. In a private one, a Mac
+minute takes about ten times as much from the plan's monthly allowance as a
+Linux minute; see
+[GitHub's prices](https://docs.github.com/en/billing/reference/actions-runner-pricing).
 
 **Kotlin Toolchain**:
 
@@ -590,7 +597,8 @@ order:
    default `anthropic` provider, `OPENAI_API_KEY` for `openai` (see
    `--provider` below).
 2. The OS keyring (macOS Keychain, Linux Secret Service, Windows Credential
-   Manager) — populated by a prior interactive run.
+   Manager) — populated by a prior interactive run. macOS can show two
+   dialogs for it; see [Managing Credentials](AI_ORCHESTRATION.md#managing-credentials).
 3. An interactive prompt (unless `--no-interactive` or `--offline`), with the
    option to save the entered key to the keyring for next time.
 
@@ -630,9 +638,15 @@ env var > `llm_model` key in `--config` file > the provider's default model.
 The case of the model id is preserved verbatim (API identifiers are
 case-sensitive).
 
+The Anthropic default is the current Claude Sonnet. Claude Opus costs twice
+as much per token and needs an Anthropic organization with 30-day data
+retention. A pinned id stops working when Anthropic
+[retires the model](https://platform.claude.com/docs/en/about-claude/model-deprecations),
+so check that page before you pin an older one.
+
 **Example**:
 ```bash
-start-green-stay-green init --project-name my-app --language python --model claude-opus-4-5
+start-green-stay-green init --project-name my-app --language python --model claude-opus-5-6
 ```
 
 ##### `--config PATH` (Optional)
@@ -653,7 +667,7 @@ other `init` option must be passed on the command line).
 project_name: my-awesome-project
 language: python
 llm_provider: anthropic
-llm_model: claude-opus-4-5
+llm_model: claude-opus-5-6
 ```
 
 **Example Configuration (TOML)**:
@@ -661,7 +675,7 @@ llm_model: claude-opus-4-5
 project_name = "my-awesome-project"
 language = "python"
 llm_provider = "anthropic"
-llm_model = "claude-opus-4-5"
+llm_model = "claude-opus-5-6"
 ```
 
 **Merge Behavior**:
@@ -857,6 +871,15 @@ Gives users who ran `green init --offline` (or who have updated their
 reference skills/subagents) a way to add or refresh the AI-tuned artifacts
 without re-scaffolding the whole project.
 
+Existing files are kept unless you pass [`--force`](#--force---f-optional),
+and no AI call is made for a file that would be kept:
+
+| Without `--force` | What happens |
+|-------------------|--------------|
+| Every file exists | Nothing is written and no API key is read. The output names the files it kept. Exit code 1. |
+| Some subagent files are missing | Only the missing ones are tuned, with one AI call each. The rest are kept. |
+| Every file exists, and nothing they're built from has changed since the last recorded tune | Nothing to do. Exit code 0. |
+
 **Arguments**:
 
 ##### `project_path` (Optional)
@@ -894,7 +917,10 @@ Run in non-interactive mode (skip keyring prompts).
 
 ##### `--force` / `-f` (Optional)
 
-Overwrite files without prompting. Off by default.
+Overwrite the existing files, your own edits included, and re-tune a target
+even when nothing it is built from has changed. Off by default. A new version of `green` with a
+newer default model doesn't re-tune by itself; pass `--force` to get the new
+model's work.
 
 ##### `--batch` (Optional)
 
@@ -903,6 +929,11 @@ Submit subagent tunings via the Anthropic Message Batches API (50% cheaper,
 re-run to fetch results, or pass `--wait` to block until done. Providers
 without batch support (see `green providers`) fall back to sequential API
 calls with a loud warning — never a crash, never silently dropped work.
+
+When the agent files already exist, pass `--force` on both calls. Without it,
+the first call submits only the missing agents, and the second one stops
+before it fetches results that it couldn't save. The batch stays recorded, so
+adding `--force` still picks it up.
 
 ##### `--wait` (Optional)
 
@@ -923,25 +954,28 @@ above. Provider/model resolve with the same four-tier precedence: CLI flag
 **Examples**:
 ```bash
 # Re-tune everything in the current directory
-green enhance
+green enhance --force
 
 # Re-tune only CLAUDE.md in a specific project
-green enhance ./my-app --targets claude-md
+green enhance ./my-app --targets claude-md --force
+
+# Tune only the subagents whose file is missing
+green enhance --targets subagents
 
 # Preview the token cost without writing anything
 green enhance --dry-run
 
 # Cheaper subagent tuning via the Batches API
-green enhance --targets subagents --batch
-green enhance --targets subagents --batch --wait   # or block until done
+green enhance --targets subagents --batch --force
+green enhance --targets subagents --batch --force --wait   # or block until done
 ```
 
 #### Exit Codes
 
 | Code | Meaning |
 |------|---------|
-| 0 | Success - artifacts re-tuned (or dry-run preview shown) |
-| 1 | Invalid path, project metadata could not be inferred, unknown `--targets` value, or no API key available |
+| 0 | Success - artifacts re-tuned, already up to date, or dry-run preview shown |
+| 1 | Every file to tune already exists and `--force` was not passed, invalid path, project metadata could not be inferred, unknown `--targets` value, or no API key available |
 
 ## Environment Variables
 
@@ -1004,7 +1038,7 @@ model.
 
 **Usage**:
 ```bash
-export GREEN_LLM_MODEL=claude-opus-4-5
+export GREEN_LLM_MODEL=claude-opus-5-6
 start-green-stay-green init --project-name my-app --language python
 ```
 
@@ -1035,7 +1069,7 @@ ignored rather than erroring, so a typo'd key doesn't fail the run.
 project_name: my-awesome-project
 language: python
 llm_provider: anthropic  # Optional
-llm_model: claude-opus-4-5  # Optional
+llm_model: claude-opus-5-6  # Optional
 ```
 
 **Usage**:
@@ -1050,7 +1084,7 @@ start-green-stay-green init --config project.yaml
 project_name = "my-awesome-project"
 language = "python"
 llm_provider = "anthropic"
-llm_model = "claude-opus-4-5"
+llm_model = "claude-opus-5-6"
 ```
 
 **Usage**:

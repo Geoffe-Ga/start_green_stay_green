@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 from pathlib import Path
+import re
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
@@ -722,7 +723,7 @@ class TestSubagentsBatchPlan:
     def test_build_batch_plan_custom_id_convention(
         self, tmp_path: Path, mocker: MockerFixture
     ) -> None:
-        """Custom IDs use the ``subagent:<name>`` shape Phase 5a expects."""
+        """Custom IDs use the ``subagent-<name>`` shape Phase 5a expects."""
         agents_dir = tmp_path / "agents"
         agents_dir.mkdir()
         for source_file in REQUIRED_AGENTS.values():
@@ -737,10 +738,11 @@ class TestSubagentsBatchPlan:
         plan = generator.build_batch_plan("ctx")
         custom_ids = [entry.custom_id for entry in plan]
 
-        # Each custom_id is unique and prefixed with ``subagent:``.
+        # Each custom_id is unique and prefixed with ``subagent-``.
         assert len(set(custom_ids)) == len(custom_ids)
+        # The Batches API rejects a whole batch over one id outside this shape.
         for cid in custom_ids:
-            assert cid.startswith("subagent:")
+            assert re.fullmatch(r"subagent-[a-zA-Z0-9_-]{1,55}", cid)
 
     def test_build_batch_plan_captures_frontmatter_per_entry(
         self, tmp_path: Path, mocker: MockerFixture
@@ -925,7 +927,7 @@ def test_subagent_batch_entry_is_frozen() -> None:
     """SubagentBatchEntry rejects attribute assignment (kills frozen=False)."""
     entry = SubagentBatchEntry(
         agent_name="chief-architect",
-        custom_id="subagent:chief-architect",
+        custom_id="subagent-chief-architect",
         frontmatter="---\nname: chief-architect\n---",
         request=object(),  # type: ignore[arg-type]
     )
@@ -1081,7 +1083,7 @@ def test_build_batch_plan_request_kwargs_exact(
     _generator, _plan, mock_build = _build_plan_with_mock_tuner(tmp_path, mocker)
 
     first_call = mock_build.call_args_list[0].kwargs
-    assert first_call["custom_id"] == "subagent:chief-architect"
+    assert first_call["custom_id"] == "subagent-chief-architect"
     assert first_call["source_context"] == SOURCE_AGENT_CONTEXT
     assert first_call["target_context"] == "Target ctx"
     assert first_call["preserve_sections"] == [
@@ -1101,7 +1103,7 @@ def test_build_batch_plan_custom_id_from_request(
 ) -> None:
     """Entry.custom_id is taken from the request, not recomputed."""
     _generator, plan, _mock = _build_plan_with_mock_tuner(tmp_path, mocker)
-    assert plan[0].custom_id == "subagent:chief-architect"
+    assert plan[0].custom_id == "subagent-chief-architect"
     assert plan[0].agent_name == "chief-architect"
     assert plan[0].frontmatter.startswith("---")
 
@@ -1155,6 +1157,38 @@ async def test_generate_all_agents_preserves_required_order(
 
     results = await generator.generate_all_agents("ctx")
     assert list(results) == list(REQUIRED_AGENTS)
+
+
+@pytest.mark.asyncio
+async def test_agent_names_limits_the_paid_calls(
+    tmp_path: Path, mocker: MockerFixture
+) -> None:
+    """Only the named agents are tuned, one call each (#654)."""
+    agents_dir = tmp_path / "agents"
+    agents_dir.mkdir()
+    for source_file in REQUIRED_AGENTS.values():
+        (agents_dir / source_file).write_text(SAMPLE_AGENT_CONTENT)
+    generator = SubagentsGenerator(
+        mocker.Mock(),
+        reference_dir=agents_dir,
+        agent_names=["performance", "refactorer"],
+    )
+    tune = mocker.patch.object(
+        generator.tuner,
+        "tune",
+        AsyncMock(return_value=mocker.Mock(content="# C", changes=[])),
+    )
+
+    results = await generator.generate_all_agents("ctx")
+
+    assert list(results) == ["performance", "refactorer"]
+    assert tune.await_count == 2
+
+
+def test_no_agent_names_is_not_the_same_as_every_agent(mocker: MockerFixture) -> None:
+    """An empty selection plans nothing rather than falling back to all."""
+    generator = SubagentsGenerator(mocker.Mock(), agent_names=())
+    assert not generator.build_batch_plan("ctx")
 
 
 # Mutation-killing tests: generate() NotImplementedError message

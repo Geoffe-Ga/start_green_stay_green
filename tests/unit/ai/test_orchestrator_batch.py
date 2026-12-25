@@ -42,7 +42,7 @@ def _wire_batches(orchestrator: AIOrchestrator) -> MagicMock:
     return batches
 
 
-def _request(custom_id: str = "subagent:a") -> ToolUseBatchRequest:
+def _request(custom_id: str = "subagent-a") -> ToolUseBatchRequest:
     return ToolUseBatchRequest(
         custom_id=custom_id,
         prompt="hello",
@@ -72,12 +72,12 @@ class TestSubmitToolUseBatch:
         batches.create = AsyncMock(return_value=MagicMock(id="msgbatch_42"))
 
         result = await orchestrator.submit_tool_use_batch(
-            [_request("subagent:a"), _request("subagent:b")],
+            [_request("subagent-a"), _request("subagent-b")],
         )
 
         assert isinstance(result, BatchSubmission)
         assert result.batch_id == "msgbatch_42"
-        assert result.custom_ids == ["subagent:a", "subagent:b"]
+        assert result.custom_ids == ["subagent-a", "subagent-b"]
         assert result.submitted_at  # ISO timestamp populated
 
     @pytest.mark.asyncio
@@ -89,16 +89,16 @@ class TestSubmitToolUseBatch:
         batches = _wire_batches(orchestrator)
         batches.create = AsyncMock(return_value=MagicMock(id="msgbatch_x"))
 
-        await orchestrator.submit_tool_use_batch([_request("subagent:a")])
+        await orchestrator.submit_tool_use_batch([_request("subagent-a")])
 
         kwargs = batches.create.await_args.kwargs
         payload = kwargs["requests"]
         assert len(payload) == 1
         envelope = payload[0]
-        assert envelope["custom_id"] == "subagent:a"
+        assert envelope["custom_id"] == "subagent-a"
         params = envelope["params"]
         assert params["model"] == orchestrator.model
-        assert params["tool_choice"] == {"type": "tool", "name": "report_tuning"}
+        assert params["tool_choice"]["type"] == "auto"
         assert params["system"] == [{"type": "text", "text": "S"}]
         assert params["messages"] == [{"role": "user", "content": "hello"}]
 
@@ -124,6 +124,17 @@ class TestSubmitToolUseBatch:
             )
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("custom_id", ["subagent:a", "", "a" * 65, "a\n"])
+    async def test_custom_id_the_api_would_reject_raises(
+        self,
+        orchestrator: AIOrchestrator,
+        custom_id: str,
+    ) -> None:
+        """One bad id makes the API reject the whole batch, so fail here."""
+        with pytest.raises(ValueError, match="1 to 64 letters"):
+            await orchestrator.submit_tool_use_batch([_request(custom_id)])
+
+    @pytest.mark.asyncio
     async def test_missing_tool_schema_name_raises_generation_error(
         self,
         orchestrator: AIOrchestrator,
@@ -136,7 +147,7 @@ class TestSubmitToolUseBatch:
         that points at the offending request.
         """
         bad_request = ToolUseBatchRequest(
-            custom_id="subagent:nameless",
+            custom_id="subagent-nameless",
             prompt="hi",
             system_blocks=[{"type": "text", "text": "S"}],
             tool_schema={"input_schema": {"type": "object"}},  # no "name"
@@ -235,17 +246,17 @@ class TestFetchBatchResults:
         batches = _wire_batches(orchestrator)
         batches.results = AsyncMock(
             return_value=[
-                _success_entry("subagent:a"),
-                _success_entry("subagent:b"),
+                _success_entry("subagent-a"),
+                _success_entry("subagent-b"),
             ]
         )
 
         bundle = await orchestrator.fetch_batch_results("msgbatch_x")
 
         assert isinstance(bundle, BatchResultsBundle)
-        assert set(bundle.successes) == {"subagent:a", "subagent:b"}
+        assert set(bundle.successes) == {"subagent-a", "subagent-b"}
         assert not bundle.failures
-        assert isinstance(bundle.successes["subagent:a"], ToolUseResult)
+        assert isinstance(bundle.successes["subagent-a"], ToolUseResult)
 
     @pytest.mark.asyncio
     async def test_mixed_stream_partitions_correctly(
@@ -255,17 +266,17 @@ class TestFetchBatchResults:
         batches = _wire_batches(orchestrator)
         batches.results = AsyncMock(
             return_value=[
-                _success_entry("subagent:a"),
-                _failure_entry("subagent:b", "errored"),
-                _failure_entry("subagent:c", "expired"),
+                _success_entry("subagent-a"),
+                _failure_entry("subagent-b", "errored"),
+                _failure_entry("subagent-c", "expired"),
             ]
         )
 
         bundle = await orchestrator.fetch_batch_results("msgbatch_x")
 
-        assert set(bundle.successes) == {"subagent:a"}
-        assert set(bundle.failures) == {"subagent:b", "subagent:c"}
-        assert bundle.failures["subagent:b"].result_type == "errored"
+        assert set(bundle.successes) == {"subagent-a"}
+        assert set(bundle.failures) == {"subagent-b", "subagent-c"}
+        assert bundle.failures["subagent-b"].result_type == "errored"
 
     @pytest.mark.asyncio
     async def test_empty_batch_id_raises(
@@ -291,7 +302,7 @@ class TestFetchBatchResults:
         batches = _wire_batches(orchestrator)
         batches.results = AsyncMock(
             return_value=[
-                _success_entry("subagent:a"),
+                _success_entry("subagent-a"),
                 {"custom_id": "", "result": {}},  # missing custom_id
             ]
         )

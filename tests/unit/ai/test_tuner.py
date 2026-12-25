@@ -412,7 +412,12 @@ class TestReportTuningTool:
                 },
             },
             "required": ["tuned_content", "changes"],
+            "additionalProperties": False,
         }
+
+    def test_tool_is_strict(self) -> None:
+        """``strict`` holds the input to the schema now the call isn't forced."""
+        assert _REPORT_TUNING_TOOL["strict"] is True
 
 
 class TestContentTunerTuneAsync:
@@ -824,12 +829,12 @@ class TestContentTunerBuildBatchRequest:
     ) -> None:
         """The request envelope keeps every field the orchestrator needs."""
         req = tuner.build_batch_request(
-            custom_id="subagent:architecture",
+            custom_id="subagent-architecture",
             source_content="# Original\n\nbody",
             source_context="Source repo",
             target_context="Target repo",
         )
-        assert req.custom_id == "subagent:architecture"
+        assert req.custom_id == "subagent-architecture"
         assert "Original" in req.prompt
         assert req.tool_schema["name"] == "report_tuning"
 
@@ -839,7 +844,7 @@ class TestContentTunerBuildBatchRequest:
     ) -> None:
         """Cache prefix is identical between sync and batch — pin it."""
         req = tuner.build_batch_request(
-            custom_id="subagent:a",
+            custom_id="subagent-a",
             source_content="X",
             source_context="A",
             target_context="B",
@@ -852,7 +857,7 @@ class TestContentTunerBuildBatchRequest:
         tuner: ContentTuner,
     ) -> None:
         req = tuner.build_batch_request(
-            custom_id="subagent:a",
+            custom_id="subagent-a",
             source_content="X",
             source_context="A",
             target_context="B",

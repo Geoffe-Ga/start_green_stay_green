@@ -109,9 +109,9 @@ _CAPABILITIES: Final[ProviderCapabilities] = ProviderCapabilities(
 # Ollama). A constructor ``base_url`` argument takes precedence.
 ENV_BASE_URL: Final[str] = "OPENAI_BASE_URL"
 
-# Per-call max_tokens for every request this provider issues — same
-# value the Anthropic provider uses, so swapping providers does not
-# silently change output budgets. ``max_tokens`` (not the newer
+# Per-call max_tokens for every request this provider issues. Lower than
+# the Anthropic provider's, which has to leave room for thinking and which
+# many local models could not serve. ``max_tokens`` (not the newer
 # ``max_completion_tokens``) is used deliberately: it is the field
 # local/OSS OpenAI-compatible servers universally accept.
 _MAX_TOKENS: Final[int] = 4096

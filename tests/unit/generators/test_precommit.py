@@ -833,7 +833,7 @@ class TestGenerateWithJava:
         """Checkstyle/PMD/SpotBugs run as Maven goals the pom resolves.
 
         The #366 pom already pins and configures all three plugins, so
-        the hooks invoke `mvn -q <prefix>:check` — slower than native
+        the hooks invoke `mvn <prefix>:check` — slower than native
         binaries but zero-install and impossible to version-drift from
         the build (single source of tool truth: pom.xml).
         """
@@ -845,7 +845,9 @@ class TestGenerateWithJava:
             None,
         )
         assert hook is not None, f"missing {hook_id} hook"
-        assert hook["entry"].startswith("mvn -q ")
+        # Quiet mode would hide Checkstyle's and PMD's findings, not SpotBugs's.
+        quiet = "-q" if hook_id == "spotbugs" else "-ntp"
+        assert hook["entry"].startswith(f"mvn {quiet} ")
         assert f"{hook_id}:check" in hook["entry"]
         assert hook["pass_filenames"] is False
         assert hook["types"] == ["java"]

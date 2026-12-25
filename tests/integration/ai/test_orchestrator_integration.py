@@ -73,7 +73,7 @@ class TestOrchestratorEndToEndWorkflows:
         mock_client.messages.create.assert_called_once()
         call_kwargs = mock_client.messages.create.call_args.kwargs
         assert call_kwargs["model"] == ModelConfig.OPUS
-        assert call_kwargs["max_tokens"] == 4096
+        assert call_kwargs["max_tokens"] == 20_000
 
     @patch("start_green_stay_green.ai.providers.anthropic_provider.time.sleep")
     @patch("start_green_stay_green.ai.providers.anthropic_provider.Anthropic")

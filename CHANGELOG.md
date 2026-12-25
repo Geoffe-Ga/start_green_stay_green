@@ -16,9 +16,9 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 - **One contract for every language.** `tests/language_contract/` checks that
   a new project in each of the ten languages has one check script, versions
   that stay put, an app folder of its own and jobs that end within 15 minutes.
-  The First Run workflow also plants flaws in new Python, TypeScript, Go, Rust
-  and Ruby projects, one for each check, and fails when a check misses its flaw
-  (Geoffe-Ga/app-goblin#215, #217, #219 and #225).
+  The First Run workflow also plants flaws in a new project of each language,
+  one for each check, and fails when a check misses its flaw
+  (Geoffe-Ga/app-goblin#215, #217, #219, #221, #223, #225, #227, #229 and #231).
 
 - **New Rust projects stop at 10 paths through a function**, like the other
   nine languages. `lint.sh` runs Lizard after Clippy, so it's one more tool to
@@ -32,8 +32,45 @@ Versions up to `1.0.0` were unreleased internal milestones; the
   copy differs. Fourteen of them were behind their source
   (Geoffe-Ga/app-goblin#188).
 
+- **AI features use Claude Sonnet 5.6 by default.** Claude Sonnet 4.5, the
+  default until now, was retired by Anthropic on November 30, 2026, so every
+  AI step that didn't name another model failed. Sonnet 5.6 costs a third less
+  per token. Model ids now live in one file,
+  `start_green_stay_green/ai/models.py`. The `anthropic` extra needs SDK 0.47.0
+  or later.
+
 ### Fixed
 
+- **`green enhance` no longer charges for changes it throws away.** Without
+  `--force` it paid for the AI calls, kept the existing files, said they were
+  re-tuned and recorded them as done. Now it checks first. It keeps existing
+  files, names them, points to `--force`, and tunes only the subagents whose
+  file is missing. When everything exists it reads no API key and exits with
+  code 1. The same goes for `--batch`, which also no longer fetches paid
+  results that it couldn't save. If you ran `green enhance` without `--force`
+  before, run it once with `--force` to get the tuned files (#654).
+
+- **macOS no longer asks for the keychain when the key is already exported.**
+  Start Green opened the keychain before it looked at `ANTHROPIC_API_KEY`,
+  the reverse of what the docs promise. When it does need the keychain and
+  macOS asks, the terminal now says why there can be two dialogs and that
+  Always Allow ends them (#732).
+
+- **AI features work with every current Claude model.** The newest models always
+  think before they answer and can't be forced into a tool call, and `green`
+  relied on the opposite. It now finds the answer wherever it is
+  in the response, leaves room for the thinking, and asks again when a tool call
+  is missing. An answer that was declined or cut off is an error and is no
+  longer written to disk as if it were finished.
+
+- **`green enhance --batch` sends ids that the API accepts.** They held a colon,
+  which the Message Batches API doesn't allow. One unusable answer in a batch no
+  longer discards the others.
+
+- **A new Java project's linters say what's wrong.** `lint.sh` and the
+  pre-commit hooks ran Checkstyle and PMD in Maven's quiet mode, which prints
+  how many violations there are but not where. Now each one is listed with its
+  file, line and rule (Geoffe-Ga/app-goblin#221).
 - **`iteration-trigger.yml` reads the review's real verdict.** It used
   to search the whole review body for "CHANGES_REQUESTED" and then
   "LGTM", so a COMMENTS review that mentioned LGTM was announced as

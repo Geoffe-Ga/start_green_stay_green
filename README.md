@@ -289,15 +289,23 @@ reference subagents in this repo are updated and you want to pull
 the new style into your project.
 
 ```bash
-# Re-tune everything in the current directory:
-green enhance
+# Re-tune everything in the current directory, overwriting what's there:
+green enhance --force
 
 # Subset:
-green enhance --targets claude-md
+green enhance --targets claude-md --force
 
-# Preview the token cost without writing anything:
+# Tune only the subagents whose file is missing:
+green enhance --targets subagents
+
+# Preview the token cost without writing anything (the AI calls are real):
 green enhance --dry-run
 ```
+
+Without `--force`, files that already exist stay exactly as they are, so
+your own edits to `CLAUDE.md` and the subagents are safe. No AI call is
+made for them either. When everything exists already, `green enhance` says
+what it kept, reads no API key, and exits with code 1.
 
 #### Batch mode (Phase 5)
 
@@ -309,19 +317,19 @@ batch ends:
 
 ```bash
 # Submit:
-green enhance --batch --targets subagents
-# → "Submitted batch msgbatch_42 covering 8 subagent(s).
-#    Re-run `green enhance --batch` to fetch results."
+green enhance --batch --targets subagents --force
+# → "Submitted batch msgbatch_42 covering 8 subagent(s). Re-run
+#    `green enhance --batch --targets subagents --force` to fetch results."
 
 # (later — minutes to hours later) Resume:
-green enhance --batch --targets subagents
+green enhance --batch --targets subagents --force
 # → "✓ Batch reconciled: 8 agent(s) written, 0 failed."
 ```
 
 For a single blocking command (typical in CI), pass `--wait`:
 
 ```bash
-green enhance --batch --wait --targets subagents
+green enhance --batch --wait --targets subagents --force
 # Polls every 30 s until the batch ends or the timeout (default 1h)
 # elapses.
 ```
@@ -342,6 +350,10 @@ Limits and trade-offs:
 * Per-request failures (`errored` / `canceled` / `expired`) do *not*
   abort the whole batch — successful agents land on disk, failed
   ones are listed with their names so the user can re-run.
+* `--force` is needed on both calls when the agent files already exist.
+  Without it, the first call submits only the missing agents, and the
+  second one leaves the batch where it is rather than fetch results it
+  couldn't save.
 
 See [`plans/architecture/ADR-001-batch-enhance.md`](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/plans/architecture/ADR-001-batch-enhance.md)
 for the full design rationale.
@@ -360,8 +372,8 @@ constraints:
 | `green init --offline` | ~3 s | 0 | Air-gapped, no key, or you want the scaffold first and the polish later. Identical scaffold to the default mode. |
 | `green init` (default) | ~6–10 s | ≤3 | First-class path. Scaffold + parallel Pass-2 polish in one command. |
 | `green init --no-enhance` | ~3 s | 0 | Same output as `--offline`; convenient when you have a key in the environment but want to skip the polish for this run. |
-| `green enhance` | ~3–6 s | ≤3 | Re-tune the AI artifacts of an existing `green init` project (e.g. after pulling fresh reference subagents from this repo). |
-| `green enhance --batch` | minutes – hours | ≤3 | Same outputs as `green enhance` at 50 % cost via the Anthropic Batches API. Two-call submit-then-resume; pair with `--wait` for a single blocking command. Subagents only. |
+| `green enhance --force` | ~3–6 s | ≤3 | Re-tune the AI artifacts of an existing `green init` project (e.g. after pulling fresh reference subagents from this repo). |
+| `green enhance --batch --force` | minutes – hours | ≤3 | Same outputs as `green enhance --force` at 50 % cost via the Anthropic Batches API. Two-call submit-then-resume; pair with `--wait` for a single blocking command. Subagents only. |
 
 Numbers are rough order-of-magnitude on a Mac M-series with the
 default Sonnet model (see `green --help` for the current pin); your
@@ -385,12 +397,12 @@ completion.
 
 ### Switching modes after the fact
 
-* **`--offline` → polished**: re-run `green enhance` (no need to
-  re-init).
+* **`--offline` → polished**: run `green enhance --force` (no need to
+  re-init). `--force` is what lets it replace the scaffold's files.
 * **Default → re-tune after editing reference subagents**: same —
-  `green enhance`.
+  `green enhance --force`.
 * **Default → cheaper bulk re-tune**: `green enhance --batch
-  --targets subagents`. See the [Batch mode](#batch-mode-phase-5)
+  --targets subagents --force`. See the [Batch mode](#batch-mode-phase-5)
   subsection above.
 
 ### Choosing a provider and model
@@ -501,7 +513,7 @@ other `init` option must be passed on the command line).
 project_name: my-awesome-project
 language: python
 llm_provider: anthropic  # Optional
-llm_model: claude-opus-4-5  # Optional
+llm_model: claude-opus-5-6  # Optional
 ```
 
 **TOML Example:**
@@ -511,7 +523,7 @@ llm_model: claude-opus-4-5  # Optional
 project_name = "my-awesome-project"
 language = "python"
 llm_provider = "anthropic"
-llm_model = "claude-opus-4-5"
+llm_model = "claude-opus-5-6"
 ```
 
 ### Configuration Priority
@@ -585,7 +597,7 @@ green init \
 cat > team-standard.yaml <<EOF
 language: python
 llm_provider: anthropic
-llm_model: claude-opus-4-5
+llm_model: claude-opus-5-6
 EOF
 
 # Generate project with team standards
