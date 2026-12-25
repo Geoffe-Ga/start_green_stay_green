@@ -303,7 +303,9 @@ def commands(script: str) -> list[str]:
         Its commands without comments or blank lines.
     """
     lines = script.replace("\\\n", " ").splitlines()
-    stripped = (re.sub(r"\s+", " ", line).strip() for line in lines)
+    # A "#" with a quote after it may be text, as in echo 'issue #1'.
+    uncommented = (re.sub(r"(^|\s)#[^'\"]*$", "", line) for line in lines)
+    stripped = (re.sub(r"\s+", " ", line).strip() for line in uncommented)
     return [line for line in stripped if line and not line.startswith("#")]
 
 
@@ -609,7 +611,7 @@ def main(argv: list[str] | None = None) -> int:
         arguments.languages = list(SUPPORTED_LANGUAGES)
     try:
         return 0 if arguments.handler(arguments) else 1
-    except FirstRunError as error:
+    except (FirstRunError, subprocess.CalledProcessError, FileNotFoundError) as error:
         emit(f"FAILED: {error}")
         return 1
 

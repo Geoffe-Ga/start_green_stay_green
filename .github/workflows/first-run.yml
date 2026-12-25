@@ -1,0 +1,109 @@
+name: First Run
+
+# Generates a project in each language, commits it, and runs the steps of the
+# CI workflow that project ships with, on the runners it asks for. The same
+# check runs on your machine with `python scripts/first_run.py run <language>`.
+
+on:
+  pull_request:
+    paths:
+      - "start_green_stay_green/**"
+      - "reference/ci/**"
+      - "reference/manifests/**"
+      - "templates/**"
+      - "scripts/first_run.py"
+      - ".github/workflows/first-run.yml"
+  # Weekly: a new CVE or a tool that vanished shows up before a user finds it
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Languages whose first run is green. Add one when it is.
+  LANGUAGES: python typescript ruby java kotlin csharp cpp
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install the generator's dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Read the jobs from each generated workflow
+        id: plan
+        run: |
+          read -ra languages <<< "$LANGUAGES"
+          matrix="$(python scripts/first_run.py plan "${languages[@]}")"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  first-run:
+    name: ${{ matrix.label }}
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # The project takes the workspace over, as if this were its own
+      # repository, so the generator and its tools move out of the way.
+      - name: Generate the project and commit it
+        env:
+          JOB: ${{ matrix.job }}
+          LANGUAGE: ${{ matrix.language }}
+          MATRIX: ${{ matrix.matrix }}
+        run: |
+          generator="$RUNNER_TEMP/generator"
+          cp -R "$GITHUB_WORKSPACE" "$generator"
+          find "$GITHUB_WORKSPACE" -mindepth 1 -delete
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet -r "$generator/requirements.txt"
+          "$RUNNER_TEMP/tools/bin/python" "$generator/scripts/first_run.py" \
+            prepare "$LANGUAGE" --job "$JOB" --matrix "$MATRIX"
+
+      - name: Run the project's own CI steps
+        uses: ./.git/first-run
+
+      - name: Check that nothing was rewritten or left behind
+        env:
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          "$RUNNER_TEMP/tools/bin/python" \
+            "$RUNNER_TEMP/generator/scripts/first_run.py" verify "$LANGUAGE"
+
+  # One name to require in branch protection, whatever the matrix holds
+  result:
+    name: First run is green
+    needs: [plan, first-run]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail unless every job passed
+        env:
+          RESULTS: ${{ needs.plan.result }} ${{ needs.first-run.result }}
+        run: '[ "$RESULTS" = "success success" ]'
