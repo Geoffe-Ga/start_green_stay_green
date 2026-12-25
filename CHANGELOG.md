@@ -145,6 +145,7 @@ Phase 6 follow-ups in progress (issues #316–#319).
   (`Follow-ups filed: none` when nothing was actionable). Applies to
   this repo and to the `--with-ralph-loop` templates.
 
+<<<<<<< HEAD
 - **Java, Kotlin, C# and C++ projects pass their own checks on the first
   run.** None of the four did before. CI now runs the same two commands
   as a developer, `./scripts/check-all.sh` and `pre-commit run
@@ -164,6 +165,15 @@ Phase 6 follow-ups in progress (issues #316–#319).
   - Java and Kotlin package names drop separators
     (`com.example.wristtimer`, not `com.example.wrist_timer`), because
     both languages' style checks reject underscores there.
+=======
+### Fixed
+
+- **A new Python app's checks read the app's own code.** The generated CI
+  aimed Bandit, Xenon, Radon and Vulture at `src/`, which the generator
+  doesn't create, and Bandit and Xenon pass when a folder is missing.
+  They now name the package folder, and the generated `security.sh` and
+  `complexity.sh` fail if that folder is gone (Geoffe-Ga/app-goblin#68).
+>>>>>>> origin/main
 
 ## [1.0.0] — 2026-05-10
 
