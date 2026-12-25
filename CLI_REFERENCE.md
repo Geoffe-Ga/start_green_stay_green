@@ -871,6 +871,15 @@ Gives users who ran `green init --offline` (or who have updated their
 reference skills/subagents) a way to add or refresh the AI-tuned artifacts
 without re-scaffolding the whole project.
 
+Existing files are kept unless you pass [`--force`](#--force---f-optional),
+and no AI call is made for a file that would be kept:
+
+| Without `--force` | What happens |
+|-------------------|--------------|
+| Every file exists | Nothing is written and no API key is read. The output names the files it kept. Exit code 1. |
+| Some subagent files are missing | Only the missing ones are tuned, with one AI call each. The rest are kept. |
+| Every file exists, and nothing they're built from has changed since the last recorded tune | Nothing to do. Exit code 0. |
+
 **Arguments**:
 
 ##### `project_path` (Optional)
@@ -908,8 +917,8 @@ Run in non-interactive mode (skip keyring prompts).
 
 ##### `--force` / `-f` (Optional)
 
-Overwrite files without prompting, and re-tune a target even when nothing it
-is built from has changed. Off by default. A new version of `green` with a
+Overwrite the existing files, your own edits included, and re-tune a target
+even when nothing it is built from has changed. Off by default. A new version of `green` with a
 newer default model doesn't re-tune by itself; pass `--force` to get the new
 model's work.
 
@@ -920,6 +929,11 @@ Submit subagent tunings via the Anthropic Message Batches API (50% cheaper,
 re-run to fetch results, or pass `--wait` to block until done. Providers
 without batch support (see `green providers`) fall back to sequential API
 calls with a loud warning — never a crash, never silently dropped work.
+
+When the agent files already exist, pass `--force` on both calls. Without it,
+the first call submits only the missing agents, and the second one stops
+before it fetches results that it couldn't save. The batch stays recorded, so
+adding `--force` still picks it up.
 
 ##### `--wait` (Optional)
 
@@ -940,25 +954,28 @@ above. Provider/model resolve with the same four-tier precedence: CLI flag
 **Examples**:
 ```bash
 # Re-tune everything in the current directory
-green enhance
+green enhance --force
 
 # Re-tune only CLAUDE.md in a specific project
-green enhance ./my-app --targets claude-md
+green enhance ./my-app --targets claude-md --force
+
+# Tune only the subagents whose file is missing
+green enhance --targets subagents
 
 # Preview the token cost without writing anything
 green enhance --dry-run
 
 # Cheaper subagent tuning via the Batches API
-green enhance --targets subagents --batch
-green enhance --targets subagents --batch --wait   # or block until done
+green enhance --targets subagents --batch --force
+green enhance --targets subagents --batch --force --wait   # or block until done
 ```
 
 #### Exit Codes
 
 | Code | Meaning |
 |------|---------|
-| 0 | Success - artifacts re-tuned (or dry-run preview shown) |
-| 1 | Invalid path, project metadata could not be inferred, unknown `--targets` value, or no API key available |
+| 0 | Success - artifacts re-tuned, already up to date, or dry-run preview shown |
+| 1 | Every file to tune already exists and `--force` was not passed, invalid path, project metadata could not be inferred, unknown `--targets` value, or no API key available |
 
 ## Environment Variables
 
