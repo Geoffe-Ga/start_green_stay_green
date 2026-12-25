@@ -1159,6 +1159,38 @@ async def test_generate_all_agents_preserves_required_order(
     assert list(results) == list(REQUIRED_AGENTS)
 
 
+@pytest.mark.asyncio
+async def test_agent_names_limits_the_paid_calls(
+    tmp_path: Path, mocker: MockerFixture
+) -> None:
+    """Only the named agents are tuned, one call each (#654)."""
+    agents_dir = tmp_path / "agents"
+    agents_dir.mkdir()
+    for source_file in REQUIRED_AGENTS.values():
+        (agents_dir / source_file).write_text(SAMPLE_AGENT_CONTENT)
+    generator = SubagentsGenerator(
+        mocker.Mock(),
+        reference_dir=agents_dir,
+        agent_names=["performance", "refactorer"],
+    )
+    tune = mocker.patch.object(
+        generator.tuner,
+        "tune",
+        AsyncMock(return_value=mocker.Mock(content="# C", changes=[])),
+    )
+
+    results = await generator.generate_all_agents("ctx")
+
+    assert list(results) == ["performance", "refactorer"]
+    assert tune.await_count == 2
+
+
+def test_no_agent_names_is_not_the_same_as_every_agent(mocker: MockerFixture) -> None:
+    """An empty selection plans nothing rather than falling back to all."""
+    generator = SubagentsGenerator(mocker.Mock(), agent_names=())
+    assert not generator.build_batch_plan("ctx")
+
+
 # Mutation-killing tests: generate() NotImplementedError message
 
 

@@ -40,6 +40,7 @@ from unittest.mock import patch
 import pytest
 import typer
 from typer.testing import CliRunner
+from typer.testing import Result
 import yaml
 
 from start_green_stay_green import __version__
@@ -2163,7 +2164,8 @@ class TestOfflineAndNoEnhanceFlags:
         assert result.exit_code == 0
         mock_init_orch.assert_called_once()
         # The key-found branch ran (not the no-key branch).
-        assert "run `green enhance`" in result.stdout
+        # ``init`` has just written the files, so only ``--force`` tunes them.
+        assert "run `green enhance --force`" in result.stdout
         assert "no API key found" not in result.stdout
 
     def test_offline_and_no_enhance_together_exits(self, tmp_path: Path) -> None:
@@ -2565,7 +2567,7 @@ class TestEnhanceCommand:
         runner = CliRunner()
         result = runner.invoke(
             cli.app,
-            ["enhance", str(project), "--no-interactive"],
+            ["enhance", str(project), "--force", "--no-interactive"],
         )
 
         assert result.exit_code == 0, result.stdout
@@ -2594,6 +2596,7 @@ class TestEnhanceCommand:
                 str(project),
                 "--targets",
                 "claude-md",
+                "--force",
                 "--no-interactive",
             ],
         )
@@ -2656,6 +2659,7 @@ class TestEnhanceCommand:
                 "typescript",
                 "--targets",
                 "claude-md",
+                "--force",
                 "--no-interactive",
             ],
         )
@@ -2918,8 +2922,20 @@ class TestEnhanceSkipUnchanged:
             "# Claude Code Project Context: phase-3c-project\n", encoding="utf-8"
         )
         (project / "pyproject.toml").write_text("[project]\nname='x'\n")
-        (project / ".claude" / "agents").mkdir(parents=True)
+        # Every output exists, so only the recorded hash and ``--force``
+        # decide what runs. The helpers are mocked and write nothing.
+        agents = project / ".claude" / "agents"
+        agents.mkdir(parents=True)
+        for name in REQUIRED_AGENTS:
+            (agents / f"{name}.md").write_text("agent\n", encoding="utf-8")
         return project
+
+    @staticmethod
+    def _tune(project: Path) -> Result:
+        """Run a full tune, which records both targets as completed."""
+        return CliRunner().invoke(
+            cli.app, ["enhance", str(project), "--force", "--no-interactive"]
+        )
 
     @staticmethod
     def _flat(text: str) -> str:
@@ -2939,8 +2955,7 @@ class TestEnhanceSkipUnchanged:
         _make_orch_mock(mock_init)
         project = self._make_project(tmp_path)
 
-        runner = CliRunner()
-        result = runner.invoke(cli.app, ["enhance", str(project), "--no-interactive"])
+        result = self._tune(project)
 
         assert result.exit_code == 0, result.stdout
 
@@ -2966,7 +2981,7 @@ class TestEnhanceSkipUnchanged:
 
         runner = CliRunner()
         # First run — both targets execute, state is written.
-        first = runner.invoke(cli.app, ["enhance", str(project), "--no-interactive"])
+        first = self._tune(project)
         assert first.exit_code == 0
         assert mock_claude.call_count == 1
         assert mock_subagents.call_count == 1
@@ -2999,7 +3014,7 @@ class TestEnhanceSkipUnchanged:
 
         runner = CliRunner()
         # Seed state with a successful first run.
-        runner.invoke(cli.app, ["enhance", str(project), "--no-interactive"])
+        self._tune(project)
         mock_claude.reset_mock()
         mock_subagents.reset_mock()
 
@@ -3037,20 +3052,20 @@ class TestEnhanceSkipUnchanged:
     @patch("start_green_stay_green.cli._enhance_subagents")
     @patch("start_green_stay_green.cli._enhance_claude_md")
     @patch("start_green_stay_green.cli._initialize_orchestrator")
-    def test_changed_overrides_skip(
+    def test_changed_inputs_need_force(
         self,
         mock_init: Mock,
         mock_claude: Mock,
         mock_subagents: Mock,
         tmp_path: Path,
     ) -> None:
-        """Project name change → CLAUDE.md hash differs → re-tune fires."""
+        """Changed inputs are not "unchanged", but existing files still win (#654)."""
         _make_orch_mock(mock_init)
         project = self._make_project(tmp_path)
 
         runner = CliRunner()
         # Seed state with the auto-detected project name.
-        runner.invoke(cli.app, ["enhance", str(project), "--no-interactive"])
+        self._tune(project)
         mock_claude.reset_mock()
         mock_subagents.reset_mock()
 
@@ -3065,9 +3080,12 @@ class TestEnhanceSkipUnchanged:
                 "--no-interactive",
             ],
         )
-        assert result.exit_code == 0
-        assert mock_claude.call_count == 1
-        assert mock_subagents.call_count == 1
+        assert result.exit_code == 1
+        mock_claude.assert_not_called()
+        mock_subagents.assert_not_called()
+        flat = self._flat(result.stdout)
+        assert "unchanged" not in flat
+        assert "Kept the existing CLAUDE.md" in flat
 
     @patch("start_green_stay_green.cli._enhance_subagents")
     @patch("start_green_stay_green.cli._enhance_claude_md")
@@ -3117,7 +3135,7 @@ class TestEnhanceSkipUnchanged:
         runner = CliRunner()
 
         # Seed real state.
-        runner.invoke(cli.app, ["enhance", str(project), "--no-interactive"])
+        self._tune(project)
         state_file = project / ".claude" / ".enhance-state.json"
         seeded_bytes = state_file.read_bytes()
 
@@ -3149,7 +3167,7 @@ class TestEnhanceSkipUnchanged:
         project = self._make_project(tmp_path)
         runner = CliRunner()
 
-        runner.invoke(cli.app, ["enhance", str(project), "--no-interactive"])
+        self._tune(project)
         state_file = project / ".claude" / ".enhance-state.json"
         seeded_bytes = state_file.read_bytes()
         mock_claude.reset_mock()
@@ -3193,7 +3211,7 @@ class TestEnhanceSkipUnchanged:
         runner = CliRunner()
 
         # Seed state (real ``save_state``).
-        runner.invoke(cli.app, ["enhance", str(project), "--no-interactive"])
+        self._tune(project)
 
         # Second run — every target skipped. Patch ``save_state`` only
         # for this invocation so the seed actually persisted.
@@ -3288,9 +3306,11 @@ class TestEnhanceDispatchAssertion:
     def test_assert_raises_when_helper_is_undefined(self) -> None:
         """A typo'd helper name in the table is caught at import time."""
         bogus = cli._EnhanceTargetSpec(
+            label="bogus",
             skip_message="[dim]nope[/dim]",
             helper_name="_does_not_exist",
             hash_helper_name="_hash_claude_md_inputs",
+            outputs=cli._claude_md_outputs,
         )
         with (
             patch.dict(cli._ENHANCE_DISPATCH, {"bogus": bogus}, clear=False),
@@ -3301,9 +3321,11 @@ class TestEnhanceDispatchAssertion:
     def test_assert_raises_when_hash_helper_is_undefined(self) -> None:
         """The guard also catches typos in ``hash_helper_name``."""
         bogus = cli._EnhanceTargetSpec(
+            label="bogus",
             skip_message="[dim]nope[/dim]",
             helper_name="_enhance_claude_md",
             hash_helper_name="_does_not_exist",
+            outputs=cli._claude_md_outputs,
         )
         with (
             patch.dict(cli._ENHANCE_DISPATCH, {"bogus": bogus}, clear=False),
@@ -3620,7 +3642,8 @@ class TestEnhanceBatchCLI:
         run_batch.assert_not_called()
         run_pipeline.assert_called_once()
         # The fallback runs the exact targets --batch was asked for.
-        assert run_pipeline.call_args.kwargs["selected_targets"] == ("subagents",)
+        plans = run_pipeline.call_args.kwargs["plans"]
+        assert [plan.target for plan in plans] == ["subagents"]
 
     def test_fallback_with_wait_flag_does_not_crash(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

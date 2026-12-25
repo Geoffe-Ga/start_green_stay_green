@@ -41,6 +41,15 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ### Fixed
 
+- **`green enhance` no longer charges for changes it throws away.** Without
+  `--force` it paid for the AI calls, kept the existing files, said they were
+  re-tuned and recorded them as done. Now it checks first. It keeps existing
+  files, names them, points to `--force`, and tunes only the subagents whose
+  file is missing. When everything exists it reads no API key and exits with
+  code 1. The same goes for `--batch`, which also no longer fetches paid
+  results that it couldn't save. If you ran `green enhance` without `--force`
+  before, run it once with `--force` to get the tuned files (#654).
+
 - **macOS no longer asks for the keychain when the key is already exported.**
   Start Green opened the keychain before it looked at `ANTHROPIC_API_KEY`,
   the reverse of what the docs promise. When it does need the keychain and
