@@ -122,6 +122,8 @@ Phase 6 follow-ups in progress (issues #316–#319).
 
 - The package is built with hatchling instead of setuptools, and its
   metadata links to this repository.
+- Sphinx is no longer a development dependency. `scripts/docs.sh` uses
+  pdoc, and Sphinx held docutils at a version with two known CVEs.
 
 - **`address-feedback` turns on auto-merge once every gate passes.**
   After a current trusted `LGTM`, or a `COMMENTS` verdict with every

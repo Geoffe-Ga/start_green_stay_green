@@ -107,8 +107,6 @@ dev = [
 
     # Documentation
     "pdoc>=14.0.0",
-    "sphinx>=7.2.0",
-    "sphinx-rtd-theme>=2.0.0",
 
     # Development utilities
     "ipython>=8.20.0",

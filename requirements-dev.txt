@@ -67,8 +67,6 @@ commitizen>=3.13.0,<5.0.0
 
 # Documentation
 pdoc>=14.0.0,<17.0.0
-sphinx>=7.2.0,<10.0.0
-sphinx-rtd-theme>=2.0.0,<4.0.0
 
 # Development utilities
 ipython>=8.20.0,<10.0.0
