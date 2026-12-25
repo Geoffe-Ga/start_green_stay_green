@@ -307,6 +307,22 @@ class TestWorkflow:
         assert result.exit_code == 0, result.output
         assert names == ["demo-app", "demo-app"]
 
+    def test_every_job_has_a_time_limit_and_a_cache(self, project: Path) -> None:
+        jobs = _yaml(project / ".github/workflows/ci.yml")["jobs"]
+
+        for name, job in jobs.items():
+            assert job["timeout-minutes"] <= 15, name
+            inputs = [step["with"] for step in job["steps"] if "with" in step]
+            assert any({"cache", "key"} & set(given) for given in inputs), name
+
+    def test_readme_says_how_long_each_job_took(self, project: Path) -> None:
+        text = (project / "README.md").read_text(encoding="utf-8")
+        table = text.partition("## How long CI takes")[2].partition("\n## ")[0]
+
+        assert re.search(r"on [A-Z][a-z]+ \d+, 20\d\d:", table)
+        for job in ("backend", "frontend", "Shared files"):
+            assert re.search(rf"^\| {job} \| \d+ .*\|$", table, re.MULTILINE), job
+
     def test_mutation_tests_run_weekly_for_both_sides(self, project: Path) -> None:
         text = (project / ".github/workflows/mutation.yml").read_text(encoding="utf-8")
         jobs = yaml.safe_load(text)["jobs"]
@@ -437,6 +453,27 @@ class TestScripts:
         assert result.stderr == f"✗ check-all.sh failed in: {broken}\n"
         assert "backend got: " in result.stdout
         assert "frontend got: " in result.stdout
+
+    def test_sides_run_at_the_same_time(self, repo: Path) -> None:
+        """Each side waits for the other to start, so taking turns would hang."""
+        for folder, other in (("backend", "frontend"), ("frontend", "backend")):
+            waiting = repo / other / "scripts" / "started"
+            script = repo / folder / "scripts" / "check-all.sh"
+            body = (
+                f'#!/bin/sh\ntouch "{script.parent}/started"\n'
+                f'until [ -e "{waiting}" ]; do sleep 0.01; done\n'
+            )
+            self._script(script, body)
+
+        assert self._run(repo).returncode == 0
+
+    def test_output_stays_in_one_piece_with_its_time(self, repo: Path) -> None:
+        lines = self._run(repo).stdout.splitlines()
+
+        for folder in ("backend", "frontend"):
+            start = lines.index(f"##### {folder}: check-all.sh")
+            assert lines[start + 1] == f"{folder} got: "
+            assert re.fullmatch(rf"##### {folder} took \d+s", lines[start + 2])
 
     def test_one_side_can_be_picked(self, repo: Path) -> None:
         self._check(repo, "backend", exit_code=1)
