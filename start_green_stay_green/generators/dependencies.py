@@ -261,6 +261,8 @@ ruff>=0.1.0
 black>=23.0.0
 isort>=5.12.0
 mypy>=1.5.0
+pylint>=3.0.0
+vulture>=2.10
 
 # Security
 bandit>=1.7.5
@@ -323,9 +325,12 @@ dev = [
     "black>=23.0.0",
     "isort>=5.12.0",
     "mypy>=1.5.0",
+    "pylint>=3.0.0",
+    "vulture>=2.10",
     "bandit>=1.7.5",
     "pip-audit>=2.7.0",
     "radon>=6.0.0",
+    "xenon>=0.9.0",
     "mutmut>=2.4.0,<3.0.0",
     "pre-commit>=3.4.0",
     "PyYAML>=6.0.0",
@@ -436,6 +441,10 @@ ignore = []
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*" = ["S101"]  # Allow assert in tests
+
+[tool.pylint.main]
+fail-under = 9.0
+fail-on = ["E", "F"]  # An error always fails, whatever the score
 
 [tool.bandit]
 exclude_dirs = ["tests", "venv", "virtualenv"]

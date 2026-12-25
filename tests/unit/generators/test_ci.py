@@ -1511,15 +1511,42 @@ class TestCIGeneratorTemplatePath:
         assert "None" not in workflow.content
         assert "name: CI\n" in workflow.content
 
-    def test_python_workflow_checks_the_package_folder(self) -> None:
-        """Every check names the app's own folder, never a ``src/`` it lacks."""
+    def test_python_workflow_imports_the_app_it_built(self) -> None:
+        """The build job checks the app's wheel, from outside the checkout."""
         generator = CIGenerator(language="python", project_name="my-cool-app")
 
-        content = generator.generate_workflow().content
+        jobs = yaml.safe_load(generator.generate_workflow().content)["jobs"]
 
-        assert "bandit -r my_cool_app/ -c pyproject.toml" in content
-        assert "--max-average A my_cool_app/" in content
-        assert "src" not in content
+        (verify,) = (
+            step for step in jobs["build"]["steps"] if "import" in step.get("run", "")
+        )
+        assert verify["run"].splitlines() == [
+            'cd "$RUNNER_TEMP"',
+            'python -c "import my_cool_app; print(my_cool_app.__version__)"',
+        ]
+
+    def test_python_quality_job_runs_the_scripts_and_nothing_else(self) -> None:
+        """Checks live in the scripts, so CI and a person can't disagree."""
+        generator = CIGenerator(language="python", project_name="my-cool-app")
+
+        jobs = yaml.safe_load(generator.generate_workflow().content)["jobs"]
+
+        commands = [step["run"] for step in jobs["quality"]["steps"] if "run" in step]
+        assert commands[1:] == ["./scripts/check-all.sh", "./scripts/mutation.sh"]
+        assert commands[0].splitlines() == [
+            "python -m pip install --upgrade pip",
+            "pip install -r requirements.txt -r requirements-dev.txt",
+        ]
+
+    def test_python_workflow_needs_nothing_from_sgsg(self) -> None:
+        """No step imports sgsg, or uploads with a token nobody has."""
+        generator = CIGenerator(language="python", project_name="my-cool-app")
+
+        content = generator.generate_workflow().content.lower()
+
+        assert "start_green_stay_green" not in content
+        assert "codecov" not in content
+        assert "secrets." not in content
 
     def test_python_workflow_needs_a_project_name(self) -> None:
         """Without a name it raises, rather than aiming Bandit at ``/``."""

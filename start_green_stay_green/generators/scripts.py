@@ -713,11 +713,11 @@ Usage: $(basename "$0") [OPTIONS]
 Run all quality checks in sequence.
 
 Runs:
-  1. Linting (Ruff)
+  1. Linting (Ruff, Pylint + Vulture)
   2. Formatting (Black + isort)
   3. Type checking (MyPy)
-  4. Security checks (Bandit + Safety)
-  5. Complexity analysis (Radon)
+  4. Security checks (Bandit + pip-audit)
+  5. Complexity analysis (Radon + Xenon)
   6. Unit tests
   7. Coverage report
 
@@ -902,7 +902,7 @@ exit 0
     def _python_lint_script(self) -> str:
         """Generate Python lint.sh script."""
         return """#!/usr/bin/env bash
-# scripts/lint.sh - Run linting checks with Ruff
+# scripts/lint.sh - Run linting checks with Ruff, Pylint and Vulture
 # Usage: ./scripts/lint.sh [--fix] [--check] [--verbose] [--help]
 
 set -euo pipefail
@@ -911,7 +911,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
 FIX=false
-CHECK=false
 VERBOSE=false
 
 # Parse command line arguments
@@ -922,7 +921,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --check)
-            CHECK=true
+            FIX=false
             shift
             ;;
         --verbose)
@@ -933,10 +932,10 @@ while [[ $# -gt 0 ]]; do
             cat << EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Run linting checks on the project using Ruff.
+Run linting checks on the project using Ruff, Pylint and Vulture.
 
 OPTIONS:
-    --fix       Auto-fix linting issues where possible
+    --fix       Auto-fix the issues Ruff can fix, and stop there
     --check     Check only, fail if issues found (default mode)
     --verbose   Show detailed output
     --help      Display this help message
@@ -969,18 +968,23 @@ fi
 
 echo "=== Linting (Ruff) ==="
 
+EXIT_CODE=0
 if $FIX; then
     if $VERBOSE; then
         echo "Fixing linting issues..."
     fi
-    ruff check . --fix
-    EXIT_CODE=$?
+    ruff check . --fix || EXIT_CODE=1
 else
     if $VERBOSE; then
         echo "Checking for linting issues..."
     fi
-    ruff check .
-    EXIT_CODE=$?
+    ruff check . || EXIT_CODE=1
+
+    echo "=== Linting (Pylint) ==="
+    pylint __PACKAGE_NAME__/ tests/ || EXIT_CODE=1
+
+    echo "=== Dead Code (Vulture) ==="
+    vulture __PACKAGE_NAME__/ --min-confidence 80 || EXIT_CODE=1
 fi
 
 if [ $EXIT_CODE -eq 0 ]; then
@@ -990,7 +994,7 @@ else
     echo "✗ Linting checks failed" >&2
     exit 1
 fi
-"""
+""".replace("__PACKAGE_NAME__", self.config.package_name)
 
     def _python_test_script(self) -> str:
         """Generate Python test.sh script."""
@@ -1198,7 +1202,7 @@ fi
 echo "=== Type Checking (MyPy) ==="
 
 if command -v mypy &> /dev/null; then
-    mypy {self.config.package_name}/ || {{
+    mypy {self.config.package_name}/ tests/ || {{
         echo "✗ Type checking failed" >&2
         exit 1
     }}
@@ -1624,7 +1628,7 @@ if command -v xenon &> /dev/null; then
     if $VERBOSE; then
         echo "Running Xenon complexity check..."
     fi
-    xenon --max-absolute B --max-modules B --max-average B __PACKAGE_NAME__/ || \
+    xenon --max-absolute B --max-modules A --max-average A __PACKAGE_NAME__/ || \
         { echo "✗ Complexity exceeds thresholds" >&2; exit 1; }
 else
     if $VERBOSE; then

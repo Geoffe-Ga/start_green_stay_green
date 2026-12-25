@@ -66,7 +66,7 @@ class TestCIMutationPosture:
 
     #: Language → command fragment its mutation step must run.
     MUTATION_COMMANDS: ClassVar[dict[str, str]] = {
-        "python": "mutmut run",
+        "python": "scripts/mutation.sh",
         "typescript": "npx stryker run",
     }
 

@@ -65,9 +65,12 @@ _SHARED_GATE_DOCS: dict[str, GateDoc] = {
 _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
     "python": {
         "format.sh": GateDoc("isort . && black ."),
-        "lint.sh": GateDoc("ruff check ."),
+        "lint.sh": GateDoc(
+            f"ruff check . && pylint {_PACKAGE_PLACEHOLDER}/ tests/"
+            f" && vulture {_PACKAGE_PLACEHOLDER}/ --min-confidence 80"
+        ),
         "test.sh": GateDoc("pytest tests/"),
-        "typecheck.sh": GateDoc(f"mypy {_PACKAGE_PLACEHOLDER}/"),
+        "typecheck.sh": GateDoc(f"mypy {_PACKAGE_PLACEHOLDER}/ tests/"),
         "coverage.sh": GateDoc(
             f"pytest --cov={_PACKAGE_PLACEHOLDER} --cov-branch"
             " --cov-report=term-missing --cov-fail-under=90 tests/"
@@ -75,7 +78,7 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
         "security.sh": GateDoc(f"bandit -r {_PACKAGE_PLACEHOLDER}/ && pip-audit"),
         "complexity.sh": GateDoc(
             f"radon cc -a {_PACKAGE_PLACEHOLDER}/ && xenon --max-absolute B"
-            f" --max-modules B --max-average B {_PACKAGE_PLACEHOLDER}/"
+            f" --max-modules A --max-average A {_PACKAGE_PLACEHOLDER}/"
         ),
         "mutation.sh": GateDoc("mutmut run"),
     },
