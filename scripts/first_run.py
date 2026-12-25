@@ -15,6 +15,9 @@ Three rules make the result mean "local and remote agree":
 - Afterwards the working tree must be clean: a check that rewrote a file, or
   output that ``.gitignore`` misses, fails.
 
+Then flaws are planted in the project, one at a time, to see its checks catch
+them: ``planted_flaws.py``. Once per language, whatever the matrix holds.
+
 Python projects also run the scripts that a first push never reaches, such
 as ``mutation.sh`` and ``fix-all.sh``, so a broken one shows up here too.
 
@@ -39,6 +42,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -47,6 +51,7 @@ import time
 from typing import Any
 from typing import Final
 
+from planted_flaws import has_flaws
 import yaml
 
 ROOT: Final = Path(__file__).resolve().parent.parent
@@ -251,7 +256,8 @@ def read_jobs(project: Path, language: str) -> list[Job]:
 
     Returns:
         One entry per job and matrix combination, each ending with the steps
-        in :data:`HAND_RUN_STEPS` for this language.
+        in :data:`HAND_RUN_STEPS` for this language. The first one that runs
+        the full check plants the language's flaws before those.
     """
     workflow = yaml.safe_load((project / WORKFLOW).read_text(encoding="utf-8"))
     if "defaults" in workflow:
@@ -265,7 +271,41 @@ def read_jobs(project: Path, language: str) -> list[Job]:
     ]
     check_gates(jobs, gate_commands(language))
     by_hand = HAND_RUN_STEPS.get(language, ())
-    return [replace(job, steps=job.steps + by_hand) for job in jobs]
+    checker = next((job for job in jobs if runs_every_check(job)), None)
+    flaws = flaw_steps(language)
+    return [
+        replace(job, steps=job.steps + (flaws if job is checker else ()) + by_hand)
+        for job in jobs
+    ]
+
+
+def runs_every_check(job: Job) -> bool:
+    """Say whether a job runs ``check-all.sh``, so it has every tool.
+
+    Args:
+        job: The job.
+
+    Returns:
+        True when one of its steps does.
+    """
+    return any(GATE_COMMANDS[0] in commands(step.get("run", "")) for step in job.steps)
+
+
+def flaw_steps(language: str) -> tuple[dict[str, Any], ...]:
+    """Build the step that plants a language's flaws.
+
+    Args:
+        language: Language the project was generated for.
+
+    Returns:
+        The step, or none for a project with several languages: their checks
+        are the same scripts.
+    """
+    if not has_flaws(language):
+        return ()
+    script = ROOT / "scripts" / "planted_flaws.py"
+    run = shlex.join([sys.executable, str(script), language])
+    return ({"name": "Plant flaws for the checks to catch", "run": run},)
 
 
 def gate_commands(language: str) -> set[str]:

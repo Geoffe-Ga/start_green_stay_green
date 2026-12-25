@@ -28,6 +28,7 @@ import tempfile
 from typing import Final
 
 from first_run import generate
+from planted_flaws import RUN_CHECK
 from weekly_runs import REPOSITORY
 from weekly_runs import WORKFLOW
 from weekly_runs import read_jobs
@@ -154,7 +155,6 @@ COMPLEXITY_LIMITS: Final = {
     "cpp": ("scripts/lint.sh", "MAX_CCN=10\n"),
 }
 
-RUN_CHECK: Final = re.compile(r'^run_check "[^"]+" "?([\w-]+\.sh)"?(.*)$', re.MULTILINE)
 HERE_DOCUMENT: Final = re.compile(r"<< ?'?(\w+)'?.*?^\1$", re.MULTILINE | re.DOTALL)
 # Lines that talk about a tool without running it.
 TALK: Final = re.compile(r"(#|echo |fail |(if|elif) .*command -v )")
