@@ -25,10 +25,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Languages whose first run is green. Add one when it is.
-  LANGUAGES: python typescript ruby java kotlin csharp cpp
-
 jobs:
   plan:
     name: Plan
@@ -53,8 +49,7 @@ jobs:
       - name: Read the jobs from each generated workflow
         id: plan
         run: |
-          read -ra languages <<< "$LANGUAGES"
-          matrix="$(python scripts/first_run.py plan "${languages[@]}")"
+          matrix="$(python scripts/first_run.py plan)"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   first-run:
