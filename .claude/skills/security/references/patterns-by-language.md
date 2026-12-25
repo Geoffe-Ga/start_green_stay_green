@@ -54,6 +54,25 @@ cursor.execute(query, (email,))
 ```
 
 ### API Key Management
+
+A hosted app reads secrets from the environment its host sets, in one place, and stops at startup when one is missing:
+
+```python
+import os
+
+def get_required_secret(name: str) -> str:
+    value = os.environ.get(name, "")
+    if not value:
+        raise RuntimeError(f"Required secret {name} is not set")
+    return value
+
+# WRONG: API_KEY = "sk-ant-1234567890"  # pragma: allowlist secret
+# WRONG: logger.info("Using key %s", api_key)
+# CORRECT: api_key = get_required_secret("ANTHROPIC_API_KEY")
+```
+
+A command-line or desktop tool on someone's own computer uses the OS keyring:
+
 ```python
 import keyring
 
@@ -62,10 +81,6 @@ def get_api_key(key_name: str) -> str:
     if not api_key:
         raise ValueError(f"API key '{key_name}' not found in OS keyring.")
     return api_key
-
-# WRONG: API_KEY = "sk-ant-1234567890"  # pragma: allowlist secret
-# WRONG: api_key = os.environ.get("API_KEY")
-# CORRECT: api_key = get_api_key("claude_api_key")
 ```
 
 ## TypeScript

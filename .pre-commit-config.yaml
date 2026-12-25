@@ -133,7 +133,8 @@ repos:
     hooks:
       - id: detect-secrets
         args: ['--baseline', '.secrets.baseline']
-        exclude: '^reference/skills/'
+        # The lock holds a commit and fingerprints, which look like keys.
+        exclude: '^reference/skills(/|\.lock\.json$)'
 
   # Conventional commits
   - repo: https://github.com/commitizen-tools/commitizen

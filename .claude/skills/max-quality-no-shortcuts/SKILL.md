@@ -1,14 +1,13 @@
 ---
 name: max-quality-no-shortcuts
 description: >-
-  Anti-bypass philosophy for linter and type checker warnings. Activates
-  when you consider adding noqa, type-ignore, pylint-disable, or similar
-  bypasses. Fix the root cause instead. Covers complexity refactoring,
-  type fixes, and argument reduction patterns.
-  Do NOT use for general code quality guidance (use vibe or stay-green).
+  Use when you consider adding noqa, type-ignore, pylint-disable, or a similar
+  bypass for a linter or type checker warning. Fix the root cause instead.
+  Covers complexity refactoring, type fixes, and argument reduction patterns.
+  Do NOT use for general code quality guidance (use stay-green).
 metadata:
   author: Geoff
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # MAX QUALITY: No Shortcuts

@@ -1,18 +1,12 @@
 ---
 name: stay-green
 description: >-
-  Local TDD + quality-gate workflow run as a graduated ladder: Gate 1 is
-  Red-Green-Refactor with targeted tests, Gate 2 is the repo's
-  `./scripts/check-all.sh` (or `pre-commit run --all-files` where no
-  check-all exists) exiting 0. Use when implementing features, fixing bugs,
-  or doing any development work. Ensures code is never pushed without
-  passing tests and quality checks. Gates 3 (CI) and 4 (Claude review) are
-  covered by ci-debugging and address-feedback.
-  Do NOT use for bug-specific debugging (use bug-squashing-methodology) or
-  for draining a whole backlog autonomously (use ultracode).
+  Use when writing a feature, fixing a bug, or doing any development work. A
+  failing test first, then the code, then the repo's one check script before
+  every push. Not for a check that failed on GitHub.
 metadata:
   author: Geoff
-  version: 2.0.0
+  version: 2.1.0
 ---
 
 # Stay Green
@@ -108,7 +102,11 @@ No exceptions.
 
 ### After Push: Await the Reviewer (if applicable)
 
-If the repo runs the Claude reviewer GitHub Action, "done" extends past local gates: the latest verdict for HEAD must be `LGTM`. Don't poll, don't `sleep`, and don't wait on "CI green" as a proxy — the PR webhook does **not** deliver CI passes, only comments and CI failures. Use `await-claude-review` to subscribe and end the turn; the bot's verdict comment wakes the session via `<github-webhook-activity>`. From there, `address-feedback` handles the merge gate or the fix loop, including calling `mcp__github__unsubscribe_pr_activity` once the PR merges or closes.
+If the repo has Claude review its pull requests, "done" goes past the local gates: the newest verdict for the commit you pushed must be `LGTM`, or `COMMENTS` with each comment filed as an issue. Don't poll, don't `sleep`, and don't take green checks for a verdict.
+
+1. Use `await-claude-review`. It subscribes to the pull request and ends the turn, and the verdict wakes the session.
+2. Then use `address-feedback`. It fixes what the review asks for, or takes the pull request through the merge gate.
+3. If a check fails on GitHub, use `ci-debugging`.
 
 ## Examples
 

@@ -2,7 +2,7 @@
 
 ## Issue Body Template
 
-Write to `plans/github-issues/ISSUE_NNN_slug.md`:
+Write to `plans/github-issues/ISSUE_slug.md`:
 
 ```markdown
 ## Problem
@@ -25,7 +25,7 @@ Write to `plans/github-issues/ISSUE_NNN_slug.md`:
 
 ## Labels
 
-[Suggested labels — verify against `gh label list` before applying.]
+[Suggested labels — check them against the labels in use before applying.]
 ```
 
 ## PR Body Template
