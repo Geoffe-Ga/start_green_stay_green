@@ -28,6 +28,7 @@ from start_green_stay_green.cli import _quote_path_for_shell
 from start_green_stay_green.cli import _venv_activation_command
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
+from start_green_stay_green.utils.rust import LIZARD_VERSION
 
 # A PSModulePath value marks the environment as PowerShell (#284/#409).
 POWERSHELL_ENV = {"PSModulePath": "C:\\Program Files\\PowerShell\\Modules"}
@@ -390,14 +391,15 @@ class TestGetSetupInstructions:
         assert "go mod download" in instructions
 
     def test_rust_installs_what_the_gates_need(self) -> None:
-        """Rust setup installs the pinned toolchain and both cargo tools."""
+        """Rust setup installs the pinned toolchain and the gates' tools."""
         instructions = _get_setup_instructions(
             ("rust",), Path("/home/user/rust-proj"), **POSIX_BASH
         )
-        assert instructions[1:4] == [
+        assert instructions[1:5] == [
             "rustup toolchain install",
             f"cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}",
             f"cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}",
+            f"pipx install lizard=={LIZARD_VERSION}",
         ]
 
     def test_swift_installs_what_the_gates_need(self) -> None:

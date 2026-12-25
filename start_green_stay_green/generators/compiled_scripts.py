@@ -18,6 +18,7 @@ from start_green_stay_green.utils.go import GREMLINS_VERSION
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
 from start_green_stay_green.utils.rust import CARGO_MUTANTS_VERSION
+from start_green_stay_green.utils.rust import LIZARD_VERSION
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -345,6 +346,7 @@ esac
 
 _LLVM_COV_INSTALL = f"cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}"
 _AUDIT_INSTALL = f"cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}"
+_LIZARD_INSTALL = f"pipx install lizard=={LIZARD_VERSION}"
 _MUTANTS_INSTALL = f"cargo install --locked cargo-mutants@{CARGO_MUTANTS_VERSION}"
 # A project from before `green init` shipped a lockfile has none, and `--locked`
 # refuses to run without one.
@@ -382,10 +384,12 @@ echo "✓ Formatting is right"
 """,
     ),
     "lint.sh": _Script(
-        purpose="Lint Rust code with clippy",
+        purpose="Lint Rust code with clippy and lizard",
         options=_LINT_OPTIONS,
-        defaults=("FIX=false",),
+        defaults=("FIX=false", "MAX_CCN=10"),
+        details="lizard fails on a function with more than 10 paths through it.",
         body=f"""\
+{_require("lizard", _LIZARD_INSTALL)}
 {_LOCKFILE}
 if $FIX; then
     {_CLIPPY} --fix --allow-dirty --allow-staged ||
@@ -393,6 +397,8 @@ if $FIX; then
 fi
 
 {_CLIPPY} -- -D warnings || fail "Linting failed"
+lizard --languages rust --exclude "./target/*" --CCN "$MAX_CCN" . ||
+    fail "Functions exceed cyclomatic complexity $MAX_CCN"
 echo "✓ Linting passed"
 """,
     ),

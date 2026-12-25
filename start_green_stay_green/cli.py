@@ -140,6 +140,7 @@ from start_green_stay_green.utils.licensing import ProjectLicense
 from start_green_stay_green.utils.naming import package_identifier
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
+from start_green_stay_green.utils.rust import LIZARD_VERSION
 from start_green_stay_green.utils.timing import TimingReport
 from start_green_stay_green.utils.timing import set_active_report
 from start_green_stay_green.utils.timing import step_timer
@@ -2344,6 +2345,7 @@ _LANG_SETUP_STEPS: dict[str, list[str]] = {
         "rustup toolchain install",
         f"cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}",
         f"cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}",
+        f"pipx install lizard=={LIZARD_VERSION}",
     ],
     "swift": ["brew install swiftlint osv-scanner periphery"],
     # The Gradle wrapper jar is a binary the generator never writes, so

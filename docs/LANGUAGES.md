@@ -11,7 +11,7 @@ generated project of each language. Tests fail below 90% line coverage.
 | **Python** | isort, Black | Ruff, Pylint, Vulture, mypy, Radon, Xenon | pytest | build | Bandit, pip-audit | detect-secrets | 10 | unproven |
 | **TypeScript** | Prettier | ESLint, tsc | Jest | tsc | npm audit | detect-secrets | 10 | unproven |
 | **Go** | gofmt, goimports | golangci-lint | go test -race | go build | govulncheck | detect-secrets | 10 | unproven |
-| **Rust** | rustfmt | Clippy | cargo llvm-cov | cargo build | cargo-audit | detect-secrets | — | unproven |
+| **Rust** | rustfmt | Clippy, Lizard | cargo llvm-cov | cargo build | cargo-audit | detect-secrets | 10 | unproven |
 | **Java** | google-java-format | Checkstyle, PMD | JUnit, JaCoCo | — | SpotBugs, OSV-Scanner | gitleaks, detect-secrets | 10 | unproven |
 | **C#** | dotnet format | Roslyn analyzers | xUnit, Coverlet | — | dotnet list package | gitleaks, detect-secrets | 10 | unproven |
 | **Ruby** | RuboCop | RuboCop | RSpec, SimpleCov | — | bundler-audit | gitleaks, detect-secrets | 10 | unproven |

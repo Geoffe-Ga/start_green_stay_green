@@ -19,6 +19,7 @@ from start_green_stay_green.utils.go import GREMLINS_VERSION
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
 from start_green_stay_green.utils.rust import CARGO_MUTANTS_VERSION
+from start_green_stay_green.utils.rust import LIZARD_VERSION
 
 LANGUAGES = ("go", "rust", "swift")
 SCRIPTS = [
@@ -236,6 +237,12 @@ class TestMissingTools:
                 (),
                 f"cargo install --locked cargo-mutants@{CARGO_MUTANTS_VERSION}\n",
             ),
+            (
+                "rust",
+                "lint.sh",
+                (),
+                f"pipx install lizard=={LIZARD_VERSION}\n",
+            ),
             ("swift", "lint.sh", (), "brew install swiftlint\n"),
             ("swift", "security.sh", (), "brew install periphery\n"),
         ],
@@ -274,6 +281,27 @@ class TestSwiftSecurity:
 
         assert result.returncode == code
         assert ("brew install osv-scanner" in result.stderr) is has_dependencies
+
+
+class TestRustComplexity:
+    """lint.sh stops at 10 paths through a function, as other languages do."""
+
+    @pytest.mark.parametrize("too_complex", [False, True])
+    def test_lizard_decides_after_clippy(
+        self, tmp_path: Path, *, too_complex: bool
+    ) -> None:
+        """It reads every crate of the project, but nothing Cargo built."""
+        project = Project(tmp_path, "rust")
+        project.add_tool("cargo")
+        project.add_tool("lizard", f"exit {int(too_complex)}")
+
+        result = project.run("lint.sh")
+
+        assert result.returncode == int(too_complex)
+        assert ("exceed cyclomatic complexity 10" in result.stderr) is too_complex
+        assert project.calls()[-1] == (
+            "lizard --languages rust --exclude ./target/* --CCN 10 ."
+        )
 
 
 class TestRustCoverage:
@@ -319,6 +347,7 @@ class TestRustLockfile:
         project.add_tool("cargo")
         project.add_tool("cargo-llvm-cov")
         project.add_tool("cargo-audit")
+        project.add_tool("lizard")
 
         result = project.run(name, *args)
 

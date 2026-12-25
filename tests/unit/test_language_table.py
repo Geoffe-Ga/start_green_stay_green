@@ -38,7 +38,8 @@ def project(tmp_path: Path) -> Path:
     scripts.mkdir()
     (scripts / "check-all.sh").write_text(CHECK_ALL, encoding="utf-8")
     (scripts / "format.sh").write_text("cargo fmt --all\n", encoding="utf-8")
-    (scripts / "lint.sh").write_text("cargo clippy --locked\n", encoding="utf-8")
+    lint = 'MAX_CCN=10\ncargo clippy --locked\nlizard --CCN "$MAX_CCN" .\n'
+    (scripts / "lint.sh").write_text(lint, encoding="utf-8")
     (scripts / "test.sh").write_text("cargo llvm-cov --locked\n", encoding="utf-8")
     (tmp_path / ".pre-commit-config.yaml").write_text(HOOKS, encoding="utf-8")
     return tmp_path
@@ -50,12 +51,12 @@ class TestReadChecks:
     def test_each_tool_lands_in_the_column_of_its_script(self, project: Path) -> None:
         assert language_table.read_checks("rust", project) == {
             "Format": ["rustfmt"],
-            "Lint and types": ["Clippy"],
+            "Lint and types": ["Clippy", "Lizard"],
             "Tests with coverage": ["cargo llvm-cov"],
             "Build": [],
             "Security": [],
             "Secrets": ["gitleaks"],
-            "Complexity limit": [],
+            "Complexity limit": ["10"],
         }
 
     def test_a_script_that_check_all_never_runs_is_left_out(

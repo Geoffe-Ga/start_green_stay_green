@@ -15,6 +15,8 @@ RUST_VERSION = "1.101.0"
 CARGO_LLVM_COV_VERSION = "0.9.4"
 CARGO_AUDIT_VERSION = "0.23.0"
 CARGO_MUTANTS_VERSION = "27.1.0"
+# Counts each function's paths. Clippy only has a measure of its own for that.
+LIZARD_VERSION = "1.23.0"
 
 RUST_TOOLCHAIN = f"""\
 # rustup installs this toolchain the first time cargo runs here.
