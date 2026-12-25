@@ -160,6 +160,11 @@ Phase 6 follow-ups in progress (issues #316–#319).
 
 - Swift projects whose name starts with a digit or is a Swift keyword
   compile: the app and test types get an `App` prefix (#557, #643).
+- **A new Python app's checks read the app's own code.** The generated CI
+  aimed Bandit, Xenon, Radon and Vulture at `src/`, which the generator
+  doesn't create, and Bandit and Xenon pass when a folder is missing.
+  They now name the package folder, and the generated `security.sh` and
+  `complexity.sh` fail if that folder is gone (Geoffe-Ga/app-goblin#68).
 
 ## [1.0.0] — 2026-05-10
 

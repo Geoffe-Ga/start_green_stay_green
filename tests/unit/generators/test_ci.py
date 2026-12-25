@@ -1391,7 +1391,7 @@ class TestCIGeneratorTemplatePath:
         """Each canonical language renders without an orchestrator."""
         generator = CIGenerator(language=language)
 
-        workflow = generator.generate_workflow_from_template()
+        workflow = generator.generate_workflow_from_template(project_name="my-app")
 
         assert workflow.is_valid
         assert workflow.language == language
@@ -1401,13 +1401,13 @@ class TestCIGeneratorTemplatePath:
 
     def test_generate_workflow_uses_template_when_no_orchestrator(self) -> None:
         """Calling generate_workflow() with no orchestrator picks the template path."""
-        generator = CIGenerator(language="python")
+        generator = CIGenerator(language="python", project_name="my-app")
 
         workflow = generator.generate_workflow()
 
         assert workflow.is_valid
         # Output should match what generate_workflow_from_template returns.
-        from_template = generator.generate_workflow_from_template()
+        from_template = generator.generate_workflow_from_template(project_name="my-app")
         assert workflow.content == from_template.content
 
     def test_generate_workflow_falls_back_to_ai_when_orchestrator_provided(
@@ -1510,6 +1510,23 @@ class TestCIGeneratorTemplatePath:
         # the StrictUndefined+coercion change fixed.
         assert "None" not in workflow.content
         assert "name: CI\n" in workflow.content
+
+    def test_python_workflow_checks_the_package_folder(self) -> None:
+        """Every check names the app's own folder, never a ``src/`` it lacks."""
+        generator = CIGenerator(language="python", project_name="my-cool-app")
+
+        content = generator.generate_workflow().content
+
+        assert "bandit -r my_cool_app/ -c pyproject.toml" in content
+        assert "--max-average A my_cool_app/" in content
+        assert "src" not in content
+
+    def test_python_workflow_needs_a_project_name(self) -> None:
+        """Without a name it raises, rather than aiming Bandit at ``/``."""
+        generator = CIGenerator(language="python")
+
+        with pytest.raises(UndefinedError, match="package_name"):
+            generator.generate_workflow()
 
     def test_undeclared_placeholder_raises_strict_undefined(
         self, tmp_path: Path

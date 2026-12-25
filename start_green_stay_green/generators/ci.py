@@ -326,7 +326,9 @@ class CIGenerator(BaseGenerator):
             project_name: Optional project name to substitute into any
                 ``<<% project_name %>>`` placeholders. ``None`` is
                 coerced to ``""`` so the literal string ``"None"`` is
-                never baked into the rendered YAML.
+                never baked into the rendered YAML. Also gives
+                ``<<% package_name %>>``, the app's Python package
+                folder, which has no value without a project name.
             windows_ci: Opt-in flag (#388): append the
                 ``quality-windows`` job after rendering. Default
                 ``False`` leaves the rendered workflow byte-for-byte
@@ -340,8 +342,9 @@ class CIGenerator(BaseGenerator):
                 language.
             jinja2.UndefinedError: If a template references a
                 placeholder that has not been wired through this
-                method's ``render(...)`` kwargs (raised eagerly thanks
-                to ``StrictUndefined``).
+                method's render context, or needs ``package_name`` when
+                no project name was given (raised eagerly thanks to
+                ``StrictUndefined``).
             ValueError: If the rendered YAML fails structural
                 validation, or ``windows_ci`` is requested for a
                 language without a supported Windows leg.
@@ -378,10 +381,16 @@ class CIGenerator(BaseGenerator):
         # baked into the output. ``StrictUndefined`` makes any *other*
         # placeholder added later but not passed here raise loudly at
         # render time instead of silently emitting the empty string.
-        rendered = env.from_string(raw).render(
-            project_name=project_name or "",
-            language=self.language,
-        )
+        placeholders = {
+            "project_name": project_name or "",
+            "language": self.language,
+        }
+        # The structure generator names the package folder this way. With no
+        # project there is no folder, so ``package_name`` stays undefined and
+        # a template that needs it raises, rather than rendering ``bandit -r /``.
+        if project_name:
+            placeholders["package_name"] = project_name.replace("-", "_")
+        rendered = env.from_string(raw).render(placeholders)
 
         return self._maybe_append_windows_leg(
             self._validate_and_parse(rendered),
