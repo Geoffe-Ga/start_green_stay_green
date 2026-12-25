@@ -25,7 +25,7 @@ jobs:
       - run: pip install -r requirements.txt
       - id: plan
         run: |
-          python scripts/first_run.py plan java kotlin csharp cpp > plan.json
+          python scripts/first_run.py plan kotlin > plan.json
           cat plan.json
           echo "matrix=$(tail -1 plan.json)" >> "$GITHUB_OUTPUT"
 
