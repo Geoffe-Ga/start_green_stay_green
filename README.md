@@ -501,7 +501,7 @@ other `init` option must be passed on the command line).
 project_name: my-awesome-project
 language: python
 llm_provider: anthropic  # Optional
-llm_model: claude-opus-4-5  # Optional
+llm_model: claude-opus-5-6  # Optional
 ```
 
 **TOML Example:**
@@ -511,7 +511,7 @@ llm_model: claude-opus-4-5  # Optional
 project_name = "my-awesome-project"
 language = "python"
 llm_provider = "anthropic"
-llm_model = "claude-opus-4-5"
+llm_model = "claude-opus-5-6"
 ```
 
 ### Configuration Priority
@@ -585,7 +585,7 @@ green init \
 cat > team-standard.yaml <<EOF
 language: python
 llm_provider: anthropic
-llm_model: claude-opus-4-5
+llm_model: claude-opus-5-6
 EOF
 
 # Generate project with team standards

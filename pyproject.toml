@@ -39,8 +39,9 @@ dependencies = [
 # runs without it. Install with
 # ``pip install 'start-green-stay-green[anthropic]'`` to enable the
 # (default) Anthropic-backed AI features.
+# 0.47.0 is the first SDK that can read a response with thinking in it.
 anthropic = [
-    "anthropic>=0.18.0",
+    "anthropic>=0.47.0",
 ]
 # OpenAI-compatible provider SDK (#385). Also covers local/OSS servers
 # (Ollama, vLLM, LM Studio, …) via the OPENAI_BASE_URL override.
@@ -52,7 +53,7 @@ openai = [
 dev = [
     # AI provider SDKs — optional runtime extras (#383, #385), but required
     # for the test suite's mypy run, so installed in dev.
-    "anthropic>=0.18.0",
+    "anthropic>=0.47.0",
     "openai>=2.0.0",
 
     # Linting and formatting

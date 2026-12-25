@@ -12,6 +12,7 @@ import re
 from typing import Any
 from typing import TYPE_CHECKING
 
+from start_green_stay_green.ai.batch import SUBAGENT_CUSTOM_ID_PREFIX
 from start_green_stay_green.ai.tuner import ContentTuner
 from start_green_stay_green.generators.base import BaseGenerator
 from start_green_stay_green.utils.assets import ASSET_ROOT
@@ -116,7 +117,7 @@ class SubagentBatchEntry:
     Attributes:
         agent_name: Logical name (e.g. ``"chief-architect"``).
         custom_id: Anthropic ``custom_id`` for this request — by
-            convention ``"subagent:<agent_name>"``. Echoes back in
+            convention ``"subagent-<agent_name>"``. Echoes back in
             :attr:`BatchResultsBundle.successes` keyed by this id.
         frontmatter: YAML frontmatter parsed off the source agent
             file, captured here so it can be re-prepended to the
@@ -383,7 +384,7 @@ class SubagentsGenerator(BaseGenerator):
             content = self._load_agent_content(agent_name)
             frontmatter, body = self._parse_frontmatter(content)
             request = self.tuner.build_batch_request(
-                custom_id=f"subagent:{agent_name}",
+                custom_id=f"{SUBAGENT_CUSTOM_ID_PREFIX}{agent_name}",
                 source_content=body,
                 source_context=SOURCE_AGENT_CONTEXT,
                 target_context=target_context,

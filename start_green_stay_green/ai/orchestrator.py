@@ -15,10 +15,10 @@ unchanged.
 
 from __future__ import annotations
 
-from typing import Final
 from typing import Literal
 from typing import TYPE_CHECKING
 
+from start_green_stay_green.ai.models import ModelConfig
 from start_green_stay_green.ai.providers.anthropic_provider import AnthropicProvider
 from start_green_stay_green.ai.types import GenerationError
 from start_green_stay_green.ai.types import GenerationResult
@@ -35,7 +35,8 @@ if TYPE_CHECKING:
     from start_green_stay_green.ai.providers.base import LLMProvider
     from start_green_stay_green.ai.providers.base import ProviderCapabilities
 
-# Re-export shared types from ``ai.types`` so existing
+# Re-export shared types from ``ai.types`` (and ``ModelConfig`` from
+# ``ai.models``) so existing
 # ``from start_green_stay_green.ai.orchestrator import ToolUseResult``
 # imports keep working after the Phase-5a relocation. The names
 # below look unused locally but ARE the public API surface of this
@@ -57,17 +58,6 @@ __all__ = [
 
 class PromptTemplateError(Exception):
     """Raised when prompt template is invalid or malformed."""
-
-
-class ModelConfig:
-    """Claude model configuration constants.
-
-    This class provides model identifiers for Claude AI models used
-    in generation and tuning operations.
-    """
-
-    OPUS: Final[str] = "claude-opus-4-5-20251101"
-    SONNET: Final[str] = "claude-sonnet-4-5-20250929"
 
 
 class AIOrchestrator:
@@ -253,10 +243,11 @@ class AIOrchestrator:
     ) -> ToolUseResult:
         """Run a structured (``tool_use``) generation.
 
-        The model is forced to invoke ``tool_schema`` and the parsed
+        The model answers by invoking ``tool_schema`` and the parsed
         ``input`` dict is returned to the caller — no free-form text
-        parsing required. ``system_blocks`` is passed verbatim to the
-        provider, so callers can attach
+        parsing required. The prompt must say so: see
+        :meth:`LLMProvider.generate_tool_use_async`. ``system_blocks``
+        is passed verbatim to the provider, so callers can attach
         ``cache_control={"type": "ephemeral"}`` to whichever blocks
         should participate in prompt caching.
 

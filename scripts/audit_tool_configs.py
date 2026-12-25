@@ -33,7 +33,7 @@ Known conflicts detected:
 - Pylint vs Ruff (duplicate linting checks)
 
 Requires:
-- anthropic>=0.18.0
+- anthropic>=0.47.0
 - pyyaml>=6.0.0
 - toml>=0.10.2
 """
@@ -52,26 +52,34 @@ import sys
 import traceback
 from typing import Any
 from typing import Final
-from typing import cast
+from typing import TYPE_CHECKING
 
 try:
     from anthropic import Anthropic
     from anthropic.types import TextBlock
     import toml
     import yaml
+
+    from start_green_stay_green.ai.models import ModelConfig
+    from start_green_stay_green.ai.stop_reasons import raise_for_stop_reason
 except ImportError as e:
     # CLI script legitimately needs to print errors to stderr before logging is set up
     import sys
 
     sys.stderr.write(f"Error: Missing required dependencies: {e}\n")
-    sys.stderr.write("Install with: pip install anthropic pyyaml toml\n")
+    sys.stderr.write("Install with: pip install -e '.[anthropic]'\n")
     sys.exit(1)
+
+if TYPE_CHECKING:
+    from anthropic.types import Message
 
 
 # Constants
 DEFAULT_OUTPUT: Final[str] = "tool-config-audit-report.md"
 MAX_RETRIES: Final[int] = 3
-API_MODEL: Final[str] = "claude-sonnet-4-5-20250929"
+API_MODEL: Final[str] = ModelConfig.SONNET
+# Thinking counts toward this limit. Above 21,333 the SDK requires streaming.
+API_MAX_TOKENS: Final[int] = 20_000
 
 
 class AuditorError(Exception):
@@ -303,18 +311,28 @@ class ClaudeAnalyzer:
         )  # pragma: allowlist secret
 
     @staticmethod
-    def _validate_response_block(first_block: object) -> None:
-        """Validate that response block is TextBlock.
+    def _response_text(response: Message) -> str:
+        """Return a finished response's text.
+
+        The text is found by block type, because a response can open with
+        ``thinking`` blocks.
 
         Args:
-            first_block: First block from API response
+            response: Claude API response
+
+        Returns:
+            Text of the response's first text block
 
         Raises:
-            AnalysisError: If block is not TextBlock
+            GenerationError: If Claude declined or ran out of tokens
+            AnalysisError: If the response has no text
         """
-        if not isinstance(first_block, TextBlock):
-            msg = "Expected TextBlock in response"
-            raise AnalysisError(msg)
+        raise_for_stop_reason(response.stop_reason)
+        for block in response.content:
+            if isinstance(block, TextBlock):
+                return block.text
+        msg = "Expected TextBlock in response"
+        raise AnalysisError(msg)
 
     def analyze_conflicts(self, configs: list[ToolConfig]) -> AuditResult:
         """Analyze configurations for conflicts using Claude API.
@@ -337,7 +355,7 @@ class ClaudeAnalyzer:
             # Type narrowing: dry_run check above ensures client is not None here
             response = self.client.messages.create(  # type: ignore[union-attr]
                 model=API_MODEL,
-                max_tokens=8192,
+                max_tokens=API_MAX_TOKENS,
                 messages=[
                     {
                         "role": "user",
@@ -346,11 +364,7 @@ class ClaudeAnalyzer:
                 ],
             )
 
-            # Extract content
-            first_block = response.content[0]
-            self._validate_response_block(first_block)
-            # After validation, we know it's a TextBlock
-            text_block = cast("TextBlock", first_block)
+            text = self._response_text(response)
 
         except Exception as e:
             msg = f"Claude API analysis failed: {e}"
@@ -366,7 +380,7 @@ class ClaudeAnalyzer:
             )
 
             # Parse conflicts from response
-            result.conflicts = self._parse_conflicts(text_block.text, configs)
+            result.conflicts = self._parse_conflicts(text, configs)
             return result
 
     def _build_analysis_prompt(self, configs: list[ToolConfig]) -> str:

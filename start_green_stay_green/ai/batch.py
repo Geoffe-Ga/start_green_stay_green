@@ -15,8 +15,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from dataclasses import field
+from typing import Final
 from typing import TYPE_CHECKING
 
+from start_green_stay_green.ai.stop_reasons import raise_for_stop_reason
 from start_green_stay_green.ai.types import GenerationError
 from start_green_stay_green.ai.types import TokenUsage
 from start_green_stay_green.ai.types import ToolUseResult
@@ -25,6 +27,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
 __all__ = [
+    "SUBAGENT_CUSTOM_ID_PREFIX",
     "BatchError",
     "BatchPoll",
     "BatchResultsBundle",
@@ -33,6 +36,10 @@ __all__ = [
     "parse_batch_result_entry",
 ]
 
+# A subagent's ``custom_id`` is this prefix plus the agent's name. The
+# Batches API allows only letters, digits, hyphens and underscores.
+SUBAGENT_CUSTOM_ID_PREFIX: Final[str] = "subagent-"
+
 
 @dataclass(frozen=True)
 class ToolUseBatchRequest:
@@ -40,10 +47,10 @@ class ToolUseBatchRequest:
 
     Mirrors the inputs :meth:`AIOrchestrator.generate_tool_use_async`
     consumes for a sync call: a per-call user message, the ordered
-    system blocks, the forced-tool schema. The added ``custom_id`` is
+    system blocks, the tool schema. The added ``custom_id`` is
     what the Anthropic API uses to key the per-request result on the
     way back; callers map it to whatever target identifier they need
-    (e.g. ``"subagent:architecture-review"``).
+    (e.g. ``"subagent-architecture-review"``).
 
     Attributes:
         custom_id: Caller-chosen identifier, unique within one batch.
@@ -208,13 +215,36 @@ def parse_batch_result_entry(entry: object) -> tuple[str, ToolUseResult | BatchE
 
     if result_type == "succeeded":
         message = _extract_attr(result, "message")
-        return custom_id, _tool_use_result_from_message(message)
+        return custom_id, _outcome_from_message(custom_id, message)
 
     return custom_id, BatchError(
         custom_id=custom_id,
         result_type=result_type,
         message=_extract_error_message(result),
     )
+
+
+def _outcome_from_message(
+    custom_id: str, message: object
+) -> ToolUseResult | BatchError:
+    """Lift a ``succeeded`` entry's message, or say why it can't be used.
+
+    ``succeeded`` only means that the API returned a message. The model
+    may still have declined, run out of tokens or answered without the
+    tool, and the siblings in the batch are paid for, so one unusable
+    message is recorded as that request's failure and never raised.
+    """
+    try:
+        raise_for_stop_reason(_extract_attr(message, "stop_reason"))
+        outcome = _tool_use_result_from_message(message)
+    except GenerationError as exc:
+        return BatchError(
+            custom_id=custom_id,
+            result_type="unusable",
+            message=str(exc),
+        )
+    else:
+        return outcome
 
 
 def _tool_use_result_from_message(message: object) -> ToolUseResult:

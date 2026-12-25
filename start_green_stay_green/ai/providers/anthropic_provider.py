@@ -29,6 +29,7 @@ import asyncio
 from collections.abc import AsyncIterable
 from datetime import UTC
 from datetime import datetime
+import re
 import sys
 import time
 from typing import Final
@@ -47,8 +48,10 @@ from start_green_stay_green.ai.providers.base import OutputFormat
 from start_green_stay_green.ai.providers.base import ProviderCapabilities
 from start_green_stay_green.ai.providers.outcomes import AttemptOutcome
 from start_green_stay_green.ai.providers.outcomes import ToolAttemptOutcome
+from start_green_stay_green.ai.stop_reasons import raise_for_stop_reason
 from start_green_stay_green.ai.types import GenerationError
 from start_green_stay_green.ai.types import GenerationResult
+from start_green_stay_green.ai.types import RetryableResponseError
 from start_green_stay_green.ai.types import TokenUsage
 from start_green_stay_green.ai.types import ToolUseResult
 from start_green_stay_green.utils.timing import APICallRecord
@@ -62,6 +65,7 @@ if TYPE_CHECKING:
 
     from anthropic import Anthropic
     from anthropic import AsyncAnthropic
+    from anthropic.types import Message
     from anthropic.types import TextBlock
     from anthropic.types import ToolUseBlock
     from anthropic.types.messages.batch_create_params import (
@@ -203,7 +207,27 @@ def _is_tool_use_block(block: object) -> TypeGuard[ToolUseBlock]:
 # Per-call max_tokens for every Claude request the provider issues —
 # sync, async, tool-use, and batch alike. Single source of truth so a
 # future limit change is one edit instead of four.
-_MAX_TOKENS: Final[int] = 4096
+#
+# Thinking counts toward it, and current Claude models think unless told
+# otherwise, so it holds about 16,000 tokens on top of the answer. Above
+# 21,333 the SDK refuses a request that doesn't stream.
+_MAX_TOKENS: Final[int] = 20_000
+
+
+# What the Message Batches API accepts as a ``custom_id``. One bad id
+# makes it reject the whole batch.
+_CUSTOM_ID_PATTERN: Final[re.Pattern[str]] = re.compile(r"[a-zA-Z0-9_-]{1,64}")
+
+
+def _require_valid_custom_ids(custom_ids: Sequence[str]) -> None:
+    """Raise ``ValueError`` naming every id that the API would reject."""
+    rejected = [c for c in custom_ids if not _CUSTOM_ID_PATTERN.fullmatch(c)]
+    if rejected:
+        msg = (
+            "custom_id must be 1 to 64 letters, digits, hyphens or "
+            f"underscores: {rejected}"
+        )
+        raise ValueError(msg)
 
 
 def _count(obj: object, name: str) -> int:
@@ -347,15 +371,27 @@ class AnthropicProvider(LLMProvider):
             ],
         )
 
-        # Extract content from response
-        first_block = response.content[0]
-        if not _is_text_block(first_block):
+        return self._text_result(response, output_format)
+
+    @classmethod
+    def _text_result(cls, response: Message, output_format: str) -> GenerationResult:
+        """Build the result shared by the sync and async text paths.
+
+        The text is found by block type: a response can open with one or
+        more ``thinking`` blocks.
+
+        Raises:
+            GenerationError: If the response is unusable or has no text.
+        """
+        raise_for_stop_reason(response.stop_reason)
+        text_block = next((b for b in response.content if _is_text_block(b)), None)
+        if text_block is None:
             msg = "Expected TextBlock in response"
             raise GenerationError(msg)
 
-        cache_read, cache_creation = self._cache_tokens(response.usage)
+        cache_read, cache_creation = cls._cache_tokens(response.usage)
         return GenerationResult(
-            content=first_block.text,
+            content=text_block.text,
             format=output_format,
             token_usage=TokenUsage(
                 input_tokens=response.usage.input_tokens,
@@ -536,24 +572,7 @@ class AnthropicProvider(LLMProvider):
             ],
         )
 
-        first_block = response.content[0]
-        if not _is_text_block(first_block):
-            msg = "Expected TextBlock in response"
-            raise GenerationError(msg)
-
-        cache_read, cache_creation = self._cache_tokens(response.usage)
-        return GenerationResult(
-            content=first_block.text,
-            format=output_format,
-            token_usage=TokenUsage(
-                input_tokens=response.usage.input_tokens,
-                output_tokens=response.usage.output_tokens,
-            ),
-            model=response.model,
-            message_id=response.id,
-            cache_read_tokens=cache_read,
-            cache_creation_tokens=cache_creation,
-        )
+        return self._text_result(response, output_format)
 
     async def _retry_with_backoff_async(
         self,
@@ -621,11 +640,10 @@ class AnthropicProvider(LLMProvider):
     ) -> ToolUseResult:
         """Make one ``tool_use`` API call and return the parsed result.
 
-        Forces the model into the supplied tool via ``tool_choice``,
-        then extracts the first :class:`ToolUseBlock` from the
-        response. The block's ``input`` (already validated against the
-        tool's ``input_schema`` server-side) is the structured payload
-        the caller wants.
+        Extracts the :class:`ToolUseBlock` from the response. The
+        block's ``input`` (validated against the tool's
+        ``input_schema`` server-side when the tool sets ``strict``) is
+        the structured payload the caller wants.
 
         Delegates the request-envelope construction to
         :meth:`_tool_request_params` so the sync and batch paths
@@ -642,13 +660,14 @@ class AnthropicProvider(LLMProvider):
         # type-ignore the single call site instead.
         response = await client.messages.create(**params)  # type: ignore[call-overload]
 
+        raise_for_stop_reason(response.stop_reason)
         tool_block = next(
             (b for b in response.content if _is_tool_use_block(b)),
             None,
         )
         if tool_block is None:
             msg = "Expected ToolUseBlock in response"
-            raise GenerationError(msg)
+            raise RetryableResponseError(msg)
         if not isinstance(tool_block.input, dict):
             msg = "Tool input was not a JSON object"
             raise GenerationError(msg)
@@ -683,6 +702,8 @@ class AnthropicProvider(LLMProvider):
                 system_blocks=system_blocks,
                 tool_schema=tool_schema,
             )
+        except RetryableResponseError as e:
+            return ToolAttemptOutcome(result=None, error=e)
         except GenerationError:
             raise
         except Exception as e:  # noqa: BLE001 — preserved for retry semantics
@@ -714,6 +735,8 @@ class AnthropicProvider(LLMProvider):
                 return outcome.result
             if sleep_s is None:
                 self._record_call(report, call_started, attempt, None)
+                if isinstance(outcome.error, RetryableResponseError):
+                    raise outcome.error
                 msg = "Failed to generate content"
                 raise GenerationError(msg, cause=outcome.error) from outcome.error
             await asyncio.sleep(sleep_s)
@@ -730,9 +753,12 @@ class AnthropicProvider(LLMProvider):
     ) -> ToolUseResult:
         """Run a structured (``tool_use``) generation.
 
-        The model is forced to invoke ``tool_schema`` and the parsed
+        The model answers by invoking ``tool_schema`` and the parsed
         ``input`` dict is returned to the caller — no free-form text
-        parsing required. ``system_blocks`` is passed verbatim to the
+        parsing required. Current Claude models reject a forced
+        ``tool_choice``, so ``system_blocks`` or ``prompt`` must tell
+        the model to answer with the tool; a response without the call
+        is retried. ``system_blocks`` is passed verbatim to the
         Anthropic API, so callers can attach
         ``cache_control={"type": "ephemeral"}`` to whichever blocks
         should participate in prompt caching.
@@ -788,11 +814,10 @@ class AnthropicProvider(LLMProvider):
         an echo of the submitted ``custom_id`` order so callers can
         persist both for a later resume.
 
-        The forced ``tool_choice`` mirrors :meth:`generate_tool_use_async`
-        — the model is required to invoke the supplied tool, so the
-        result message is guaranteed to contain a
-        ``ToolUseBlock``. This keeps the result parser
-        (:func:`parse_batch_result_entry`) simple.
+        As in :meth:`generate_tool_use_async`, the prompt asks for the
+        tool call and nothing forces it, so a result can arrive without
+        a ``ToolUseBlock``. :func:`parse_batch_result_entry` records
+        that as the request's failure.
 
         Args:
             requests: One or more :class:`ToolUseBatchRequest`
@@ -806,7 +831,7 @@ class AnthropicProvider(LLMProvider):
 
         Raises:
             ValueError: If ``requests`` is empty or contains duplicate
-                ``custom_id`` values.
+                or malformed ``custom_id`` values.
             GenerationError: If the API call fails.
         """
         custom_ids = self._validate_batch_requests(requests)
@@ -830,6 +855,7 @@ class AnthropicProvider(LLMProvider):
         if len(set(custom_ids)) != len(custom_ids):
             msg = "submit_tool_use_batch requests must have unique custom_id values"
             raise ValueError(msg)
+        _require_valid_custom_ids(custom_ids)
         return custom_ids
 
     async def _create_batch(self, payload: list[dict[str, object]]) -> object:
@@ -1023,6 +1049,9 @@ class AnthropicProvider(LLMProvider):
         construction; the API would otherwise reject a missing name
         with an opaque HTTP 400 wrapped in a generic
         ``GenerationError``.
+
+        ``tool_choice`` is ``auto`` because Claude 5.5 and later reject
+        a forced one (``any`` or ``tool``) with an HTTP 400.
         """
         raw_name = tool_schema.get("name")
         if not isinstance(raw_name, str) or not raw_name:
@@ -1034,7 +1063,7 @@ class AnthropicProvider(LLMProvider):
             "max_tokens": _MAX_TOKENS,
             "system": system_blocks.copy(),
             "tools": [tool_schema],
-            "tool_choice": {"type": "tool", "name": raw_name},
+            "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
             "messages": [
                 {"role": "user", "content": prompt},
             ],
