@@ -244,6 +244,9 @@ Changed entry says otherwise, it describes what 1.1.0 generates.
 - **Project names such as `3dprinter` or `class`** now give a package
   name that Python and Swift accept, and a two-language project's setup
   steps name the scripts that exist.
+- **A new project's review bot reviews the right pull request.** The
+  workflow never said which one to read, so with several open the bot
+  could review and comment on another. It now gives the number (#708).
 
 ### Internal
 

@@ -1,6 +1,7 @@
 """Unit tests for GitHub Actions Code Review Generator."""
 
 from pathlib import Path
+import re
 from unittest.mock import create_autospec
 
 import pytest
@@ -448,6 +449,31 @@ class TestGitHubActionsReviewGeneratorClaudeCodeAction:
         # Verify security documentation is present
         assert "Security:" in result["workflow_content"]
         assert "read-only" in result["workflow_content"].lower()
+
+    def test_prompt_names_the_pull_request_it_reviews(self) -> None:
+        """The checkout is on no branch, so `gh` can't work out the number.
+
+        Left to guess, the bot can list the open pull requests and review (or
+        comment on) another one.
+        """
+        result = GitHubActionsReviewGenerator().generate()
+        workflow = yaml.safe_load(result["workflow_content"])
+        steps = workflow["jobs"]["claude-review"]["steps"]
+        prompt = next(
+            step["with"]["prompt"]
+            for step in steps
+            if step.get("id") == "claude-review"
+        )
+        number = "${{ github.event.pull_request.number }}"
+
+        assert f"pull request #{number} of ${{{{ github.repository }}}}" in prompt
+        commands = re.findall(r"`(gh pr \w+)([^`]*)`", prompt)
+        assert {command for command, _ in commands} == {
+            "gh pr diff",
+            "gh pr view",
+            "gh pr comment",
+        }
+        assert all(rest.split(" -")[0] == f" {number}" for _, rest in commands)
 
 
 class TestGitHubActionsReviewGeneratorOutputPath:
