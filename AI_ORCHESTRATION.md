@@ -510,19 +510,18 @@ from start_green_stay_green.ai.orchestrator import AIOrchestrator
 
 orchestrator = AIOrchestrator(
     api_key="sk-ant-abc123",           # Required  # pragma: allowlist secret
-    model="claude-opus-4-5-20251101",  # Optional, defaults to latest
-    max_tokens=4096,                   # Optional, defaults to 4096
-    temperature=1.0,                   # Optional, defaults to 1.0
-    timeout=60.0,                      # Optional, defaults to 60 seconds
+    model="claude-opus-5-6",           # Optional, defaults to ModelConfig.SONNET
+    max_retries=3,                     # Optional, defaults to 3
+    retry_delay=1.0,                   # Optional, defaults to 1.0 seconds
 )
 ```
 
 **Parameters**:
 - `api_key`: Anthropic API key (required)
-- `model`: Claude model to use (defaults to latest)
-- `max_tokens`: Maximum response length (1-8192)
-- `temperature`: Response randomness (0.0-2.0)
-- `timeout`: Request timeout in seconds
+- `model`: Claude model to use. The pinned ids are in
+  `start_green_stay_green/ai/models.py`, the one place to change them
+- `max_retries`: Retries after a failed request
+- `retry_delay`: Seconds before the first retry, doubled for each one after it
 
 ## Integration with CLI
 
