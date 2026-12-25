@@ -135,6 +135,7 @@ class GitHubActionsReviewGenerator(TemplateBasedGenerator):
         env = Environment(  # nosec B701  # CWE-94: Safe for YAML (no HTML rendering)
             loader=FileSystemLoader(str(template_dir)),
             autoescape=False,  # noqa: S701
+            keep_trailing_newline=True,
         )
         template = env.get_template(template_name)
 

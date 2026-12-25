@@ -9,9 +9,7 @@
 ```
 tests/
 ├── unit/                           # Fast, isolated tests
-│   ├── {{MODULE_1}}/
-│   ├── {{MODULE_2}}/
-│   └── {{MODULE_N}}/
+│   └── <module>/                   # One folder for each source module
 ├── integration/                    # Component interaction tests
 │   └── test_integration.py
 ├── e2e/                           # End-to-end workflow tests

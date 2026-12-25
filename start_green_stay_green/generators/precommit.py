@@ -65,7 +65,7 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
             },
             {
                 "repo": "https://github.com/astral-sh/ruff-pre-commit",
-                "rev": "v0.2.0",
+                "rev": "v0.17.8",
                 "hooks": [
                     {"id": "ruff", "args": ["--fix"]},
                     {"id": "ruff-format"},
@@ -73,31 +73,34 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
             },
             {
                 "repo": "https://github.com/psf/black",
-                "rev": "24.1.0",
+                "rev": "26.12.0",
                 "hooks": [
-                    {"id": "black", "language_version": "python3.11"},
+                    {"id": "black"},
                 ],
             },
             {
                 "repo": "https://github.com/PyCQA/isort",
-                "rev": "5.13.0",
+                "rev": "9.0.2",
                 "hooks": [
                     {"id": "isort"},
                 ],
             },
             {
                 "repo": "https://github.com/pre-commit/mirrors-mypy",
-                "rev": "v1.8.0",
+                "rev": "v2.5.0",
                 "hooks": [
                     {
                         "id": "mypy",
                         "args": ["--strict"],
+                        # The hook has its own environment, and tests
+                        # import pytest.
+                        "additional_dependencies": ["pytest>=7.4.0"],
                     },
                 ],
             },
             {
                 "repo": "https://github.com/PyCQA/bandit",
-                "rev": "1.7.7",
+                "rev": "1.9.4",
                 "hooks": [
                     {
                         "id": "bandit",
@@ -108,7 +111,7 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
             },
             {
                 "repo": "https://github.com/pypa/pip-audit",
-                "rev": "v2.7.3",
+                "rev": "v2.10.1",
                 "hooks": [
                     {"id": "pip-audit"},
                 ],
@@ -125,7 +128,7 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
             },
             {
                 "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.9.0.6",
+                "rev": "v0.12.0.1",
                 "hooks": [
                     {"id": "shellcheck"},
                 ],
@@ -169,7 +172,7 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
             },
             {
                 "repo": "https://github.com/jendrikseipp/vulture",
-                "rev": "v2.10",
+                "rev": "v2.16",
                 "hooks": [
                     {
                         "id": "vulture",
@@ -189,7 +192,7 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
             },
         ],
         "default_language_version": {
-            "python": "python3.11",
+            "python": "python3",
         },
     },
     "typescript": {
