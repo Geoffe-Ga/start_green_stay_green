@@ -391,6 +391,17 @@ def test_the_workflow_checks_every_supported_language() -> None:
     assert 'matrix="$(python scripts/first_run.py plan)"' in steps[-1]["run"]
 
 
+def test_the_workflow_starts_when_its_own_parts_change() -> None:
+    root = _SCRIPT_PATH.parents[1]
+    path = root / ".github" / "workflows" / "first-run.yml"
+    # PyYAML reads the key "on" as true.
+    paths = yaml.safe_load(path.read_text(encoding="utf-8"))[True]["pull_request"]
+
+    parts = {"scripts/first_run.py", "scripts/planted_flaws.py", "tests/languages/**"}
+    assert parts <= set(paths["paths"])
+    assert all((root / part.removesuffix("/**")).exists() for part in parts)
+
+
 @pytest.fixture(scope="module")
 def jobs(tmp_path_factory: pytest.TempPathFactory) -> list[Any]:
     """Generate a project with both languages once, and read its CI jobs."""
