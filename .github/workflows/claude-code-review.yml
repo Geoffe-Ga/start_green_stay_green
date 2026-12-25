@@ -46,8 +46,13 @@ jobs:
           allowed_bots: "dependabot[bot]"
           show_full_output: true
           prompt:  |
-            Review this pull request against the repository's CLAUDE.md. Read the
-            change with `gh pr diff` and `gh pr view` (and any files you need).
+            Review pull request #${{ github.event.pull_request.number }} of
+            ${{ github.repository }}, and no other, against the repository's
+            CLAUDE.md. Read the change with
+            `gh pr diff ${{ github.event.pull_request.number }}` and
+            `gh pr view ${{ github.event.pull_request.number }}` (and any files
+            you need). Always pass that number: the checkout is on no branch, so
+            `gh` can't tell which pull request it belongs to.
 
             Do NOT post a comment yourself. Return ONLY the structured result with
             three fields:
