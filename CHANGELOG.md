@@ -121,12 +121,6 @@ Changed entry says otherwise, it describes what 1.1.0 generates.
   verifies a pipx install, and publishes to PyPI with Trusted Publishing,
   so no token is stored.
 
-- **`scripts/first_run.py`** generates a project, makes its first commit
-  and runs every step of the CI workflow the project ships with.
-  `.github/workflows/first-run.yml` does the same on GitHub's own runners
-  for each language whose first run is green, on every pull request that
-  can change a generated project and once a week.
-
 ### Changed
 
 - **New Go, Rust and Swift projects are green on their first run.** CI
@@ -230,6 +224,14 @@ Changed entry says otherwise, it describes what 1.1.0 generates.
 - **Project names such as `3dprinter` or `class`** now give a package
   name that Python and Swift accept, and a two-language project's setup
   steps name the scripts that exist.
+
+### Internal
+
+- **`scripts/first_run.py`** generates a project, makes its first commit
+  and runs every step of the CI workflow the project ships with.
+  `.github/workflows/first-run.yml` does the same on GitHub's own runners
+  for each language whose first run is green, on every pull request that
+  can change a generated project and once a week.
 
 ## 1.0.0 — 2026-05-10
 
