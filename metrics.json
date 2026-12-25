@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-25T09:49:21.318543+00:00",
+  "timestamp": "2026-12-25T10:09:12.528420+00:00",
   "project": "start-green-stay-green",
   "thresholds": {
     "coverage": 90,
@@ -47,7 +47,7 @@
       "passing_jobs": 0,
       "percentage": 0.0,
       "status": "unknown",
-      "run_url": "https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/51765224450"
+      "run_url": "https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/51768073479"
     }
   }
 }
