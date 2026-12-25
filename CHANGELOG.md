@@ -157,6 +157,13 @@ Phase 6 follow-ups in progress (issues #316–#319).
   into `lint.sh`, and both are now installed. The step that imported
   `start_green_stay_green`, and the Codecov upload that needed a token,
   are gone (Geoffe-Ga/app-goblin#69).
+- **A new Python app builds, and passes its own hooks and audit.** The
+  build names the package instead of guessing, the commit hooks match the
+  tools the app installs and run on any supported Python, and
+  `requirements-dev.txt` replaces the vulnerable pip and setuptools that
+  a new environment starts with. The generated CLAUDE.md and its docs
+  have no unfilled `{{...}}` left, for any language
+  (Geoffe-Ga/app-goblin#70).
 - **New Python, TypeScript and Ruby projects are green on their first
   run.** Each ships a lockfile, exact tool versions without known
   vulnerabilities, and a `.gitignore`. CI runs `check-all.sh` and

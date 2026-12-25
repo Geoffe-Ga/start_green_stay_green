@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from start_green_stay_green.ai.prompts.manager import get_default_manager
 from start_green_stay_green.utils.assets import ASSET_ROOT
+from start_green_stay_green.utils.naming import package_identifier
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -242,8 +243,10 @@ class ClaudeMdGenerator:
         """Build the token → replacement map for ``_render_baseline``."""
         scripts = project_config.get("scripts") or []
         skills = project_config.get("skills") or []
+        project_name = str(project_config.get("project_name", "your-project"))
         return {
-            "{{PROJECT_NAME}}": str(project_config.get("project_name", "your-project")),
+            "{{PROJECT_NAME}}": project_name,
+            "{{PACKAGE_NAME}}": package_identifier(project_name),
             "{{LANGUAGE}}": str(project_config.get("language", "python")),
             "{{SCRIPTS}}": "\n".join(f"- {s}" for s in scripts),
             "{{SKILLS}}": "\n".join(f"- {s}" for s in skills),

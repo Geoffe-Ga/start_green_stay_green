@@ -2227,7 +2227,7 @@ def _get_setup_instructions(
                 [
                     "python -m venv .venv",
                     _venv_activation_command(os_name, env),
-                    "pip install -r requirements.txt -r requirements-dev.txt",
+                    "python -m pip install -r requirements.txt -r requirements-dev.txt",
                 ]
             )
         else:
