@@ -12,6 +12,7 @@ import importlib.util
 import itertools
 import json
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 from typing import Any
@@ -377,7 +378,8 @@ def test_flaws_are_planted_once_where_every_tool_is(
 
     assert planting == [True] + [False] * (len(jobs) - 1)
     # After the checks passed: a flaw proves nothing in a project that's red.
-    assert jobs[0].steps[-1]["run"].endswith("planted_flaws.py typescript")
+    _, script, language = shlex.split(jobs[0].steps[-1]["run"])
+    assert (Path(script).name, language) == ("planted_flaws.py", "typescript")
     assert PRE_COMMIT in jobs[0].steps[-2]["run"]
 
 

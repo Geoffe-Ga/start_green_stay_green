@@ -272,9 +272,9 @@ def read_jobs(project: Path, language: str) -> list[Job]:
     check_gates(jobs, gate_commands(language))
     by_hand = HAND_RUN_STEPS.get(language, ())
     checker = next((job for job in jobs if runs_every_check(job)), None)
-    planting = {id(checker): flaw_steps(language)}
+    flaws = flaw_steps(language)
     return [
-        replace(job, steps=job.steps + planting.get(id(job), ()) + by_hand)
+        replace(job, steps=job.steps + (flaws if job is checker else ()) + by_hand)
         for job in jobs
     ]
 
