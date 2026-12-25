@@ -1,5 +1,6 @@
 """Unit tests for README Generator."""
 
+import json
 from pathlib import Path
 import re
 import tempfile
@@ -10,6 +11,7 @@ from start_green_stay_green.generators.base import SUPPORTED_LANGUAGES
 from start_green_stay_green.generators.ci import CIGenerator
 from start_green_stay_green.generators.readme import ReadmeConfig
 from start_green_stay_green.generators.readme import ReadmeGenerator
+from start_green_stay_green.utils.assets import ASSET_ROOT
 
 # Expected commands that should appear in README per language
 EXPECTED_COMMANDS: dict[str, list[str]] = {
@@ -932,3 +934,30 @@ class TestCppReadme:
             assert "conan install . --output-folder=build --build=missing" in content
             assert "cmake --build build" in content
             assert "ctest --test-dir build" in content
+
+
+class TestTypeScriptReadmeCommands:
+    """The README only tells people to run commands the project has."""
+
+    def _generate(self, tmp_path: Path) -> tuple[str, dict[str, str]]:
+        """Return the README and the npm scripts of a new TypeScript app."""
+        config = ReadmeConfig("my-app", "typescript", "my_app")
+        ReadmeGenerator(tmp_path, config).generate()
+        manifest = ASSET_ROOT / "reference/manifests/typescript/package.json"
+        scripts = json.loads(manifest.read_text(encoding="utf-8"))["scripts"]
+        return (tmp_path / "README.md").read_text(encoding="utf-8"), scripts
+
+    def test_every_npm_command_exists(self, tmp_path: Path) -> None:
+        """A name after `npm run`, `npm start` or `npm test` is a script."""
+        readme, scripts = self._generate(tmp_path)
+
+        named = re.findall(r"^npm (?:run )?([\w:-]+)$", readme, re.MULTILINE)
+
+        assert {"build", "start", "test"} <= set(named)
+        assert set(named) - {"ci"} <= set(scripts)
+
+    def test_names_the_one_command_ci_runs(self, tmp_path: Path) -> None:
+        """Newcomers see the full check before the single tools."""
+        readme, _ = self._generate(tmp_path)
+
+        assert readme.index("./scripts/check-all.sh") < readme.index("npm test")

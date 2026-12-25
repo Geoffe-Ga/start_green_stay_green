@@ -411,7 +411,10 @@ Hello from {self.config.project_name}!
 ### Running Quality Checks
 
 ```bash
-# Run all tests
+# Run every check, exactly as CI does
+./scripts/check-all.sh
+
+# Or run one at a time:
 npm test
 
 # Run tests with coverage
