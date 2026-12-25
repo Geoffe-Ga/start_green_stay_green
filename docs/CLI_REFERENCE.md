@@ -61,7 +61,7 @@ but ignored; pass those on the command line.
 project_name: my-awesome-project
 language: python
 llm_provider: anthropic  # optional; --provider / GREEN_LLM_PROVIDER override this
-llm_model: claude-opus-4-5  # optional; --model / GREEN_LLM_MODEL override this
+llm_model: claude-opus-5-6  # optional; --model / GREEN_LLM_MODEL override this
 ```
 
 **Configuration File Format (TOML)**:
@@ -69,7 +69,7 @@ llm_model: claude-opus-4-5  # optional; --model / GREEN_LLM_MODEL override this
 project_name = "my-awesome-project"
 language = "python"
 llm_provider = "anthropic"
-llm_model = "claude-opus-4-5"
+llm_model = "claude-opus-5-6"
 ```
 
 **Note**: API keys are never read from the config file. Set
@@ -638,9 +638,15 @@ env var > `llm_model` key in `--config` file > the provider's default model.
 The case of the model id is preserved verbatim (API identifiers are
 case-sensitive).
 
+The Anthropic default is the current Claude Sonnet. Claude Opus costs twice
+as much per token and needs an Anthropic organization with 30-day data
+retention. A pinned id stops working when Anthropic
+[retires the model](https://platform.claude.com/docs/en/about-claude/model-deprecations),
+so check that page before you pin an older one.
+
 **Example**:
 ```bash
-start-green-stay-green init --project-name my-app --language python --model claude-opus-4-5
+start-green-stay-green init --project-name my-app --language python --model claude-opus-5-6
 ```
 
 ##### `--config PATH` (Optional)
@@ -661,7 +667,7 @@ other `init` option must be passed on the command line).
 project_name: my-awesome-project
 language: python
 llm_provider: anthropic
-llm_model: claude-opus-4-5
+llm_model: claude-opus-5-6
 ```
 
 **Example Configuration (TOML)**:
@@ -669,7 +675,7 @@ llm_model: claude-opus-4-5
 project_name = "my-awesome-project"
 language = "python"
 llm_provider = "anthropic"
-llm_model = "claude-opus-4-5"
+llm_model = "claude-opus-5-6"
 ```
 
 **Merge Behavior**:
@@ -902,7 +908,10 @@ Run in non-interactive mode (skip keyring prompts).
 
 ##### `--force` / `-f` (Optional)
 
-Overwrite files without prompting. Off by default.
+Overwrite files without prompting, and re-tune a target even when nothing it
+is built from has changed. Off by default. A new version of `green` with a
+newer default model doesn't re-tune by itself; pass `--force` to get the new
+model's work.
 
 ##### `--batch` (Optional)
 
@@ -1012,7 +1021,7 @@ model.
 
 **Usage**:
 ```bash
-export GREEN_LLM_MODEL=claude-opus-4-5
+export GREEN_LLM_MODEL=claude-opus-5-6
 start-green-stay-green init --project-name my-app --language python
 ```
 
@@ -1043,7 +1052,7 @@ ignored rather than erroring, so a typo'd key doesn't fail the run.
 project_name: my-awesome-project
 language: python
 llm_provider: anthropic  # Optional
-llm_model: claude-opus-4-5  # Optional
+llm_model: claude-opus-5-6  # Optional
 ```
 
 **Usage**:
@@ -1058,7 +1067,7 @@ start-green-stay-green init --config project.yaml
 project_name = "my-awesome-project"
 language = "python"
 llm_provider = "anthropic"
-llm_model = "claude-opus-4-5"
+llm_model = "claude-opus-5-6"
 ```
 
 **Usage**:

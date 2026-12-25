@@ -35,7 +35,7 @@ _DEFAULT_USAGE: dict[str, int] = {
 
 
 def _success_entry(
-    custom_id: str = "subagent:foo",
+    custom_id: str = "subagent-foo",
     *,
     tool_input: dict[str, Any] | None = None,
     usage: dict[str, object] | None = None,
@@ -67,7 +67,7 @@ class TestParseBatchResultEntrySuccess:
     def test_returns_tool_use_result_for_succeeded_entry(self) -> None:
         custom_id, outcome = parse_batch_result_entry(_success_entry())
 
-        assert custom_id == "subagent:foo"
+        assert custom_id == "subagent-foo"
         assert isinstance(outcome, ToolUseResult)
         assert outcome.tool_name == "report_tuning"
         assert outcome.tool_input == {"tuned_content": "X", "changes": ["c"]}
@@ -155,7 +155,7 @@ class TestParseBatchResultEntryFailures:
     @pytest.mark.parametrize("failure_type", ["errored", "canceled", "expired"])
     def test_failure_types_yield_batch_error(self, failure_type: str) -> None:
         entry = {
-            "custom_id": "subagent:bad",
+            "custom_id": "subagent-bad",
             "result": {
                 "type": failure_type,
                 "error": {"message": f"upstream {failure_type}"},
@@ -163,14 +163,14 @@ class TestParseBatchResultEntryFailures:
         }
 
         custom_id, outcome = parse_batch_result_entry(entry)
-        assert custom_id == "subagent:bad"
+        assert custom_id == "subagent-bad"
         assert isinstance(outcome, BatchError)
         assert outcome.result_type == failure_type
         assert outcome.message == f"upstream {failure_type}"
 
     def test_unknown_result_type_is_recorded_as_batcherror(self) -> None:
         entry = {
-            "custom_id": "subagent:weird",
+            "custom_id": "subagent-weird",
             "result": {"type": "future_status_we_havent_heard_of"},
         }
 
@@ -186,12 +186,12 @@ class TestParseBatchResultEntryFailures:
         a ``GenerationError`` that aborts the whole batch reconciliation.
         """
         entry = {
-            "custom_id": "subagent:no_type",
+            "custom_id": "subagent-no_type",
             "result": {"message": {"content": []}},  # no "type" key
         }
 
         custom_id, outcome = parse_batch_result_entry(entry)
-        assert custom_id == "subagent:no_type"
+        assert custom_id == "subagent-no_type"
         assert isinstance(outcome, BatchError)
         assert outcome.result_type == "unknown"
         assert outcome.message == "Batch result entry is missing result.type"
@@ -203,32 +203,46 @@ class TestParseBatchResultEntryFailures:
             "Batch result entry is missing a usable custom_id"
         )
 
-    def test_missing_tool_use_block_raises(self) -> None:
-        entry = {
-            "custom_id": "subagent:empty",
-            "result": {
-                "type": "succeeded",
-                "message": {
-                    "id": "msg_x",
-                    "model": "claude",
-                    "content": [{"type": "text", "text": "no tool here"}],
-                    "usage": {"input_tokens": 1, "output_tokens": 1},
+    @pytest.mark.parametrize(
+        ("message", "expected"),
+        [
+            (
+                {"content": [{"type": "text", "text": "no tool here"}]},
+                "Batch result message did not contain a ToolUseBlock",
+            ),
+            (
+                {"content": [{"type": "tool_use", "name": "t", "input": "text"}]},
+                "Batch ToolUseBlock.input was not a JSON object",
+            ),
+            (
+                {
+                    "stop_reason": "max_tokens",
+                    "content": [{"type": "tool_use", "name": "t", "input": {}}],
                 },
-            },
-        }
-        with pytest.raises(GenerationError, match="ToolUseBlock") as exc:
-            parse_batch_result_entry(entry)
-        assert str(exc.value).startswith(
-            "Batch result message did not contain a ToolUseBlock"
+                (
+                    "The response was cut off at the output token limit "
+                    "(stop_reason: max_tokens)"
+                ),
+            ),
+            (
+                {"stop_reason": "refusal", "content": []},
+                "Claude declined the request (stop_reason: refusal)",
+            ),
+        ],
+    )
+    def test_unusable_message_fails_that_request_only(
+        self, message: dict[str, Any], expected: str
+    ) -> None:
+        """A ``succeeded`` entry can hold no usable call; siblings must survive."""
+        custom_id, outcome = parse_batch_result_entry(
+            {
+                "custom_id": "subagent-empty",
+                "result": {"type": "succeeded", "message": message},
+            }
         )
-
-    def test_non_dict_tool_input_raises(self) -> None:
-        entry = _success_entry()
-        entry["result"]["message"]["content"][0]["input"] = "not-a-dict"
-        with pytest.raises(GenerationError, match="JSON object") as exc:
-            parse_batch_result_entry(entry)
-        assert str(exc.value).startswith(
-            "Batch ToolUseBlock.input was not a JSON object"
+        assert custom_id == "subagent-empty"
+        assert outcome == BatchError(
+            custom_id="subagent-empty", result_type="unusable", message=expected
         )
 
 
@@ -288,12 +302,12 @@ class TestDataclassBasics:
 
     def test_tool_use_batch_request_holds_all_fields(self) -> None:
         req = ToolUseBatchRequest(
-            custom_id="subagent:a",
+            custom_id="subagent-a",
             prompt="hello",
             system_blocks=[{"type": "text", "text": "S"}],
             tool_schema={"name": "t"},
         )
-        assert req.custom_id == "subagent:a"
+        assert req.custom_id == "subagent-a"
         assert req.prompt == "hello"
         assert req.system_blocks[0]["type"] == "text"
         assert req.tool_schema["name"] == "t"

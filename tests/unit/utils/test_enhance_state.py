@@ -225,7 +225,7 @@ class TestBatchProgressExtension:
         state.start_batch(
             "msgbatch_42",
             {
-                "subagent:architecture-review": "subagents",
+                "subagent-architecture-review": "subagents",
                 "skill:stay-green": "skills",
             },
             "2026-05-09T12:00:00+00:00",
@@ -236,7 +236,7 @@ class TestBatchProgressExtension:
         assert state.batch.batch_id == "msgbatch_42"
         # Direction: custom_id (key) → top-level target (value).
         assert state.batch.custom_id_map == {
-            "subagent:architecture-review": "subagents",
+            "subagent-architecture-review": "subagents",
             "skill:stay-green": "skills",
         }
         assert state.batch.submitted_at == "2026-05-09T12:00:00+00:00"
@@ -247,14 +247,14 @@ class TestBatchProgressExtension:
         state = EnhanceState()
         state.start_batch(
             "msgbatch_first",
-            {"subagent:foo": "subagents"},
+            {"subagent-foo": "subagents"},
             "2026-05-09T00:00:00Z",
         )
 
         with pytest.raises(BatchStateError, match="already recorded") as exc:
             state.start_batch(
                 "msgbatch_second",
-                {"subagent:bar": "subagents"},
+                {"subagent-bar": "subagents"},
                 "2026-05-09T01:00:00Z",
             )
         # Subclasses GenerationError so callers catching the AI-domain
@@ -265,7 +265,7 @@ class TestBatchProgressExtension:
         state = EnhanceState()
         state.start_batch(
             "msgbatch_42",
-            {"subagent:foo": "subagents"},
+            {"subagent-foo": "subagents"},
             "2026-05-09T00:00:00Z",
         )
         assert state.has_batch()
@@ -276,7 +276,7 @@ class TestBatchProgressExtension:
         # And start_batch is allowed again after a clear
         state.start_batch(
             "msgbatch_43",
-            {"subagent:foo": "subagents"},
+            {"subagent-foo": "subagents"},
             "2026-05-09T01:00:00Z",
         )
         assert state.batch is not None
@@ -292,7 +292,7 @@ class TestBatchProgressExtension:
         state = EnhanceState()
         state.start_batch(
             "msgbatch_42",
-            {"subagent:architecture-review": "subagents"},
+            {"subagent-architecture-review": "subagents"},
             "2026-05-09T00:00:00+00:00",
         )
 
@@ -300,7 +300,7 @@ class TestBatchProgressExtension:
         assert payload["batch"] == {
             "batch_id": "msgbatch_42",
             "submitted_at": "2026-05-09T00:00:00+00:00",
-            "custom_id_map": {"subagent:architecture-review": "subagents"},
+            "custom_id_map": {"subagent-architecture-review": "subagents"},
         }
 
     def test_round_trip_preserves_batch(self) -> None:
@@ -308,7 +308,7 @@ class TestBatchProgressExtension:
         original.start_batch(
             "msgbatch_42",
             {
-                "subagent:architecture-review": "subagents",
+                "subagent-architecture-review": "subagents",
                 "skill:stay-green": "skills",
             },
             "2026-05-09T00:00:00+00:00",
@@ -319,7 +319,7 @@ class TestBatchProgressExtension:
         assert restored.batch is not None
         assert restored.batch.batch_id == "msgbatch_42"
         assert restored.batch.custom_id_map == {
-            "subagent:architecture-review": "subagents",
+            "subagent-architecture-review": "subagents",
             "skill:stay-green": "skills",
         }
 
@@ -369,7 +369,7 @@ class TestBatchProgressExpiry:
         progress = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at=submitted.isoformat(),
-            custom_id_map={"subagent:foo": "subagents"},
+            custom_id_map={"subagent-foo": "subagents"},
         )
         # 23h59m later — still under the SLA.
         now = submitted + timedelta(hours=23, minutes=59)
@@ -382,7 +382,7 @@ class TestBatchProgressExpiry:
         progress = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at=submitted.isoformat(),
-            custom_id_map={"subagent:foo": "subagents"},
+            custom_id_map={"subagent-foo": "subagents"},
         )
         now = submitted + timedelta(hours=24)
         assert progress.is_potentially_expired(now=now)
@@ -394,7 +394,7 @@ class TestBatchProgressExpiry:
         progress = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at=submitted.isoformat(),
-            custom_id_map={"subagent:foo": "subagents"},
+            custom_id_map={"subagent-foo": "subagents"},
         )
         assert progress.is_potentially_expired(
             now=submitted + timedelta(hours=48),
@@ -405,7 +405,7 @@ class TestBatchProgressExpiry:
         progress = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at="not an iso timestamp",
-            custom_id_map={"subagent:foo": "subagents"},
+            custom_id_map={"subagent-foo": "subagents"},
         )
         assert not progress.is_potentially_expired()
 
@@ -424,7 +424,7 @@ class TestBatchProgressExpiry:
         progress = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at="2026-05-09T00:00:00",  # no offset suffix
-            custom_id_map={"subagent:foo": "subagents"},
+            custom_id_map={"subagent-foo": "subagents"},
         )
         assert progress.is_potentially_expired(now=now)
 
@@ -489,19 +489,37 @@ class TestStartBatchErrorMessage:
         state = EnhanceState()
         state.start_batch(
             "msgbatch_first",
-            {"subagent:foo": "subagents"},
+            {"subagent-foo": "subagents"},
             "2026-05-09T00:00:00Z",
         )
         with pytest.raises(BatchStateError) as exc:
             state.start_batch(
                 "msgbatch_second",
-                {"subagent:bar": "subagents"},
+                {"subagent-bar": "subagents"},
                 "2026-05-09T01:00:00Z",
             )
         assert str(exc.value) == (
             "An in-flight batch is already recorded; clear it via "
             "clear_batch() before starting another."
         )
+
+
+class TestModelIsNotPartOfTheSkipDecision:
+    """A newer default model must not quietly re-spend on unchanged inputs."""
+
+    def test_record_from_a_retired_model_still_counts_as_unchanged(self) -> None:
+        """Only the source hash decides; ``green enhance --force`` re-tunes."""
+        state = EnhanceState.from_dict(
+            {
+                "completed": {
+                    "claude-md": {
+                        "hash": "sha256:abc",
+                        "model": "claude-sonnet-4-5-20250929",
+                    }
+                }
+            }
+        )
+        assert state.is_unchanged("claude-md", "sha256:abc")
 
 
 class TestToDictExactStructure:

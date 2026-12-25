@@ -32,6 +32,13 @@ Versions up to `1.0.0` were unreleased internal milestones; the
   copy differs. Fourteen of them were behind their source
   (Geoffe-Ga/app-goblin#188).
 
+- **AI features use Claude Sonnet 5.6 by default.** Claude Sonnet 4.5, the
+  default until now, was retired by Anthropic on November 30, 2026, so every
+  AI step that didn't name another model failed. Sonnet 5.6 costs a third less
+  per token. Model ids now live in one file,
+  `start_green_stay_green/ai/models.py`. The `anthropic` extra needs SDK 0.47.0
+  or later.
+
 ### Fixed
 
 - **macOS no longer asks for the keychain when the key is already exported.**
@@ -39,6 +46,17 @@ Versions up to `1.0.0` were unreleased internal milestones; the
   the reverse of what the docs promise. When it does need the keychain and
   macOS asks, the terminal now says why there can be two dialogs and that
   Always Allow ends them (#732).
+
+- **AI features work with every current Claude model.** The newest models always
+  think before they answer and can't be forced into a tool call, and `green`
+  relied on the opposite. It now finds the answer wherever it is
+  in the response, leaves room for the thinking, and asks again when a tool call
+  is missing. An answer that was declined or cut off is an error and is no
+  longer written to disk as if it were finished.
+
+- **`green enhance --batch` sends ids that the API accepts.** They held a colon,
+  which the Message Batches API doesn't allow. One unusable answer in a batch no
+  longer discards the others.
 
 - **A new Java project's linters say what's wrong.** `lint.sh` and the
   pre-commit hooks ran Checkstyle and PMD in Maven's quiet mode, which prints

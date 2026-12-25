@@ -3528,7 +3528,7 @@ class TestEnhanceBatchCLI:
         state.batch = BatchProgress(
             batch_id="msgbatch_pre_seeded",
             submitted_at="2026-05-09T22:00:00+00:00",
-            custom_id_map={"subagent:alpha": "subagents"},
+            custom_id_map={"subagent-alpha": "subagents"},
         )
         save_state(project, state)
 

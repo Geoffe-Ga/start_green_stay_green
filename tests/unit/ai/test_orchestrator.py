@@ -82,13 +82,13 @@ class TestGenerationResult:
             content="Generated YAML content",
             format="yaml",
             token_usage=token_usage,
-            model="claude-opus-4-5-20251101",
+            model=ModelConfig.OPUS,
             message_id="msg_abc123",
         )
         assert result.content == "Generated YAML content"
         assert result.format == "yaml"
         assert result.token_usage.total_tokens == 150
-        assert result.model == "claude-opus-4-5-20251101"
+        assert result.model == ModelConfig.OPUS
         assert result.message_id == "msg_abc123"
 
     def test_generation_result_with_empty_content(self) -> None:
@@ -98,7 +98,7 @@ class TestGenerationResult:
             content="",
             format="markdown",
             token_usage=token_usage,
-            model="claude-sonnet-4-5-20250929",
+            model=ModelConfig.SONNET,
             message_id="msg_def456",
         )
         assert result.content == ""
@@ -111,7 +111,7 @@ class TestGenerationResult:
             content="Test",
             format="yaml",
             token_usage=token_usage,
-            model="claude-opus-4-5-20251101",
+            model=ModelConfig.OPUS,
             message_id="msg_123",
         )
         with pytest.raises(AttributeError):
@@ -124,12 +124,12 @@ class TestModelConfig:
     def test_model_config_has_opus_constant(self) -> None:
         """Test ModelConfig has OPUS model constant."""
         assert hasattr(ModelConfig, "OPUS")
-        assert ModelConfig.OPUS == "claude-opus-4-5-20251101"
+        assert ModelConfig.OPUS == "claude-opus-5-6"
 
     def test_model_config_has_sonnet_constant(self) -> None:
         """Test ModelConfig has SONNET model constant."""
         assert hasattr(ModelConfig, "SONNET")
-        assert ModelConfig.SONNET == "claude-sonnet-4-5-20250929"
+        assert ModelConfig.SONNET == "claude-sonnet-5-6"
 
     def test_model_config_constants_are_strings(self) -> None:
         """Test ModelConfig constants are strings."""
@@ -845,8 +845,8 @@ class TestMutationKillers:
 
         Kills mutations in string constants.
         """
-        assert ModelConfig.OPUS == "claude-opus-4-5-20251101"
-        assert ModelConfig.SONNET == "claude-sonnet-4-5-20250929"
+        assert ModelConfig.OPUS == "claude-opus-5-6"
+        assert ModelConfig.SONNET == "claude-sonnet-5-6"
 
         # Verify they're different
         assert ModelConfig.OPUS != ModelConfig.SONNET
@@ -1096,7 +1096,9 @@ class TestGenerateToolUseAsync:
         assert result.token_usage.output_tokens == 25
 
     @pytest.mark.asyncio
-    async def test_passes_system_blocks_and_forces_tool_choice(self) -> None:
+    async def test_passes_system_blocks_and_leaves_tool_choice_to_the_model(
+        self,
+    ) -> None:
         """The Anthropic call gets the system blocks and ``tool_choice``.
 
         Locks the contract so nothing silently strips
@@ -1135,14 +1137,14 @@ class TestGenerateToolUseAsync:
         # mutate the API payload after handing it off).
         assert kwargs["system"] == system_blocks
         assert kwargs["system"][-1]["cache_control"] == {"type": "ephemeral"}
-        # Forced tool_use prevents free-form text drifts.
-        assert kwargs["tool_choice"] == {"type": "tool", "name": "report_tuning"}
+        # Claude 5.5 and later reject a forced ``tool_choice``.
+        assert kwargs["tool_choice"]["type"] == "auto"
         assert kwargs["tools"][0]["name"] == "report_tuning"
 
     @pytest.mark.asyncio
     async def test_raises_when_no_tool_use_block_in_response(self) -> None:
         """A response missing the tool block is a hard error, not a fallback."""
-        orchestrator = AIOrchestrator(api_key="test-key")
+        orchestrator = AIOrchestrator(api_key="test-key", max_retries=0)
         text_response = MagicMock()
         text_response.id = "msg_x"
         text_response.model = ModelConfig.SONNET

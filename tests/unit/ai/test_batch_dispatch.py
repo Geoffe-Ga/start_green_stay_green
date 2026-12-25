@@ -74,10 +74,10 @@ def _entry(agent_name: str, custom_id: str | None = None) -> SubagentBatchEntry:
     """Tiny factory — keeps each test's setup short and readable."""
     return SubagentBatchEntry(
         agent_name=agent_name,
-        custom_id=custom_id or f"subagent:{agent_name}",
+        custom_id=custom_id or f"subagent-{agent_name}",
         frontmatter=f"---\nname: {agent_name}\n---",
         request=ToolUseBatchRequest(
-            custom_id=custom_id or f"subagent:{agent_name}",
+            custom_id=custom_id or f"subagent-{agent_name}",
             prompt="body",
             system_blocks=[{"type": "text", "text": "S"}],
             tool_schema={"name": "report_tuning", "input_schema": {}},
@@ -126,7 +126,7 @@ class TestSubmitSubagentBatch:
         orchestrator.submit_tool_use_batch = AsyncMock(
             return_value=BatchSubmission(
                 batch_id="msgbatch_42",
-                custom_ids=["subagent:alpha", "subagent:beta"],
+                custom_ids=["subagent-alpha", "subagent-beta"],
                 submitted_at="2026-05-09T22:00:00+00:00",
             )
         )
@@ -147,8 +147,8 @@ class TestSubmitSubagentBatch:
         # The orchestrator received the entry's request payload, in order.
         sent = orchestrator.submit_tool_use_batch.await_args.args[0]
         assert [r.custom_id for r in sent] == [
-            "subagent:alpha",
-            "subagent:beta",
+            "subagent-alpha",
+            "subagent-beta",
         ]
 
     @pytest.mark.asyncio
@@ -160,7 +160,7 @@ class TestSubmitSubagentBatch:
         orchestrator.submit_tool_use_batch = AsyncMock(
             return_value=BatchSubmission(
                 batch_id="msgbatch_42",
-                custom_ids=["subagent:alpha", "subagent:beta"],
+                custom_ids=["subagent-alpha", "subagent-beta"],
                 submitted_at="2026-05-09T22:00:00+00:00",
             )
         )
@@ -178,8 +178,8 @@ class TestSubmitSubagentBatch:
         assert state.batch is not None
         assert state.batch.batch_id == "msgbatch_42"
         assert state.batch.custom_id_map == {
-            "subagent:alpha": BATCH_TARGET_SUBAGENTS,
-            "subagent:beta": BATCH_TARGET_SUBAGENTS,
+            "subagent-alpha": BATCH_TARGET_SUBAGENTS,
+            "subagent-beta": BATCH_TARGET_SUBAGENTS,
         }
 
         # The state file was actually written so a re-run can resume.
@@ -214,7 +214,7 @@ class TestResumeSubagentBatchNoOp:
         state.batch = BatchProgress(
             batch_id="msgbatch_old",
             submitted_at="2026-05-08T00:00:00+00:00",  # ~24 h ago
-            custom_id_map={"subagent:alpha": BATCH_TARGET_SUBAGENTS},
+            custom_id_map={"subagent-alpha": BATCH_TARGET_SUBAGENTS},
         )
 
         # Force ``is_potentially_expired`` to return True by patching
@@ -246,7 +246,7 @@ class TestResumeSubagentBatchInProgress:
         state.batch = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at=_recent_submitted_at(),
-            custom_id_map={"subagent:alpha": BATCH_TARGET_SUBAGENTS},
+            custom_id_map={"subagent-alpha": BATCH_TARGET_SUBAGENTS},
         )
         orchestrator = MagicMock()
         orchestrator.poll_batch = AsyncMock(
@@ -290,8 +290,8 @@ class TestResumeSubagentBatchEnded:
             batch_id="msgbatch_42",
             submitted_at=_recent_submitted_at(),
             custom_id_map={
-                "subagent:alpha": BATCH_TARGET_SUBAGENTS,
-                "subagent:beta": BATCH_TARGET_SUBAGENTS,
+                "subagent-alpha": BATCH_TARGET_SUBAGENTS,
+                "subagent-beta": BATCH_TARGET_SUBAGENTS,
             },
         )
         orchestrator = MagicMock()
@@ -307,8 +307,8 @@ class TestResumeSubagentBatchEnded:
         orchestrator.fetch_batch_results = AsyncMock(
             return_value=BatchResultsBundle(
                 successes={
-                    "subagent:alpha": _success("alpha", "alpha tuned"),
-                    "subagent:beta": _success("beta", "beta tuned"),
+                    "subagent-alpha": _success("alpha", "alpha tuned"),
+                    "subagent-beta": _success("beta", "beta tuned"),
                 },
                 failures={},
             )
@@ -341,8 +341,8 @@ class TestResumeSubagentBatchEnded:
             batch_id="msgbatch_42",
             submitted_at=_recent_submitted_at(),
             custom_id_map={
-                "subagent:alpha": BATCH_TARGET_SUBAGENTS,
-                "subagent:beta": BATCH_TARGET_SUBAGENTS,
+                "subagent-alpha": BATCH_TARGET_SUBAGENTS,
+                "subagent-beta": BATCH_TARGET_SUBAGENTS,
             },
         )
         orchestrator = MagicMock()
@@ -357,10 +357,10 @@ class TestResumeSubagentBatchEnded:
         )
         orchestrator.fetch_batch_results = AsyncMock(
             return_value=BatchResultsBundle(
-                successes={"subagent:alpha": _success("alpha")},
+                successes={"subagent-alpha": _success("alpha")},
                 failures={
-                    "subagent:beta": BatchError(
-                        custom_id="subagent:beta",
+                    "subagent-beta": BatchError(
+                        custom_id="subagent-beta",
                         result_type="errored",
                         message="upstream",
                     )
@@ -395,7 +395,7 @@ class TestResumeSubagentBatchWaitMode:
         state.batch = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at=_recent_submitted_at(),
-            custom_id_map={"subagent:alpha": BATCH_TARGET_SUBAGENTS},
+            custom_id_map={"subagent-alpha": BATCH_TARGET_SUBAGENTS},
         )
         orchestrator = MagicMock()
         orchestrator.poll_batch = AsyncMock(
@@ -425,7 +425,7 @@ class TestResumeSubagentBatchWaitMode:
         )
         orchestrator.fetch_batch_results = AsyncMock(
             return_value=BatchResultsBundle(
-                successes={"subagent:alpha": _success("alpha")},
+                successes={"subagent-alpha": _success("alpha")},
                 failures={},
             )
         )
@@ -456,7 +456,7 @@ class TestResumeSubagentBatchWaitMode:
         state.batch = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at=_recent_submitted_at(),
-            custom_id_map={"subagent:alpha": BATCH_TARGET_SUBAGENTS},
+            custom_id_map={"subagent-alpha": BATCH_TARGET_SUBAGENTS},
         )
         orchestrator = MagicMock()
         orchestrator.poll_batch = AsyncMock(
@@ -507,7 +507,7 @@ class TestResumeSubagentBatchErrorPropagation:
         state.batch = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at=_recent_submitted_at(),
-            custom_id_map={"subagent:alpha": BATCH_TARGET_SUBAGENTS},
+            custom_id_map={"subagent-alpha": BATCH_TARGET_SUBAGENTS},
         )
         orchestrator = MagicMock()
         # First poll succeeds (in-progress); second raises.
@@ -577,8 +577,8 @@ class TestResumeSubagentBatchPartialFailureIsolation:
             batch_id="msgbatch_42",
             submitted_at=_recent_submitted_at(),
             custom_id_map={
-                "subagent:alpha": BATCH_TARGET_SUBAGENTS,
-                "subagent:beta": BATCH_TARGET_SUBAGENTS,
+                "subagent-alpha": BATCH_TARGET_SUBAGENTS,
+                "subagent-beta": BATCH_TARGET_SUBAGENTS,
             },
         )
         orchestrator = MagicMock()
@@ -594,8 +594,8 @@ class TestResumeSubagentBatchPartialFailureIsolation:
         orchestrator.fetch_batch_results = AsyncMock(
             return_value=BatchResultsBundle(
                 successes={
-                    "subagent:alpha": _success("alpha"),
-                    "subagent:beta": _success("beta"),
+                    "subagent-alpha": _success("alpha"),
+                    "subagent-beta": _success("beta"),
                 },
                 failures={},
             )
@@ -641,7 +641,7 @@ class TestResumeSubagentBatchPartialFailureIsolation:
             submitted_at=_recent_submitted_at(),
             # Recorded mapping covers only alpha; the rogue custom_id
             # below isn't in the map and uses a schema we don't know.
-            custom_id_map={"subagent:alpha": BATCH_TARGET_SUBAGENTS},
+            custom_id_map={"subagent-alpha": BATCH_TARGET_SUBAGENTS},
         )
         orchestrator = MagicMock()
         orchestrator.poll_batch = AsyncMock(
@@ -656,7 +656,7 @@ class TestResumeSubagentBatchPartialFailureIsolation:
         orchestrator.fetch_batch_results = AsyncMock(
             return_value=BatchResultsBundle(
                 successes={
-                    "subagent:alpha": _success("alpha"),
+                    "subagent-alpha": _success("alpha"),
                     "rogue:unknown-shape": _success("rogue"),
                 },
                 failures={},
@@ -687,7 +687,7 @@ class TestWriteOneAgentPathContainment:
         than write outside ``target_dir``. The guard is defense-in-depth:
         today the name comes from a code-defined ``REQUIRED_AGENTS`` map,
         but a future phase widening the input to user-supplied custom IDs
-        (e.g. ``skill:<name>``) could otherwise allow filesystem escape.
+        (e.g. ``skill-<name>``) could otherwise allow filesystem escape.
         See issue #317.
         """
         target_dir = tmp_path / "agents"
@@ -839,7 +839,7 @@ class TestCheckPrePollGuardComposition:
         state.batch = BatchProgress(
             batch_id="",
             submitted_at=_recent_submitted_at(),
-            custom_id_map={"subagent:alpha": BATCH_TARGET_SUBAGENTS},
+            custom_id_map={"subagent-alpha": BATCH_TARGET_SUBAGENTS},
         )
         orchestrator = MagicMock()
         orchestrator.poll_batch = AsyncMock()
@@ -909,7 +909,7 @@ class TestReconcileMissingBatchGuard:
         state.batch = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at=_recent_submitted_at(),
-            custom_id_map={"subagent:alpha": BATCH_TARGET_SUBAGENTS},
+            custom_id_map={"subagent-alpha": BATCH_TARGET_SUBAGENTS},
         )
         orchestrator = MagicMock()
 
@@ -952,14 +952,14 @@ class TestWriteResultsCreatesTargetDir:
         target_dir = tmp_path / ".claude" / "agents"
         target_dir.mkdir(parents=True)  # pre-create so exist_ok matters
         bundle = BatchResultsBundle(
-            successes={"subagent:alpha": _success("alpha")},
+            successes={"subagent-alpha": _success("alpha")},
             failures={},
         )
 
         succeeded, failed = _write_results(
             generator=_fake_generator(),
             bundle=bundle,
-            plan_lookup={"subagent:alpha": "alpha"},
+            plan_lookup={"subagent-alpha": "alpha"},
             target_dir=target_dir,
             file_writer=None,
         )
@@ -1006,7 +1006,7 @@ class TestPersistSuccessesContinuesPastFailures:
         state.batch = BatchProgress(
             batch_id="msgbatch_42",
             submitted_at=_recent_submitted_at(),
-            custom_id_map={"subagent:alpha": BATCH_TARGET_SUBAGENTS},
+            custom_id_map={"subagent-alpha": BATCH_TARGET_SUBAGENTS},
         )
         orchestrator = MagicMock()
         orchestrator.poll_batch = AsyncMock(
@@ -1023,7 +1023,7 @@ class TestPersistSuccessesContinuesPastFailures:
             return_value=BatchResultsBundle(
                 successes={
                     "rogue:unknown": _success("rogue"),
-                    "subagent:alpha": _success("alpha"),
+                    "subagent-alpha": _success("alpha"),
                 },
                 failures={},
             )
@@ -1052,8 +1052,8 @@ class TestPersistSuccessesContinuesPastFailures:
             batch_id="msgbatch_42",
             submitted_at=_recent_submitted_at(),
             custom_id_map={
-                "subagent:beta": BATCH_TARGET_SUBAGENTS,
-                "subagent:alpha": BATCH_TARGET_SUBAGENTS,
+                "subagent-beta": BATCH_TARGET_SUBAGENTS,
+                "subagent-alpha": BATCH_TARGET_SUBAGENTS,
             },
         )
         orchestrator = MagicMock()
@@ -1070,8 +1070,8 @@ class TestPersistSuccessesContinuesPastFailures:
         orchestrator.fetch_batch_results = AsyncMock(
             return_value=BatchResultsBundle(
                 successes={
-                    "subagent:beta": _success("beta"),
-                    "subagent:alpha": _success("alpha"),
+                    "subagent-beta": _success("beta"),
+                    "subagent-alpha": _success("alpha"),
                 },
                 failures={},
             )
@@ -1116,13 +1116,13 @@ class TestLookupFromState:
             batch_id="b",
             submitted_at=_recent_submitted_at(),
             custom_id_map={
-                "subagent:alpha": BATCH_TARGET_SUBAGENTS,
-                "subagent:beta": BATCH_TARGET_SUBAGENTS,
+                "subagent-alpha": BATCH_TARGET_SUBAGENTS,
+                "subagent-beta": BATCH_TARGET_SUBAGENTS,
             },
         )
         assert _lookup_from_state(state) == {
-            "subagent:alpha": "alpha",
-            "subagent:beta": "beta",
+            "subagent-alpha": "alpha",
+            "subagent-beta": "beta",
         }
 
     def test_skips_non_subagent_targets(self) -> None:
@@ -1134,11 +1134,11 @@ class TestLookupFromState:
             # ``other`` must be skipped; ``alpha`` kept. A ``break``
             # mutation would stop at the first non-match.
             custom_id_map={
-                "subagent:other-target": "skills",
-                "subagent:alpha": BATCH_TARGET_SUBAGENTS,
+                "subagent-other-target": "skills",
+                "subagent-alpha": BATCH_TARGET_SUBAGENTS,
             },
         )
-        assert _lookup_from_state(state) == {"subagent:alpha": "alpha"}
+        assert _lookup_from_state(state) == {"subagent-alpha": "alpha"}
 
     def test_drops_unresolvable_subagent_id(self) -> None:
         """A subagent-target id with no recoverable name is dropped (#1196)."""
@@ -1146,26 +1146,26 @@ class TestLookupFromState:
         state.batch = BatchProgress(
             batch_id="b",
             submitted_at=_recent_submitted_at(),
-            # ``subagent:`` with an empty name → None → excluded, while
+            # ``subagent-`` with an empty name → None → excluded, while
             # the real one is retained with its true name (not None).
             custom_id_map={
-                "subagent:": BATCH_TARGET_SUBAGENTS,
-                "subagent:alpha": BATCH_TARGET_SUBAGENTS,
+                "subagent-": BATCH_TARGET_SUBAGENTS,
+                "subagent-alpha": BATCH_TARGET_SUBAGENTS,
             },
         )
-        assert _lookup_from_state(state) == {"subagent:alpha": "alpha"}
+        assert _lookup_from_state(state) == {"subagent-alpha": "alpha"}
 
 
 class TestAgentNameFromCustomId:
-    """Pin the ``subagent:`` prefix parsing and fallback behaviour."""
+    """Pin the ``subagent-`` prefix parsing and fallback behaviour."""
 
     def test_strips_subagent_prefix(self) -> None:
-        """``subagent:alpha`` resolves to ``alpha``."""
-        assert _agent_name_from_custom_id("subagent:alpha", {}) == "alpha"
+        """``subagent-alpha`` resolves to ``alpha``."""
+        assert _agent_name_from_custom_id("subagent-alpha", {}) == "alpha"
 
     def test_empty_name_returns_none(self) -> None:
-        """A bare ``subagent:`` prefix yields ``None``, not ``""``."""
-        assert _agent_name_from_custom_id("subagent:", {}) is None
+        """A bare ``subagent-`` prefix yields ``None``, not ``""``."""
+        assert _agent_name_from_custom_id("subagent-", {}) is None
 
     def test_unknown_shape_uses_fallback(self) -> None:
         """An unrecognised id consults the fallback lookup."""
