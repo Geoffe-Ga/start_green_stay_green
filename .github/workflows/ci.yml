@@ -292,6 +292,44 @@ jobs:
           PIPX_DEFAULT_PYTHON: ${{ steps.python.outputs.python-path }}
         run: ./scripts/verify-package.sh
 
+  # Job 2d: A Python app sgsg just made. Generates one, then runs the app's
+  # own CI jobs, commit hooks and scripts, as GitHub would on its first
+  # push. Nothing is pushed: the app lives in a temporary folder with no
+  # remote, and this job has no write access and keeps no Git credentials.
+  generated-app:
+    name: Generated Python app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        # The versions the app's own CI uses. A test keeps the two the same.
+        python-version: ['3.11', '3.13']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+            reference/python/requirements.lock
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Make an app and run everything it came with
+        run: python -m tests.generated_app.verify
+
   # Job 3: Security Scanning
   security:
     name: Security Scanning

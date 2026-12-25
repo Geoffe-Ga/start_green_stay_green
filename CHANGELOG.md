@@ -174,6 +174,10 @@ Phase 6 follow-ups in progress (issues #316–#319).
   LICENSE file. Now `green init --license mit` or `apache-2.0` writes the
   file and names it everywhere, and without a choice the README says there
   is no license yet (Geoffe-Ga/app-goblin#72).
+- **sgsg's own CI makes a Python app and runs everything in it.** The
+  "Generated Python app" job runs the app's CI jobs, commit hooks and
+  scripts on Python 3.11 and 3.13, and pushes nothing
+  (Geoffe-Ga/app-goblin#73).
 - **A new Python app installs the same versions every time.** It gets a
   `requirements.lock` for every system and Python 3.11 or newer,
   `scripts/lock.sh` to change it, a check that the lock matches the
