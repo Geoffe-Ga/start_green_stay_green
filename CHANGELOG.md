@@ -224,8 +224,8 @@ Phase 6 follow-ups in progress (issues #316–#319).
 - **`scripts/first_run.py`** generates a project, makes its first commit
   and runs every step of the CI workflow the project ships with.
   `.github/workflows/first-run.yml` does the same on GitHub's own runners
-  for each language whose first run is green, on every pull request that
-  can change a generated project and once a week.
+  for every supported language, on each pull request that can change a
+  generated project and once a week.
 
 ## [1.0.0] — 2026-05-10
 
