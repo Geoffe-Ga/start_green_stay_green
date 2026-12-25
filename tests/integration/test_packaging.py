@@ -163,7 +163,7 @@ def test_installed_copy_generates_what_the_checkout_generates(
 
     assert sorted(from_installed) == sorted(from_checkout)
     changed = [n for n in from_checkout if from_installed[n] != from_checkout[n]]
-    assert changed == []
+    assert not changed
 
 
 def test_repository_gate_runner_is_not_shipped(installed: Path) -> None:
@@ -188,7 +188,7 @@ def test_readme_has_no_links_that_break_on_pypi(installed: Path) -> None:
 
     assert targets
     relative = [t for t in targets if not t.startswith(("https://", "#"))]
-    assert relative == []
+    assert not relative
 
 
 def test_version_is_the_same_everywhere(
