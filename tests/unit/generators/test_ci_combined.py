@@ -125,6 +125,27 @@ class TestPreCommitJob:
     ) -> None:
         assert _jobs(_combined(*languages))["pre-commit"]["runs-on"] == runner
 
+    @pytest.mark.parametrize("language", ["java", "kotlin"])
+    def test_a_mac_gets_a_pinned_jdk_whose_signature_is_enforced(
+        self, language: str
+    ) -> None:
+        job = _jobs(_combined(language, "swift"))["pre-commit"]
+
+        (java,) = _setup_inputs(job, "actions/setup-java")
+        assert java["distribution"] == "microsoft"
+        assert java["java-version"] == "21.0.13.1"
+        assert java["verify-signature"] is True
+
+    def test_linux_keeps_the_jdk_its_runner_comes_with(self) -> None:
+        jobs = _jobs(_combined("java", "swift"))
+
+        (java,) = _setup_inputs(jobs["quality-java"], "actions/setup-java")
+        assert java["distribution"] == "temurin"
+        (java,) = _setup_inputs(
+            _jobs(_combined("java", "go"))["pre-commit"], "actions/setup-java"
+        )
+        assert java["distribution"] == "temurin"
+
     def test_its_actions_are_the_versions_the_templates_pin(self) -> None:
         pinned = {
             action

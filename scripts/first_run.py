@@ -66,7 +66,12 @@ ACTION_DIR: Final = Path(".git/first-run")
 # Projects with two languages side by side, named as ``--language`` takes them.
 # Together they cover each way a language's own workflow is laid out, and the
 # one runner that isn't Linux.
-MIXED_PROJECTS: Final = ("python,typescript", "go,ruby", "kotlin,swift")
+MIXED_PROJECTS: Final = (
+    "python,typescript",
+    "go,ruby",
+    "java,swift",
+    "kotlin,swift",
+)
 
 # What CI runs must be what a developer runs.
 GATE_COMMANDS: Final = (

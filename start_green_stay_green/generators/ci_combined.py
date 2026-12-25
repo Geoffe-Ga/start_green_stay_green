@@ -79,6 +79,18 @@ jobs:
 """
 
 
+# GitHub's Linux runners come with the JDK the templates name. On a Mac
+# setup-java downloads it, and Temurin's download API can be offline, as it was
+# during Adoptium's security incident of December 2026. Microsoft's build is
+# one of the two whose signature setup-java can insist on.
+_MAC_JDK: Final = (
+    (re.compile(r'java-version: "21"\n'), 'java-version: "21.0.13.1"\n'),
+    (
+        re.compile(r"distribution: temurin\n"),
+        "distribution: microsoft\n          verify-signature: true\n",
+    ),
+)
+
 _CHECKOUT: Final = """\
       - name: Checkout code
         uses: actions/checkout@v7
@@ -235,17 +247,20 @@ def _pre_commit_job(jobs: Mapping[str, _Job], pre_commit_version: str) -> str:
     Returns:
         The job's YAML.
     """
+    runner = _pickiest_runner(jobs.values())
     lines = [
         "  # Every language's hooks run together, so this job has all their tools.",
         f"  {_PRE_COMMIT}:",
         "    name: Pre-commit Hooks",
-        f"    runs-on: {_pickiest_runner(jobs.values())}",
+        f"    runs-on: {runner}",
         "    timeout-minutes: 15",
         *_environment(jobs.values()),
         "    steps:",
         _CHECKOUT,
     ]
-    steps = dict.fromkeys(step for job in jobs.values() for step in _toolchain(job))
+    steps = dict.fromkeys(
+        _for_runner(step, runner) for job in jobs.values() for step in _toolchain(job)
+    )
     python = [] if "python" in jobs else [_PYTHON_SETUP]
     run = _RUN_PRE_COMMIT.replace("PRE_COMMIT_VERSION", pre_commit_version)
     return "\n".join([*lines, *steps, *python, run])
@@ -255,6 +270,23 @@ def _pickiest_runner(jobs: Iterable[_Job]) -> str:
     """Return the runner that has what every job needs."""
     needed = {job.definition["runs-on"] for job in jobs}
     return next(runner for runner in _RUNNERS if runner in needed)
+
+
+def _for_runner(step: str, runner: str) -> str:
+    """Give a Mac a JDK it can fetch and check, and leave other steps alone.
+
+    Args:
+        step: A step that puts a tool in place.
+        runner: The runner it will run on.
+
+    Returns:
+        The step for that runner.
+    """
+    if not runner.startswith("macos"):
+        return step
+    for pattern, replacement in _MAC_JDK:
+        step = pattern.sub(replacement, step)
+    return step
 
 
 def _environment(jobs: Iterable[_Job]) -> list[str]:
