@@ -577,7 +577,8 @@ if [[ ${#chosen[@]} -eq 0 ]]; then
 fi
 
 # The sides share nothing, so they run at the same time. Each one's output
-# waits in a file, and is shown in one piece when that side is done.
+# waits in a file, and is shown in one piece when that side is done. The trap
+# runs only when this script ends: Bash doesn't pass it on to the sides.
 OUTPUT=$(mktemp -d)
 trap 'rm -rf "$OUTPUT"' EXIT
 
@@ -637,7 +638,7 @@ _SHARED_JOB: Final = """
         uses: actions/cache@v6
         with:
           path: ~/.cache/pre-commit
-          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
       - name: Run pre-commit hooks
         env:

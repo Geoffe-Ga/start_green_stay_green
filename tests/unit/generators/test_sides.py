@@ -475,6 +475,25 @@ class TestScripts:
             assert lines[start + 1] == f"{folder} got: "
             assert re.fullmatch(rf"##### {folder} took \d+s", lines[start + 2])
 
+    @pytest.mark.parametrize(
+        ("slow", "quick"), [("backend", "frontend"), ("frontend", "backend")]
+    )
+    def test_a_side_that_ends_first_takes_nothing_away(
+        self, repo: Path, slow: str, quick: str
+    ) -> None:
+        """The end of one side must not clean up what the other still writes."""
+        body = "#!/bin/sh\necho early\nsleep 1\necho late\nexit 1\n"
+        self._script(repo / slow / "scripts" / "check-all.sh", body)
+
+        result = self._run(repo)
+
+        assert result.returncode == 1
+        assert result.stderr == f"✗ check-all.sh failed in: {slow}\n"
+        assert f"##### {slow}: check-all.sh\nearly\nlate\n##### {slow} took" in (
+            result.stdout
+        )
+        assert f"{quick} got: \n##### {quick} took" in result.stdout
+
     def test_one_side_can_be_picked(self, repo: Path) -> None:
         self._check(repo, "backend", exit_code=1)
 
