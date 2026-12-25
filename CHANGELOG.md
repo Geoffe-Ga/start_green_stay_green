@@ -41,6 +41,12 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ### Fixed
 
+- **macOS no longer asks for the keychain when the key is already exported.**
+  Start Green opened the keychain before it looked at `ANTHROPIC_API_KEY`,
+  the reverse of what the docs promise. When it does need the keychain and
+  macOS asks, the terminal now says why there can be two dialogs and that
+  Always Allow ends them (#732).
+
 - **AI features work with every current Claude model.** The newest models always
   think before they answer and can't be forced into a tool call, and `green`
   relied on the opposite. It now finds the answer wherever it is
