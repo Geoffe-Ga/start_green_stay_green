@@ -14,7 +14,7 @@ from start_green_stay_green.generators.readme import ReadmeGenerator
 # Expected commands that should appear in README per language
 EXPECTED_COMMANDS: dict[str, list[str]] = {
     "python": ["pip install", "pytest"],
-    "typescript": ["npm install", "npm test"],
+    "typescript": ["npm ci", "npm test"],
     "go": ["go mod download", "./scripts/check-all.sh"],
     "rust": ["rustup toolchain install", "./scripts/check-all.sh"],
     "java": ["mvn test", "mvn clean verify"],

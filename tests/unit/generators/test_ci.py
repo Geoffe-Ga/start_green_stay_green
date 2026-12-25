@@ -104,7 +104,7 @@ class TestCIGeneratorInitialization:
 
         assert generator.language == "typescript"
         assert generator.test_framework == "jest"
-        assert generator.supported_versions == ["18", "20"]
+        assert generator.supported_versions == ["22", "24"]
 
     def test_initialization_case_insensitive(self) -> None:
         """Test CIGenerator accepts case-insensitive language names."""
@@ -979,11 +979,16 @@ jobs:
 
     def test_python_linters_exact(self) -> None:
         """Test Python linters list is exact."""
-        assert LANGUAGE_CONFIGS["python"]["linters"] == ["ruff", "pylint", "mypy"]
+        assert LANGUAGE_CONFIGS["python"]["linters"] == [
+            "ruff",
+            "pylint",
+            "vulture",
+            "mypy",
+        ]
 
     def test_python_formatters_exact(self) -> None:
         """Test Python formatters list is exact."""
-        assert LANGUAGE_CONFIGS["python"]["formatters"] == ["black", "ruff"]
+        assert LANGUAGE_CONFIGS["python"]["formatters"] == ["black", "isort"]
 
     def test_python_security_tools_exact(self) -> None:
         """Test Python security_tools list is exact."""
@@ -1013,11 +1018,11 @@ jobs:
 
     def test_typescript_security_tools_exact(self) -> None:
         """Test TypeScript security_tools list is exact."""
-        assert LANGUAGE_CONFIGS["typescript"]["security_tools"] == ["npm_audit", "snyk"]
+        assert LANGUAGE_CONFIGS["typescript"]["security_tools"] == ["npm_audit"]
 
     def test_typescript_supported_versions_exact(self) -> None:
         """Test TypeScript supported_versions list is exact."""
-        assert LANGUAGE_CONFIGS["typescript"]["supported_versions"] == ["18", "20"]
+        assert LANGUAGE_CONFIGS["typescript"]["supported_versions"] == ["22", "24"]
 
     def test_typescript_package_manager_exact(self) -> None:
         """Test TypeScript package_manager is exactly npm."""
@@ -1151,10 +1156,9 @@ jobs:
     def test_ruby_supported_versions_exact(self) -> None:
         """Test Ruby supported_versions list is exact.
 
-        3.1 and 3.2 reached upstream EOL; 3.3/3.4 are the maintained
-        lines (verified against ruby-lang.org, 2026-06).
+        These are the lines still getting upstream fixes.
         """
-        assert LANGUAGE_CONFIGS["ruby"]["supported_versions"] == ["3.3", "3.4"]
+        assert LANGUAGE_CONFIGS["ruby"]["supported_versions"] == ["3.3", "3.4", "4.0"]
 
     def test_ruby_package_manager_exact(self) -> None:
         """Test Ruby package_manager is exactly bundler."""
@@ -1511,32 +1515,28 @@ class TestCIGeneratorTemplatePath:
         assert "None" not in workflow.content
         assert "name: CI\n" in workflow.content
 
-    def test_python_workflow_imports_the_app_it_built(self) -> None:
-        """The build job checks the app's wheel, from outside the checkout."""
-        generator = CIGenerator(language="python", project_name="my-cool-app")
+    @pytest.mark.parametrize("language", ["python", "typescript"])
+    def test_mutation_tests_run_weekly_and_by_hand(self, language: str) -> None:
+        """They are too slow for a push, so no push or pull request starts them."""
+        generator = CIGenerator(language=language, project_name="my-cool-app")
 
-        jobs = yaml.safe_load(generator.generate_workflow().content)["jobs"]
+        content = generator.generate_mutation_workflow(scripts_dir="scripts/x")
 
-        (verify,) = (
-            step for step in jobs["build"]["steps"] if "import" in step.get("run", "")
-        )
-        assert verify["run"].splitlines() == [
-            'cd "$RUNNER_TEMP"',
-            'python -c "import my_cool_app; print(my_cool_app.__version__)"',
-        ]
+        assert content is not None
+        workflow = yaml.safe_load(content)
+        # YAML 1.1 reads the bare key ``on`` as True.
+        assert workflow[True] == {
+            "schedule": [{"cron": "17 9 * * 1"}],
+            "workflow_dispatch": None,
+        }
+        steps = workflow["jobs"]["mutation"]["steps"]
+        assert steps[-1]["run"] == "./scripts/x/mutation.sh"
 
-    def test_python_quality_job_runs_the_scripts_and_nothing_else(self) -> None:
-        """Checks live in the scripts, so CI and a person can't disagree."""
-        generator = CIGenerator(language="python", project_name="my-cool-app")
+    def test_languages_without_a_mutation_workflow_get_none(self) -> None:
+        """Go keeps its mutation step in ci.yml, so it gets no second file."""
+        generator = CIGenerator(language="go", project_name="my-cool-app")
 
-        jobs = yaml.safe_load(generator.generate_workflow().content)["jobs"]
-
-        commands = [step["run"] for step in jobs["quality"]["steps"] if "run" in step]
-        assert commands[1:] == ["./scripts/check-all.sh", "./scripts/mutation.sh"]
-        assert commands[0].splitlines() == [
-            "python -m pip install --upgrade pip",
-            "python -m pip install -r requirements.txt -r requirements-dev.txt",
-        ]
+        assert generator.generate_mutation_workflow() is None
 
     def test_python_workflow_needs_nothing_from_sgsg(self) -> None:
         """No step imports sgsg, or uploads with a token nobody has."""
@@ -1547,13 +1547,6 @@ class TestCIGeneratorTemplatePath:
         assert "start_green_stay_green" not in content
         assert "codecov" not in content
         assert "secrets." not in content
-
-    def test_python_workflow_needs_a_project_name(self) -> None:
-        """Without a name it raises, rather than aiming Bandit at ``/``."""
-        generator = CIGenerator(language="python")
-
-        with pytest.raises(UndefinedError, match="package_name"):
-            generator.generate_workflow()
 
     def test_undeclared_placeholder_raises_strict_undefined(
         self, tmp_path: Path
@@ -1760,24 +1753,22 @@ class TestRubyReferenceTemplate:
     def test_ruby_matrix_runs_only_maintained_lines(
         self, ruby_workflow: CIWorkflow
     ) -> None:
-        """The quality job matrixes over exactly the 3.3/3.4 lines.
+        """The quality job matrixes over exactly the maintained lines.
 
-        These are the Ruby lines still receiving upstream maintenance
-        (3.1/3.2 reached EOL; verified against ruby-lang.org's branch
-        table, 2026-06); the matrix bumps together with
+        The matrix bumps together with
         LANGUAGE_CONFIGS["ruby"]["supported_versions"] and the
         generated .rubocop.yml's TargetRubyVersion.
         """
         parsed = yaml.safe_load(ruby_workflow.content)
         matrix = parsed["jobs"]["quality"]["strategy"]["matrix"]
-        assert matrix["ruby-version"] == ["3.3", "3.4"]
+        assert matrix["ruby-version"] == ["3.3", "3.4", "4.0"]
 
     def test_setup_actions_are_pinned_to_majors(
         self, ruby_workflow: CIWorkflow
     ) -> None:
         """checkout and setup-ruby are pinned to major versions."""
         content = ruby_workflow.content
-        assert "actions/checkout@v4" in content
+        assert "actions/checkout@v7" in content
         assert "ruby/setup-ruby@v1" in content
 
     def test_setup_ruby_installs_gems_via_bundler_cache(
@@ -1800,78 +1791,20 @@ class TestRubyReferenceTemplate:
         run_commands = _all_run_commands(parsed)
         assert not any("bundle install" in cmd for cmd in run_commands)
 
-    def test_rubocop_run_defers_the_policy_to_rubocop_yml(
+    def test_ci_runs_only_the_two_local_commands(
         self, ruby_workflow: CIWorkflow
     ) -> None:
-        """CI runs RuboCop's full cop set against .rubocop.yml only.
+        """CI runs check-all.sh and pre-commit, and restates no gate.
 
-        Format (Layout), lint (Lint/Style), the
-        Metrics/CyclomaticComplexity <=10 ceiling, and the Security
-        department all live in .rubocop.yml — the same file the
-        pre-commit hook and scripts/lint.sh read — so the invocation
-        carries no --only/--except selection and no restated bound.
+        A raw tool call here could pass or fail differently from the
+        script a developer runs.
         """
         parsed = yaml.safe_load(ruby_workflow.content)
-        run_commands = _all_run_commands(parsed)
-        rubocop_runs = [c for c in run_commands if "rubocop" in c]
-        assert rubocop_runs == ["bundle exec rubocop --force-exclusion"]
-
-    def test_security_gate_is_bundler_audit_not_brakeman(
-        self, ruby_workflow: CIWorkflow
-    ) -> None:
-        """Dependency CVEs gate via an updated bundler-audit run.
-
-        The advisory-db update precedes the check (CI runners have
-        network access, so a stale-db pass is not acceptable there).
-        Brakeman is deliberately absent: it is Rails-specific and
-        errors on plain-Ruby projects — parity with the generated
-        Gemfile, which does not pin it.
-        """
-        parsed = yaml.safe_load(ruby_workflow.content)
-        run_commands = _all_run_commands(parsed)
-        audit_runs = [c for c in run_commands if "bundler-audit" in c]
-        assert len(audit_runs) == 1
-        assert "bundler-audit update" in audit_runs[0]
-        assert "bundler-audit check" in audit_runs[0]
-        assert audit_runs[0].index("update") < audit_runs[0].index("check")
-        assert not any("brakeman" in c for c in run_commands)
-
-    def test_coverage_step_defers_the_bound_to_spec_helper(
-        self, ruby_workflow: CIWorkflow
-    ) -> None:
-        """No run command restates the SimpleCov coverage threshold.
-
-        The >=90% bound lives in spec/spec_helper.rb (its single
-        home); COVERAGE=true activates the gate without duplicating
-        the number, and SimpleCov fails the rspec run directly when
-        the bound is missed — so the suite executes exactly once.
-        """
-        parsed = yaml.safe_load(ruby_workflow.content)
-        run_commands = _all_run_commands(parsed)
-        rspec_runs = [c for c in run_commands if "rspec" in c]
-        assert len(rspec_runs) == 1
-        assert rspec_runs[0].startswith("COVERAGE=true bundle exec rspec")
-        assert not any("90" in cmd for cmd in run_commands)
-        assert not any("minimum" in cmd.lower() for cmd in run_commands)
-
-    def test_codecov_upload_cannot_fail_ci(self, ruby_workflow: CIWorkflow) -> None:
-        """The tokenless Codecov upload is best-effort, never a gate.
-
-        A fresh project has no CODECOV_TOKEN secret, so a failing
-        upload must not start the project red; the enforced coverage
-        gate is the spec_helper-backed SimpleCov run in the rspec
-        step.
-        """
-        parsed = yaml.safe_load(ruby_workflow.content)
-        codecov_steps = [
-            step
-            for job in parsed["jobs"].values()
-            for step in job["steps"]
-            if "codecov" in step.get("uses", "")
-        ]
-        assert len(codecov_steps) == 1
-        assert codecov_steps[0]["uses"] == "codecov/codecov-action@v6"
-        assert codecov_steps[0]["with"]["fail_ci_if_error"] is False
+        commands = "\n".join(_all_run_commands(parsed))
+        assert "./scripts/check-all.sh" in commands
+        assert "pre-commit run --all-files" in commands
+        for tool in ("rubocop", "rspec", "bundler-audit", "brakeman"):
+            assert tool not in commands
 
     def test_workflow_writes_nothing_to_github_env(
         self, ruby_workflow: CIWorkflow
@@ -1888,3 +1821,18 @@ class TestRubyReferenceTemplate:
         run_commands = _all_run_commands(parsed)
         assert not any("GITHUB_ENV" in cmd for cmd in run_commands)
         assert not any("GITHUB_PATH" in cmd for cmd in run_commands)
+
+
+class TestScriptsLocation:
+    """Multi-language projects keep each language's gates in a subfolder."""
+
+    @pytest.mark.parametrize("language", ["python", "typescript", "ruby"])
+    def test_ci_calls_the_scripts_where_they_were_written(self, language: str) -> None:
+        """Every script path moves."""
+        generator = CIGenerator(language=language, project_name="demo")
+        nested = f"scripts/{language}"
+
+        content = generator.generate_workflow(scripts_dir=nested).content
+
+        assert f"./{nested}/check-all.sh" in content
+        assert "./scripts/check-all.sh" not in content

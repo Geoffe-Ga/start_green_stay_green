@@ -4,6 +4,7 @@ Tests the safe file writing behavior that checks for existing files
 before writing, tracks stats, and logs per-file outcomes.
 """
 
+import os
 from pathlib import Path
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -217,6 +218,23 @@ class TestCopyTree:
         assert (target / "top.txt").read_text() == "top"
         assert (target / "sub" / "nested.txt").read_text() == "nested"
         assert writer.created == 2
+
+    @pytest.mark.skipif(os.name == "nt", reason="Windows has no executable bit")
+    def test_scripts_stay_executable_and_other_files_do_not(
+        self, tmp_path: Path
+    ) -> None:
+        """A copied script runs without a chmod first (#606)."""
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / "run.sh").write_text("#!/usr/bin/env bash\n")
+        (source / "run.sh").chmod(0o755)
+        (source / "notes.md").write_text("notes\n")
+        target = tmp_path / "target"
+
+        FileWriter(project_root=tmp_path).copy_tree(source, target)
+
+        assert os.access(target / "run.sh", os.X_OK)
+        assert not os.access(target / "notes.md", os.X_OK)
 
     def test_leaves_out_compiled_bytecode(self, tmp_path: Path) -> None:
         """pip compiles bundled ``.py`` files, so an install has these."""

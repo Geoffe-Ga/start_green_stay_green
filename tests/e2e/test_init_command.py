@@ -125,15 +125,11 @@ class TestInitCommand:
 
             # Verify main.py can be compiled
             main_py = project_dir / "syntax_test" / "main.py"
-            if main_py.exists():
-                content = main_py.read_text()
-                compile(content, str(main_py), "exec")
+            compile(main_py.read_text(), str(main_py), "exec")
 
             # Verify test file can be compiled
             test_main = project_dir / "tests" / "test_main.py"
-            if test_main.exists():
-                content = test_main.read_text()
-                compile(content, str(test_main), "exec")
+            compile(test_main.read_text(), str(test_main), "exec")
 
     def test_generated_hello_world_runs(self) -> None:
         """Test that generated Hello World application can actually run."""
@@ -163,16 +159,15 @@ class TestInitCommand:
 
             # Try to run the Hello World application
             main_py = project_dir / "hello_test" / "main.py"
-            if main_py.exists():
-                result = subprocess.run(
-                    ["python", str(main_py)],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                    cwd=project_dir,
-                )
+            result = subprocess.run(
+                ["python", str(main_py)],
+                capture_output=True,
+                text=True,
+                check=False,
+                cwd=project_dir,
+            )
 
-                assert result.returncode == 0, f"Hello World failed: {result.stderr}"
-                assert (
-                    "Hello from hello-test" in result.stdout
-                ), f"Expected 'Hello from hello-test' in output, got: {result.stdout}"
+            assert result.returncode == 0, f"Hello World failed: {result.stderr}"
+            assert (
+                "Hello from hello-test" in result.stdout
+            ), f"Expected 'Hello from hello-test' in output, got: {result.stdout}"

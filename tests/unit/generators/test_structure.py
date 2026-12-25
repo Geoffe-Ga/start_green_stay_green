@@ -49,7 +49,7 @@ EXPECTED_CONFIG_FILES: dict[str, list[str]] = {
     "python": [],
     "typescript": [
         "tsconfig.json",
-        ".eslintrc.js",
+        "eslint.config.mjs",
         ".prettierrc",
         "jest.config.js",
         ".prettierignore",
@@ -1146,11 +1146,11 @@ class TestTypeScriptConfigGeneration:
             generator = StructureGenerator(Path(tmpdir), config)
             files = generator.generate()
 
-            assert ".eslintrc.js" in files
-            assert files[".eslintrc.js"].exists()
+            assert "eslint.config.mjs" in files
+            assert files["eslint.config.mjs"].exists()
 
-    def test_eslintrc_uses_typescript_parser(self) -> None:
-        """Test .eslintrc.js configures @typescript-eslint/parser."""
+    def test_eslint_config_covers_typescript(self) -> None:
+        """ESLint must match .ts files: it skips them unless told to."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = StructureConfig(
                 project_name="test-project",
@@ -1160,12 +1160,13 @@ class TestTypeScriptConfigGeneration:
             generator = StructureGenerator(Path(tmpdir), config)
             files = generator.generate()
 
-            content = files[".eslintrc.js"].read_text()
-            assert "@typescript-eslint/parser" in content
-            assert "@typescript-eslint" in content
+            content = files["eslint.config.mjs"].read_text()
+            assert 'files: ["**/*.ts"]' in content
+            assert "tseslint.configs.recommended" in content
+            assert 'complexity: ["error", 10]' in content
 
-    def test_eslintrc_has_jest_env(self) -> None:
-        """Test .eslintrc.js enables jest environment."""
+    def test_eslint_config_ignores_build_output(self) -> None:
+        """Build output is skipped (ESLint ignores node_modules itself)."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = StructureConfig(
                 project_name="test-project",
@@ -1175,23 +1176,9 @@ class TestTypeScriptConfigGeneration:
             generator = StructureGenerator(Path(tmpdir), config)
             files = generator.generate()
 
-            content = files[".eslintrc.js"].read_text()
-            assert "jest: true" in content
-
-    def test_eslintrc_ignores_dist_and_node_modules(self) -> None:
-        """Test .eslintrc.js ignores dist and node_modules."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            config = StructureConfig(
-                project_name="test-project",
-                language="typescript",
-                package_name="test_project",
-            )
-            generator = StructureGenerator(Path(tmpdir), config)
-            files = generator.generate()
-
-            content = files[".eslintrc.js"].read_text()
-            assert "dist" in content
-            assert "node_modules" in content
+            content = files["eslint.config.mjs"].read_text()
+            assert "dist/" in content
+            assert "coverage/" in content
 
     def test_typescript_creates_prettierrc(self) -> None:
         """Test TypeScript generates .prettierrc."""
@@ -1401,8 +1388,8 @@ class TestTypeScriptConfigGeneration:
             generator = StructureGenerator(Path(tmpdir), config)
             files = generator.generate()
 
-            content = files[".eslintrc.js"].read_text()
-            self._assert_two_space_indent(content, ".eslintrc.js")
+            content = files["eslint.config.mjs"].read_text()
+            self._assert_two_space_indent(content, "eslint.config.mjs")
             # Must end with newline
             assert content.endswith("\n")
             # Must use semicolons (semi: true) at end of statement

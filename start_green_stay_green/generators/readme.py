@@ -215,7 +215,7 @@ This project was generated with maximum quality standards from day one, includin
 - ✅ Security scanning (bandit, pip-audit)
 - ✅ Complexity analysis (radon, xenon)
 - ✅ Mutation testing (mutmut)
-- ✅ Pre-commit hooks (32 quality checks)
+- ✅ Pre-commit hooks (quality checks)
 - ✅ CI/CD pipeline (GitHub Actions)
 - ✅ AI-assisted development (Claude Code skills and subagents)
 
@@ -275,7 +275,7 @@ This project includes:
 - **pip-audit**: Dependency vulnerability scanner
 - **radon/xenon**: Code complexity analysis (≤10 cyclomatic complexity)
 - **mutmut**: Mutation testing (≥80% mutation score recommended)
-- **pre-commit**: Git hooks framework (32 quality checks)
+- **pre-commit**: Git hooks framework
 
 ### Project Structure
 
@@ -382,7 +382,7 @@ git clone <repository-url>
 cd {self.config.project_name}
 
 # Install dependencies
-npm install
+npm ci
 
 # Install pre-commit hooks
 pre-commit install
@@ -450,7 +450,7 @@ This project includes:
 ├── package.json          # Dependencies and scripts
 ├── tsconfig.json         # TypeScript configuration
 ├── jest.config.js        # Jest configuration
-├── .eslintrc.js          # ESLint configuration
+├── eslint.config.mjs     # ESLint configuration
 └── .prettierrc           # Prettier configuration
 ```
 

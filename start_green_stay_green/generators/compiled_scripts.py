@@ -1,8 +1,9 @@
 """Quality scripts for the Go, Rust and Swift scaffolds.
 
 CI runs ``scripts/check-all.sh`` itself, so anything CI must check is a gate
-here, checks never write to the tree, and a missing tool fails with its
-install command instead of passing.
+here, and a missing tool fails with its install command instead of passing.
+Checks never change a file. The one file they may add is a missing
+``Cargo.lock``, which ``--locked`` can't do without.
 """
 
 from __future__ import annotations
@@ -436,11 +437,13 @@ echo "✓ No known vulnerabilities"
     "mutation.sh": _Script(
         purpose="Run mutation tests with cargo-mutants",
         options=(
+            # The extra shift consumes the value; _render_option_case's own
+            # shift consumes the flag.
             _Option(
                 "--min-score",
                 'MIN_SCORE="${2:-}"\n'
                 "            [[ $MIN_SCORE =~ ^[0-9]+$ ]] || "
-                'fail "--min-score takes a whole number" 2\n'
+                'fail "--min-score needs a number without decimals" 2\n'
                 "            shift",
                 "Lowest score to accept (default 80)",
             ),

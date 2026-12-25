@@ -84,7 +84,7 @@ The Stay Green workflow enforces iterative quality improvement through **4 seque
    - Only proceed when all CI jobs show ✅
 
 3. **Gate 3: Mutation Testing** (Iterate Until 80%+)
-   - Run `./scripts/mutation.sh` (or wait for CI job)
+   - Run `./scripts/mutation.sh`
    - If score < 80%: add tests to kill surviving mutants
    - Re-run Gate 1, push, wait for CI
    - Only proceed when mutation score ≥ 80%
@@ -92,7 +92,7 @@ The Stay Green workflow enforces iterative quality improvement through **4 seque
 4. **Gate 4: Code Review** (Iterate Until LGTM)
    - Wait for code review (AI or human)
    - If feedback provided: address ALL concerns
-   - Re-run Gate 1, push, wait for CI and mutation
+   - Re-run Gate 1, push, wait for CI
    - Only merge when review shows LGTM with no reservations
 
 ### 2.2 Quick Checklist

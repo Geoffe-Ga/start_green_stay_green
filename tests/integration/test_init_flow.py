@@ -290,7 +290,7 @@ class TestInitFlowIntegration:
 
         # Verify critical hooks are present
         assert "pre-commit-hooks" in content
-        assert "ruff" in content or "eslint" in content  # Language-specific linter
+        assert "./scripts/lint.sh" in content
         assert "repos:" in content
         assert "hooks:" in content
 

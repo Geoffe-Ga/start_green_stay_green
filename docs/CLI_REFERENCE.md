@@ -339,7 +339,7 @@ scripts, and CI:
 | Dependency CVE scan | bundler-audit against the ruby-advisory-db (the advisory database must be fetched over the network, so offline runs warn and skip; in CI the update is a hard gate). Brakeman is the deeper scanner to add WHEN the project adopts Rails — it is Rails-specific and errors on plain-Ruby projects, so it is documented rather than wired | `scripts/security.sh` |
 | Mutation testing | mutant (`bundle exec mutant run`) | periodic quality gate (tracked by the opt-in metrics dashboard; the gem is not pinned in the generated Gemfile — add it when adopting the gate) |
 | Documentation | YARD | tracked by the opt-in metrics dashboard (the gem is not pinned in the generated Gemfile) |
-| Architecture rules | Packwerk package boundaries (`plans/architecture/`; parked templates — copy `packwerk.yml` and `package.yml` to the project root to activate; the packwerk gem is already pinned in the Gemfile. Packwerk performs **static** constant-reference analysis and assumes Zeitwerk-style autoload paths, so on the flat plain-Ruby scaffold the check passes vacuously until packages are defined. It matters because Ruby's `require` does NOT reject circular requires at load time — a cycle silently yields a partially-defined module at runtime — so `packwerk validate`'s acyclic package graph is the only early signal) | `plans/architecture/run-check.sh` |
+| Architecture rules | Packwerk package boundaries (`plans/architecture/`; parked templates — copy `packwerk.yml` and `package.yml` to the project root and run `bundle add packwerk --group development` to activate. Packwerk performs **static** constant-reference analysis and assumes Zeitwerk-style autoload paths, so on the flat plain-Ruby scaffold the check passes vacuously until packages are defined. It matters because Ruby's `require` does NOT reject circular requires at load time — a cycle silently yields a partially-defined module at runtime — so `packwerk validate`'s acyclic package graph is the only early signal) | `plans/architecture/run-check.sh` |
 
 CI runs on ubuntu runners with a Ruby 3.3/3.4 quality matrix (the
 lines still receiving upstream maintenance — bump together with the
@@ -356,7 +356,7 @@ job would be red on every push — add one together with the gemspec
 when the project becomes a gem. Local prerequisites: Ruby 3.3+ and
 Bundler (`brew install ruby` on macOS, `apt-get install ruby-full` on
 Debian/Ubuntu) — `bundle install` provisions every pinned quality gem
-(RSpec, SimpleCov, RuboCop, bundler-audit, Packwerk).
+(RSpec, SimpleCov, RuboCop, bundler-audit).
 
 ##### `--agent TEXT` (Optional, repeatable)
 
@@ -1248,7 +1248,7 @@ for real generated output.
 
 ```bash
 # Local prerequisites: Ruby 3.3+ and Bundler - every quality gem
-# (RSpec, SimpleCov, RuboCop, bundler-audit, Packwerk) is pinned in
+# (RSpec, SimpleCov, RuboCop, bundler-audit) is pinned in
 # the generated Gemfile, so bundle install provisions the toolchain
 # (Debian/Ubuntu: apt-get install ruby-full)
 brew install ruby

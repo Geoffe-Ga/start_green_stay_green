@@ -129,7 +129,8 @@ Phase 6 follow-ups in progress (issues #316–#319).
   `Cargo.lock`, cargo-llvm-cov, cargo-audit and cargo-mutants. Swift
   moves to tools version 6.0, builds for the watch, formats with the
   swift-format that ships with Xcode, and scans with OSV-Scanner.
-  Go and Rust mutation testing runs weekly instead of on every push.
+  Go and Rust mutation testing runs weekly instead of on every push
+  to `main`.
 
 - The package is built with hatchling instead of setuptools, and its
   metadata links to this repository.
@@ -198,6 +199,25 @@ Phase 6 follow-ups in progress (issues #316–#319).
   a new environment starts with. The generated CLAUDE.md and its docs
   have no unfilled `{{...}}` left, for any language
   (Geoffe-Ga/app-goblin#70).
+- **A new Python app's mutation score is real.** `mutation.sh` looked for
+  totals that mutmut 2 doesn't print, and passed when it found none. It
+  now counts them in mutmut's cache, and fails when nothing ran. Mutation
+  tests moved from every push on `main` to a weekly workflow that can
+  also be started by hand (Geoffe-Ga/app-goblin#71).
+- **New Python, TypeScript and Ruby projects are green on their first
+  run.** Each ships a lockfile, exact tool versions without known
+  vulnerabilities, and a `.gitignore`. CI runs `check-all.sh` and
+  `pre-commit`, the same two commands you run, and the commit hooks call
+  the project's own scripts, so every place uses one version of a tool.
+  TypeScript's mutation tests moved to a weekly workflow, like Python's.
+- **Project names such as `3dprinter` or `class`** now give a package
+  name that Python and Swift accept, and a two-language project's setup
+  steps name the scripts that exist.
+
+### Added
+
+- **`scripts/first_run.py`** generates a project, makes its first commit
+  and runs every step of the CI workflow the project ships with.
 
 ## [1.0.0] — 2026-05-10
 

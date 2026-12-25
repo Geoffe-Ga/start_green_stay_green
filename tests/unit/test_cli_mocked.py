@@ -1486,10 +1486,14 @@ class TestGenerateSteps:
         # ``project_name`` is now threaded through so ``<<% project_name %>>``
         # placeholders in the reference templates render with the real value.
         mock_ci_generator_class.assert_called_with(
-            mock_orchestrator, "python", project_name="my-project"
+            mock_orchestrator,
+            "python",
+            project_name="my-project",
         )
         # ``windows_ci`` defaults off (#388) so generated CI is unchanged.
-        mock_generator.generate_workflow.assert_called_once_with(windows_ci=False)
+        mock_generator.generate_workflow.assert_called_once_with(
+            windows_ci=False, scripts_dir="scripts/python"
+        )
 
     @patch("start_green_stay_green.cli.CIGenerator")
     def test_generate_ci_step_uses_template_without_orchestrator(
@@ -1508,7 +1512,9 @@ class TestGenerateSteps:
             cli._generate_ci_step(mock_path, "no-orch-project", "python", None)
 
         mock_ci_generator_class.assert_called_with(
-            None, "python", project_name="no-orch-project"
+            None,
+            "python",
+            project_name="no-orch-project",
         )
         mock_generator.generate_workflow.assert_called_once()
 

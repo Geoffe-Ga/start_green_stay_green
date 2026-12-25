@@ -14,13 +14,24 @@ jobs:
   claude-review:
     runs-on: ubuntu-latest
 
+    env:
+      HAS_REVIEW_TOKEN: {% raw %}${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}{% endraw %}
+
     steps:
+      # A new repository has no token yet, and that isn't a failed review
+      - name: Explain a skipped review
+        if: env.HAS_REVIEW_TOKEN != 'true'
+        run: |
+          echo "::notice::No review ran. Add the CLAUDE_CODE_OAUTH_TOKEN secret to turn it on."
+
       - name: Checkout repository
-        uses: actions/checkout@v4
+        if: env.HAS_REVIEW_TOKEN == 'true'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
       - name: Run Claude Code Review
+        if: env.HAS_REVIEW_TOKEN == 'true'
         id: claude-review
         uses: anthropics/claude-code-action@v1
         with:

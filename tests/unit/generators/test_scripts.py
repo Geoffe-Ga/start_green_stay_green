@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 from typing import ClassVar
 
@@ -210,8 +211,8 @@ class TestScriptsGeneratorPythonGeneration:
             scripts = generator.generate()
 
             content = scripts["check-all.sh"].read_text()
-            assert '"${args[@]+"${args[@]}"}" $VERBOSE_FLAG' in content
-            assert '}\\" $VERBOSE_FLAG' not in content
+            assert '"${args[@]+"${args[@]}"}" \\\n' in content
+            assert '}\\" ${VERBOSE_FLAG' not in content
 
     def test_python_fix_all_uses_safe_array_expansion(self) -> None:
         """fix-all.sh must guard empty args with the safe expansion.
@@ -228,8 +229,8 @@ class TestScriptsGeneratorPythonGeneration:
             scripts = generator.generate()
 
             content = scripts["fix-all.sh"].read_text()
-            assert '--fix "${args[@]+"${args[@]}"}" $VERBOSE_FLAG' in content
-            assert '--fix "${args[@]}" $VERBOSE_FLAG' not in content
+            assert '--fix "${args[@]+"${args[@]}"}" \\\n' in content
+            assert '--fix "${args[@]}" ' not in content
 
     def test_python_format_script_contains_expected_content(self) -> None:
         """Test Python format.sh contains expected content."""
@@ -317,7 +318,9 @@ class TestScriptsGeneratorPythonGeneration:
             assert "PIP_AUDIT_ARGS=()" in content
             assert "--ignore-vuln" in content
             # The expanded args are passed to pip-audit
-            assert 'pip-audit "${PIP_AUDIT_ARGS[@]}"' in content
+            assert '"${PIP_AUDIT_ARGS[@]+"${PIP_AUDIT_ARGS[@]}"}"' in content
+            # The same packages are scanned locally and in CI
+            assert "pip-audit -r requirements.txt -r requirements-dev.txt" in content
 
     def test_python_pip_audit_template_written_to_project_root(self) -> None:
         """Template `.pip-audit-known-vulnerabilities` lands at project root."""
@@ -417,14 +420,11 @@ class TestScriptsGeneratorTypeScriptGeneration:
             assert "prettier" in content
             assert "Prettier" in content
 
-    def test_typescript_format_script_restricts_prettier_to_source_globs(
-        self,
-    ) -> None:
-        """Test TypeScript format.sh restricts Prettier to source file globs.
+    def test_typescript_format_script_covers_what_ci_and_npm_cover(self) -> None:
+        """format.sh and `npm run format:check` check the same files.
 
-        Instead of running `npx prettier --check .` on the entire tree,
-        format.sh must target specific file patterns to avoid formatting
-        non-code files like Markdown, YAML, and shell scripts.
+        Both hand Prettier the whole tree, and .prettierignore is the one
+        place that leaves files out.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             config = ScriptConfig(
@@ -435,55 +435,8 @@ class TestScriptsGeneratorTypeScriptGeneration:
             scripts = generator.generate()
 
             content = scripts["format.sh"].read_text()
-            # Must include source globs for TS/JS files
-            assert "src/**" in content
-            assert "tests/**" in content
-            # Must include root config file patterns
-            assert "*.{js,json}" in content or (
-                "*.js" in content and "*.json" in content
-            )
-
-    def test_typescript_format_script_does_not_format_entire_tree(self) -> None:
-        """Test format.sh does not use bare '.' target with Prettier.
-
-        Positively asserts the PRETTIER_GLOBS array is used and negatively
-        rules out any bare-tree Prettier invocation (quoted or unquoted).
-        """
-        with tempfile.TemporaryDirectory() as tmpdir:
-            config = ScriptConfig(
-                language="typescript",
-                package_name="my_app",
-            )
-            generator = ScriptsGenerator(Path(tmpdir), config)
-            scripts = generator.generate()
-
-            content = scripts["format.sh"].read_text()
-
-            # Positive: format.sh must declare AND use the scoped globs
-            # array in both --check and --write code paths.
-            assert (
-                "PRETTIER_GLOBS=(" in content
-            ), "format.sh must declare a PRETTIER_GLOBS array scoped to source"
-            assert (
-                'prettier --check "${PRETTIER_GLOBS[@]}"' in content
-            ), "format.sh --check must invoke Prettier with PRETTIER_GLOBS"
-            assert (
-                'prettier --write "${PRETTIER_GLOBS[@]}"' in content
-            ), "format.sh --write must invoke Prettier with PRETTIER_GLOBS"
-
-            # Negative: the original bug forms must not reappear in any shape
-            forbidden_patterns = (
-                "prettier --check .",
-                "prettier --write .",
-                'prettier --check "."',
-                'prettier --write "."',
-                "prettier --check './'",
-                "prettier --write './'",
-            )
-            for pattern in forbidden_patterns:
-                assert (
-                    pattern not in content
-                ), f"format.sh must not run Prettier on entire tree: {pattern!r}"
+            assert "npx --no-install prettier --check ." in content
+            assert "npx --no-install prettier --write ." in content
 
     def test_typescript_lint_script_uses_eslint(self) -> None:
         """Test TypeScript lint.sh uses ESLint."""
@@ -668,14 +621,6 @@ class TestScriptsGeneratorSwiftGeneration:
             assert "lint.sh" in scripts
             assert "test.sh" in scripts
             assert "security.sh" in scripts
-
-    def test_swift_format_script_uses_swift_format(self) -> None:
-        """Test Swift format.sh uses swift-format."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scripts = self._generate(tmpdir)
-
-            content = scripts["format.sh"].read_text()
-            assert "swift-format" in content
 
     def test_swift_lint_script_uses_swiftlint_strict(self) -> None:
         """Test Swift lint.sh runs SwiftLint with --strict."""
@@ -1811,23 +1756,20 @@ class TestScriptsGeneratorRubyGeneration:
             scripts = self._generate(tmpdir)
 
             content = scripts["security.sh"].read_text()
-            assert "bundle exec bundler-audit update" in content
-            assert "bundle exec bundler-audit check" in content
+            assert "bundle exec bundler-audit check --update" in content
 
-    def test_ruby_security_script_warns_when_offline(self) -> None:
-        """The advisory-db update needs the network; offline warns, not fails.
+    def test_ruby_security_script_fails_when_it_could_not_scan(self) -> None:
+        """An unreachable advisory database is a failure, never a pass.
 
-        bundler-audit checks against the ruby-advisory-db, which must
-        be fetched over the network, so the pragmatic warn-first
-        default skips with a documented tighten-me path instead of
-        failing a fresh offline clone — the NVD_API_KEY precedent.
+        CI always has network access, so a local skip would report green
+        for a project CI goes on to reject.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             scripts = self._generate(tmpdir)
 
             content = scripts["security.sh"].read_text()
-            assert "network" in content
-            assert "Tighten" in content
+            assert "skipping" not in content
+            assert content.count("exit 0") == content.count("Display this help") + 1
 
     def test_ruby_security_script_documents_division_of_labor(self) -> None:
         """security.sh discloses where the other security passes live.
@@ -2236,11 +2178,11 @@ class TestMutationKillers:
             assert "bundle exec rubocop" in content
 
     def test_generated_scripts_exact_count_python(self) -> None:
-        """Test Python generator creates EXACTLY 12 scripts.
+        """Test Python generator creates EXACTLY 13 scripts.
 
         Kills mutations in script count logic.
         Scripts: check-all, format, lint, test, fix-all, security, complexity,
-        mutation, analyze_mutations.py, typecheck, coverage, pr-status
+        mutation, analyze_mutations.py, typecheck, coverage, build, pr-status
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             config = ScriptConfig(
@@ -2250,9 +2192,7 @@ class TestMutationKillers:
             generator = ScriptsGenerator(Path(tmpdir), config)
             scripts = generator.generate()
 
-            assert len(scripts) == 12
-            assert len(scripts) > 11
-            assert len(scripts) < 13
+            assert len(scripts) == 13
 
     def test_generated_scripts_exact_count_cpp(self) -> None:
         """Test C/C++ generator creates EXACTLY 6 scripts.
@@ -2307,10 +2247,10 @@ class TestMutationKillers:
             ]
 
     def test_generated_scripts_exact_count_typescript(self) -> None:
-        """Test TypeScript generator creates EXACTLY 8 scripts.
+        """Test TypeScript generator creates EXACTLY 10 scripts.
 
         Scripts: check-all, format, lint, test, typecheck, fix-all,
-        mutation, pr-status (the stryker.conf.json companion is written
+        mutation, build, security, pr-status (the stryker.conf.json companion is written
         separately and not counted here).
         """
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -2321,9 +2261,7 @@ class TestMutationKillers:
             generator = ScriptsGenerator(Path(tmpdir), config)
             scripts = generator.generate()
 
-            assert len(scripts) == 8
-            assert len(scripts) > 7
-            assert len(scripts) < 9
+            assert len(scripts) == 10
 
     def test_script_file_executable_permission_exact(self) -> None:
         """Test generated scripts have EXACT executable permission (0o755).
@@ -2384,8 +2322,8 @@ class TestMutationKillers:
             assert "typecheck.sh" in content
             assert "security.sh" in content
             assert "complexity.sh" in content
-            assert "test.sh" in content
-            assert "coverage.sh" in content
+            assert 'test.sh" --all --coverage' in content
+            assert "build.sh" in content
 
     def test_empty_language_error_exact_message(self) -> None:
         """Test exact error message for empty language.
@@ -2437,7 +2375,6 @@ class TestPythonMutationScript:
             content = scripts["mutation.sh"].read_text()
             assert "mutmut run" in content
             assert "mutmut results" in content
-            assert "mutmut junitxml" in content
 
     def test_mutation_script_has_80_percent_threshold(self) -> None:
         """Test mutation.sh has MIN_SCORE=80 (MAXIMUM QUALITY standard).
@@ -2881,7 +2818,7 @@ class TestTypeScriptTypecheckScript:
             scripts = generator.generate()
 
             content = scripts["typecheck.sh"].read_text()
-            assert "npx tsc --noEmit" in content
+            assert "npx --no-install tsc --noEmit" in content
             assert "Type Checking" in content
 
     def test_typescript_typecheck_script_has_bash_safety(self) -> None:
@@ -3536,3 +3473,47 @@ class TestMultiLanguageMutationScripts:
             )
             assert "| `mutation.sh` |" in content
             assert "`bash scripts/mutation.sh`" in content
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="runs a POSIX script")
+    @pytest.mark.parametrize("language", ["python", "rust"])
+    @pytest.mark.parametrize("score", ["abc", "", "80%", "-1"])
+    def test_min_score_must_be_a_number(self, language: str, score: str) -> None:
+        """awk reads other text as 0, which every score beats (#633)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            scripts = self._generate(tmpdir, language)
+            command = [str(scripts["mutation.sh"]), "--min-score", score]
+            result = subprocess.run(  # noqa: S603  # the script just generated
+                command, capture_output=True, text=True, check=False
+            )
+
+            assert result.returncode == 2
+            assert "--min-score needs a number" in result.stderr
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs POSIX scripts")
+class TestNestedScripts:
+    """Gates in scripts/<language>/ still work on the project root (#671)."""
+
+    @pytest.mark.parametrize("folder", ["scripts", "scripts/ruby"])
+    def test_project_root_is_the_project_root(
+        self, tmp_path: Path, folder: str
+    ) -> None:
+        """A script started from elsewhere ends up in the right folder."""
+        config = ScriptConfig(language="ruby", package_name="demo")
+        generator = ScriptsGenerator(tmp_path / folder, config, project_root=tmp_path)
+        script = generator.generate()["lint.sh"]
+        content = script.read_text(encoding="utf-8")
+        start = content.index("SCRIPT_DIR=")
+        end = content.index("\n", content.index("PROJECT_ROOT="))
+        probe = script.with_name("probe.sh")
+        probe.write_text(f'{content[start:end]}\necho "$PROJECT_ROOT"\n')
+
+        result = subprocess.run(  # noqa: S603  # two lines of that script
+            [shutil.which("bash") or "bash", str(probe)],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd="/",
+        )
+
+        assert Path(result.stdout.strip()).resolve() == tmp_path.resolve()

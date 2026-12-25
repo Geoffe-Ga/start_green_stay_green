@@ -55,64 +55,27 @@ class TestCIReferences:
 
 
 class TestCIMutationPosture:
-    """Mutation-testing CI steps mirror the python.yml posture (#398).
+    """Mutation testing runs in CI, but never for a pull request (#398).
 
-    The python reference workflow runs mutation testing as a step in the
-    quality job gated to pushes on main (not per-PR), and TypeScript does
-    the same. Go and Rust run it in a job of its own, weekly and on demand
-    (tests/unit/generators/test_ci.py). The declined languages must not
-    grow a half-wired step.
+    Python and TypeScript run it weekly and by hand, from a workflow of its
+    own, so it never slows or fails a push. Go and Rust do the same from a
+    job of its own (tests/unit/generators/test_ci.py). The declined languages
+    must not grow a half-wired step.
     """
-
-    #: Language → command fragment its mutation step must run.
-    MUTATION_COMMANDS: ClassVar[dict[str, str]] = {
-        "python": "scripts/mutation.sh",
-        "typescript": "npx stryker run",
-    }
 
     @pytest.fixture
     def ci_dir(self, reference_dir: Path) -> Path:
         """Return path to CI directory."""
         return reference_dir / "ci"
 
-    @staticmethod
-    def _mutation_steps(workflow_path: Path) -> list[dict]:
-        """Return quality-job steps whose name mentions mutation."""
-        workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
-        steps = workflow["jobs"]["quality"]["steps"]
-        return [
-            step for step in steps if "mutation" in str(step.get("name", "")).lower()
-        ]
-
-    @pytest.mark.parametrize("language", sorted(MUTATION_COMMANDS))
-    def test_quality_job_has_one_mutation_step(
-        self, ci_dir: Path, language: str
-    ) -> None:
-        """Each implemented language has exactly one mutation step."""
-        steps = self._mutation_steps(ci_dir / f"{language}.yml")
-        assert len(steps) == 1
-
-    @pytest.mark.parametrize("language", sorted(MUTATION_COMMANDS))
-    def test_mutation_step_is_gated_to_main(self, ci_dir: Path, language: str) -> None:
-        """The step runs on main pushes only, mirroring python.yml."""
-        (step,) = self._mutation_steps(ci_dir / f"{language}.yml")
-        assert step["if"] == "github.ref == 'refs/heads/main'"
-
-    @pytest.mark.parametrize("language", sorted(MUTATION_COMMANDS))
-    def test_mutation_step_runs_the_language_tool(
-        self, ci_dir: Path, language: str
-    ) -> None:
-        """The step invokes the language's mutation tool."""
-        (step,) = self._mutation_steps(ci_dir / f"{language}.yml")
-        assert self.MUTATION_COMMANDS[language] in step["run"]
-
     @pytest.mark.parametrize(
-        "language", ["swift", "kotlin", "cpp", "java", "csharp", "ruby", "php"]
+        "language",
+        ["python", "typescript", "swift", "kotlin", "cpp", "java", "csharp", "ruby", "php"],
     )
-    def test_declined_languages_have_no_mutation_step(
+    def test_other_languages_have_no_mutation_step(
         self, ci_dir: Path, language: str
     ) -> None:
-        """Declined ecosystems stay honest: no mutation step at all."""
+        """Two have their own workflow; the rest declined mutation testing."""
         workflow = yaml.safe_load(
             (ci_dir / f"{language}.yml").read_text(encoding="utf-8")
         )

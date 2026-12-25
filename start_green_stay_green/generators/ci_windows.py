@@ -19,9 +19,9 @@ Design notes:
   dependency install, then gate invocations through Git Bash — and only
   the toolchain setup fragment and gate list vary, exactly where the
   per-language Linux templates already vary.
-* **No invented versions.** Every action the leg references reuses a
-  pin that already appears in the language's ``reference/ci/*.yml``
-  template, so version bumps stay single-sourced in the templates.
+* **No invented versions.** Every action the leg references takes the
+  pin the workflow it joins already uses, so version bumps stay
+  single-sourced in the ``reference/ci/*.yml`` templates.
 * **A smoke leg, not a second matrix.** The leg runs once on the newest
   toolchain version from the Linux quality matrix; languages keep their
   multi-version coverage on Linux.
@@ -46,7 +46,6 @@ from __future__ import annotations
 
 import io
 import re
-from typing import Final
 
 import yaml
 
@@ -106,23 +105,19 @@ _SETUP_STEPS: dict[str, str] = {
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"
           cache: 'pip'
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-dev.txt
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
 """,
     "typescript": """\
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20.x"
+          node-version: "24.x"
           cache: 'npm'
 
-      # Like the Linux quality job, `npm ci` expects the lockfile the
-      # first local `npm install` commits.
       - name: Install dependencies
         run: npm ci
 """,
@@ -162,7 +157,7 @@ _SETUP_STEPS: dict[str, str] = {
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.0"
           # bundler-cache runs `bundle install` and caches the gems.
           bundler-cache: true
 """,
@@ -202,9 +197,6 @@ _CHECKOUT_STEPS = """\
         uses: actions/checkout@v4
 
 """
-
-
-_CHECKOUT_PIN: Final = re.compile(r"actions/checkout@\S+")
 
 
 def _unsupported_language_message(language: str) -> str:
@@ -276,20 +268,22 @@ def render_windows_job(language: str) -> str:
     return "".join(parts)
 
 
-def _reuse_checkout_pin(job_block: str, workflow_yaml: str) -> str:
-    """Make the job check out with the version the rest of the workflow uses.
+def _adopt_action_pins(job_block: str, workflow_yaml: str) -> str:
+    """Give the job's actions the versions the workflow already pins.
 
     Args:
-        job_block: The rendered Windows job.
-        workflow_yaml: The workflow the job joins.
+        job_block: Rendered Windows job.
+        workflow_yaml: Workflow the job joins.
 
     Returns:
-        ``job_block`` with its ``actions/checkout`` version replaced.
+        The job with every action the workflow also uses at its version.
     """
-    checkout = _CHECKOUT_PIN.search(workflow_yaml)
-    if checkout is None:
-        return job_block
-    return _CHECKOUT_PIN.sub(checkout.group(), job_block)
+    pins = dict(re.findall(r"uses: ([\w./-]+)@(\S+)", workflow_yaml))
+    return re.sub(
+        r"uses: ([\w./-]+)@(\S+)",
+        lambda match: f"uses: {match[1]}@{pins.get(match[1], match[2])}",
+        job_block,
+    )
 
 
 def append_windows_job(workflow_yaml: str, language: str) -> str:
@@ -312,7 +306,7 @@ def append_windows_job(workflow_yaml: str, language: str) -> str:
         ValueError: If the language is unsupported, or the appended job
             did not attach under the ``jobs`` mapping.
     """
-    job_block = _reuse_checkout_pin(render_windows_job(language), workflow_yaml)
+    job_block = _adopt_action_pins(render_windows_job(language), workflow_yaml)
     merged = workflow_yaml.rstrip("\n") + "\n\n" + job_block
 
     try:

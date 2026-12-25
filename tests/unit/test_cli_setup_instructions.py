@@ -26,6 +26,8 @@ from start_green_stay_green.cli import _finalize_init
 from start_green_stay_green.cli import _get_setup_instructions
 from start_green_stay_green.cli import _quote_path_for_shell
 from start_green_stay_green.cli import _venv_activation_command
+from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
+from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
 
 # A PSModulePath value marks the environment as PowerShell (#284/#409).
 POWERSHELL_ENV = {"PSModulePath": "C:\\Program Files\\PowerShell\\Modules"}
@@ -221,6 +223,7 @@ class TestPerShellGoldenInstructions:
             "python -m venv .venv",
             "source .venv/bin/activate",
             self.PIP_INSTALL,
+            "git init",
             "pre-commit install",
             "./scripts/check-all.sh",
         ]
@@ -238,6 +241,7 @@ class TestPerShellGoldenInstructions:
             "python -m venv .venv",
             "source .venv/bin/activate.fish",
             self.PIP_INSTALL,
+            "git init",
             "pre-commit install",
             "./scripts/check-all.sh",
         ]
@@ -255,6 +259,7 @@ class TestPerShellGoldenInstructions:
             "python -m venv .venv",
             "source .venv/bin/activate.csh",
             self.PIP_INSTALL,
+            "git init",
             "pre-commit install",
             "./scripts/check-all.sh",
         ]
@@ -272,6 +277,7 @@ class TestPerShellGoldenInstructions:
             "python -m venv .venv",
             ".venv\\Scripts\\activate",
             self.PIP_INSTALL,
+            "git init",
             "pre-commit install",
             "bash scripts/check-all.sh",
         ]
@@ -289,6 +295,7 @@ class TestPerShellGoldenInstructions:
             "python -m venv .venv",
             ".venv\\Scripts\\Activate.ps1",
             self.PIP_INSTALL,
+            "git init",
             "pre-commit install",
             "bash scripts/check-all.sh",
         ]
@@ -303,7 +310,8 @@ class TestPerShellGoldenInstructions:
         )
         assert instructions == [
             'cd "C:\\Users\\dev\\ts-proj"',
-            "npm install",
+            "npm ci",
+            "git init",
             "pre-commit install",
             "bash scripts/check-all.sh",
         ]
@@ -365,7 +373,7 @@ class TestGetSetupInstructions:
         instructions = _get_setup_instructions(
             ("typescript",), Path("/home/user/ts-proj"), **POSIX_BASH
         )
-        assert "npm install" in instructions
+        assert "npm ci" in instructions
 
     def test_typescript_no_venv(self) -> None:
         """TypeScript should not include Python venv steps."""
@@ -381,20 +389,23 @@ class TestGetSetupInstructions:
         )
         assert "go mod download" in instructions
 
-    def test_rust_includes_cargo_build(self) -> None:
-        """Rust setup should run cargo build."""
+    def test_rust_installs_what_the_gates_need(self) -> None:
+        """Rust setup installs the pinned toolchain and both cargo tools."""
         instructions = _get_setup_instructions(
             ("rust",), Path("/home/user/rust-proj"), **POSIX_BASH
         )
-        assert "cargo build" in instructions
+        assert instructions[1:4] == [
+            "rustup toolchain install",
+            f"cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}",
+            f"cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}",
+        ]
 
-    def test_swift_includes_swift_build(self) -> None:
-        """Swift setup should resolve dependencies and build the SPM package."""
+    def test_swift_installs_what_the_gates_need(self) -> None:
+        """Swift itself comes with Xcode; the other tools come from Homebrew."""
         instructions = _get_setup_instructions(
             ("swift",), Path("/home/user/swift-proj"), **POSIX_BASH
         )
-        assert "swift package resolve" in instructions
-        assert "swift build" in instructions
+        assert "brew install swiftlint osv-scanner periphery" in instructions
 
     def test_kotlin_creates_wrapper_then_builds(self) -> None:
         """Kotlin setup should create the Gradle wrapper, then build (#356).
@@ -534,9 +545,9 @@ class TestGetSetupInstructions:
             ("python", "typescript"), Path("/home/user/fullstack"), **POSIX_BASH
         )
         assert "python -m venv .venv" in instructions
-        assert "npm install" in instructions
+        assert "npm ci" in instructions
         assert "pre-commit install" in instructions
-        assert instructions[-1] == "./scripts/check-all.sh"
+        assert instructions[-1] == "./scripts/typescript/check-all.sh"
 
     def test_multi_language_preserves_order(self) -> None:
         """Language-specific steps should appear in the order of the languages tuple."""
@@ -545,7 +556,7 @@ class TestGetSetupInstructions:
         )
         # Python venv must come before npm install
         venv_idx = instructions.index("python -m venv .venv")
-        npm_idx = instructions.index("npm install")
+        npm_idx = instructions.index("npm ci")
         assert venv_idx < npm_idx
 
     def test_multi_language_rust_then_go(self) -> None:
@@ -553,17 +564,26 @@ class TestGetSetupInstructions:
         instructions = _get_setup_instructions(
             ("rust", "go"), Path("/home/user/proj"), **POSIX_BASH
         )
-        cargo_idx = instructions.index("cargo build")
+        cargo_idx = instructions.index("rustup toolchain install")
         go_idx = instructions.index("go mod download")
         assert cargo_idx < go_idx
 
-    def test_multi_language_common_tail_not_duplicated(self) -> None:
-        """pre-commit install and check-all should appear only once."""
+    def test_multi_language_names_every_check_all(self) -> None:
+        """Each language's own check-all is listed; shared steps run once.
+
+        With several languages the gates live in scripts/<language>/, and
+        ./scripts/check-all.sh doesn't exist (#671).
+        """
         instructions = _get_setup_instructions(
             ("python", "typescript", "go"), Path("/home/user/proj"), **POSIX_BASH
         )
         assert instructions.count("pre-commit install") == 1
-        assert instructions.count("./scripts/check-all.sh") == 1
+        assert instructions.count("git init") == 1
+        assert instructions[-3:] == [
+            "./scripts/python/check-all.sh",
+            "./scripts/typescript/check-all.sh",
+            "./scripts/go/check-all.sh",
+        ]
 
     def test_multi_language_cd_not_duplicated(self) -> None:
         """cd command should appear only once."""
@@ -600,10 +620,10 @@ class TestGetSetupInstructions:
             Path("/home/user/proj"),
             **POSIX_BASH,
         )
-        npm_idx = instructions.index("npm install")
+        npm_idx = instructions.index("npm ci")
         venv_idx = instructions.index("python -m venv .venv")
         assert npm_idx < venv_idx
-        assert instructions.count("npm install") == 1
+        assert instructions.count("npm ci") == 1
 
     def test_empty_languages_tuple_has_sensible_default(self) -> None:
         """Empty languages tuple should still produce valid instructions."""

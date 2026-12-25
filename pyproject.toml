@@ -239,6 +239,9 @@ ignore = [
     "T201",      # CLI verification script prints user-facing pass/fail output
     "S603",      # subprocess runs the trusted `sgsg` CLI resolved via shutil.which
 ]
+"scripts/first_run.py" = [
+    "S603",      # subprocess runs the project under test, with argv lists and no shell
+]
 "examples/**/*.py" = [
     "T201",      # Allow print in example scripts (user-facing output)
     "BLE001",    # Allow broad exception in example error handling

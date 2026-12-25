@@ -191,6 +191,15 @@ class TestFormat:
         assert project.run("format.sh", "--fix").returncode == 0
         assert project.calls() == ["cargo fmt --all"]
 
+    def test_swift_fix_writes(self, tmp_path: Path) -> None:
+        """--fix lets swift-format write the same files that the check reads."""
+        project = Project(tmp_path, "swift")
+        project.add_tool("swift")
+        assert project.run("format.sh", "--fix").returncode == 0
+        assert project.calls() == [
+            "swift format format --in-place --recursive Package.swift Sources Tests"
+        ]
+
     def test_swift_checks_strictly(self, tmp_path: Path) -> None:
         """Every swift-format finding fails the check."""
         project = Project(tmp_path, "swift")
