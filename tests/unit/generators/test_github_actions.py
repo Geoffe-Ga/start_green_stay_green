@@ -561,7 +561,7 @@ class TestGitHubActionsReviewGeneratorMutationKills:
 
         result = generator.generate(workflow_name="A & B <C>")
 
-        assert result["workflow_content"] == "name: A & B <C>"
+        assert result["workflow_content"] == "name: A & B <C>\n"
 
     def test_generate_review_workflow_default_name_is_code_review(
         self,
@@ -588,7 +588,7 @@ class TestGitHubActionsReviewGeneratorMutationKills:
         result = generator.generate_review_workflow(workflow_name="Custom Review")
 
         assert isinstance(result, ReviewWorkflowResult)
-        assert result.workflow_content == "name: Custom Review\nkey: value"
+        assert result.workflow_content == "name: Custom Review\nkey: value\n"
 
     def test_generate_review_workflow_returns_generated_path(
         self,

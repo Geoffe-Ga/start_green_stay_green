@@ -294,6 +294,22 @@ class TestPythonDevToolsAreInstalled:
         assert f"\n{tool}>=" in requirements
         assert any(entry.startswith(f"{tool}>=") for entry in extra)
 
+    @pytest.mark.parametrize("floor", ["pip>=26.2", "setuptools>=84.1.0"])
+    def test_requirements_dev_replaces_what_a_new_venv_starts_with(
+        self, tmp_path: Path, floor: str
+    ) -> None:
+        """Python 3.11 bundles versions that fail the app's own pip-audit."""
+        DependenciesGenerator(
+            tmp_path,
+            DependencyConfig(
+                project_name="my-app", language="python", package_name="my_app"
+            ),
+        ).generate()
+
+        requirements = (tmp_path / "requirements-dev.txt").read_text(encoding="utf-8")
+
+        assert floor in requirements.splitlines()
+
     def test_a_pylint_error_fails_whatever_the_score(self, tmp_path: Path) -> None:
         """The 9.0 floor covers style; an error never passes on average."""
         DependenciesGenerator(

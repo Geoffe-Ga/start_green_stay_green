@@ -1532,7 +1532,7 @@ class TestCIGeneratorTemplatePath:
         assert commands[1:] == ["./scripts/check-all.sh", "./scripts/mutation.sh"]
         assert commands[0].splitlines() == [
             "python -m pip install --upgrade pip",
-            "pip install -r requirements.txt -r requirements-dev.txt",
+            "python -m pip install -r requirements.txt -r requirements-dev.txt",
         ]
 
     def test_python_workflow_needs_nothing_from_sgsg(self) -> None:

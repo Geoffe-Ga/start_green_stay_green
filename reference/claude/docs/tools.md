@@ -18,12 +18,12 @@
 |------|------------------|-------------------|
 | **Format code** | `black .`<br>`isort .` | `./scripts/format.sh` |
 | **Check formatting** | `black --check .` | `./scripts/check-all.sh` |
-| **Lint code** | `ruff check .`<br>`pylint src/` | `./scripts/lint.sh` |
-| **Type check** | `mypy src/` | `./scripts/lint.sh` |
+| **Lint code** | `ruff check .`<br>`pylint {{PACKAGE_NAME}}/` | `./scripts/lint.sh` |
+| **Type check** | `mypy {{PACKAGE_NAME}}/` | `./scripts/lint.sh` |
 | **Run tests** | `pytest` | `./scripts/test.sh` |
 | **Run unit tests** | `pytest tests/unit/` | `./scripts/test.sh --unit` |
 | **Check coverage** | `pytest --cov` | `./scripts/test.sh` |
-| **Security scan** | `bandit -r src/` | `./scripts/security.sh` |
+| **Security scan** | `bandit -r {{PACKAGE_NAME}}/` | `./scripts/security.sh` |
 | **Fix issues** | `ruff check --fix .` | `./scripts/fix-all.sh` |
 | **All checks** | *(running each tool manually)* | `./scripts/check-all.sh` |
 
@@ -125,7 +125,7 @@ Runs in order:
 git checkout -b feature/my-feature
 
 # 2. Make code changes
-vim src/my_module.py
+vim {{PACKAGE_NAME}}/my_module.py
 
 # 3. Write tests
 vim tests/unit/test_my_module.py
@@ -178,7 +178,7 @@ gh pr create --fill
 2. **Checking a specific file's types:**
    ```bash
    # Acceptable for quick feedback
-   mypy src/module.py
+   mypy {{PACKAGE_NAME}}/module.py
 
    # But still run ./scripts/lint.sh before committing
    ```
@@ -186,7 +186,7 @@ gh pr create --fill
 3. **Debugging a specific linting rule:**
    ```bash
    # Acceptable to understand a specific error
-   ruff check src/ --select E501
+   ruff check {{PACKAGE_NAME}}/ --select E501
 
    # But still run ./scripts/lint.sh before committing
    ```
@@ -195,7 +195,7 @@ gh pr create --fill
 
 ## 2. Code Style
 
-{{LANGUAGE_SPECIFIC_STYLE_GUIDE}}
+The formatter and the linters settle style, so run `./scripts/format.sh` and `./scripts/lint.sh` rather than debating it. For naming and structure, see the [vibe skill](../skills/vibe/SKILL.md).
 
 ## 3. Docstring Format
 

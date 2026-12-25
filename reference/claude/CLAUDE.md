@@ -57,9 +57,9 @@
 
 ## 📖 Project Overview
 
-{{PROJECT_DESCRIPTION}}
+{{PROJECT_NAME}} was set up with Start Green Stay Green ({{LANGUAGE}}).
 
-**Purpose**: {{PROJECT_PURPOSE}}
+**Purpose**: Not written down yet. Replace this line with what the project does and who it's for.
 
 ---
 
@@ -76,7 +76,11 @@
 
 ```
 {{PROJECT_NAME}}/
-{{ARCHITECTURE_TREE}}
+├── .claude/     # Docs, skills and agents for AI assistants
+├── .github/     # CI and code review
+├── plans/       # Architecture rules and plans
+├── scripts/     # Quality checks: check-all.sh runs every one
+└── ...          # Source and tests: README.md shows the layout
 ```
 
 **For workflow and architecture detail, see [.claude/docs/workflow.md](.claude/docs/workflow.md)**

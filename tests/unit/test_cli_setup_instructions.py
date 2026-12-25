@@ -206,7 +206,7 @@ class TestPerShellGoldenInstructions:
     identically on POSIX and Windows runners (see module docstring).
     """
 
-    PIP_INSTALL = "pip install -r requirements.txt -r requirements-dev.txt"
+    PIP_INSTALL = "python -m pip install -r requirements.txt -r requirements-dev.txt"
 
     def test_posix_bash_golden(self) -> None:
         """bash/zsh: source activate + direct ./scripts invocation."""
