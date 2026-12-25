@@ -158,9 +158,7 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
             note="the csproj promotes analyzer warnings to errors",
         ),
         "test.sh": GateDoc("dotnet test"),
-        "security.sh": GateDoc(
-            "dotnet list package --vulnerable --include-transitive"
-        ),
+        "security.sh": GateDoc("dotnet list package --vulnerable --include-transitive"),
     },
     "ruby": {
         "format.sh": GateDoc("bundle exec rubocop --only Layout --force-exclusion"),

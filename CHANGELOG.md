@@ -131,6 +131,26 @@ Phase 6 follow-ups in progress (issues #316–#319).
   (`Follow-ups filed: none` when nothing was actionable). Applies to
   this repo and to the `--with-ralph-loop` templates.
 
+- **Java, Kotlin, C# and C++ projects pass their own checks on the first
+  run.** None of the four did before. CI now runs the same two commands
+  as a developer, `./scripts/check-all.sh` and `pre-commit run
+  --all-files`, and `check-all.sh` fails instead of passing when a tool
+  is missing or the CVE scan cannot run.
+  - All four: `format.sh` checks by default and writes with `--fix`, and
+    tool versions are pinned and current.
+  - Java: Spotless runs google-java-format from the pom. osv-scanner
+    replaces OWASP dependency-check, which skipped itself without an NVD
+    API key. CI runs JDK 21 and 25.
+  - Kotlin: AGP 9, Kotlin 2.5 and JDK 21. Gradle downloads ktlint and
+    detekt, the Gradle wrapper is optional, a Robolectric test starts
+    the app, and osv-scanner replaces OWASP dependency-check.
+  - C#: .NET 10, because .NET 8 no longer gets security fixes. The
+    project now builds (it had two entry points) and measures coverage.
+  - C++: gcovr replaces lcov, and osv-scanner checks the Conan packages.
+  - Java and Kotlin package names drop separators
+    (`com.example.wristtimer`, not `com.example.wrist_timer`), because
+    both languages' style checks reject underscores there.
+
 ## [1.0.0] — 2026-05-10
 
 First tagged release. Bundles the entire claude-init optimization

@@ -10,8 +10,8 @@ commands, unpinned downloads and drifting versions out of the templates.
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
 from typing import Any
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml

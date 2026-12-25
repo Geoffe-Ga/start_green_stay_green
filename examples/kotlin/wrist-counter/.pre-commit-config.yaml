@@ -29,14 +29,17 @@ repos:
 - repo: local
   hooks:
   - id: ktlint
-    name: ktlint
-    entry: ktlint --format
+    name: ktlint (Gradle)
+    entry: bash -c 'if [ -x ./gradlew ]; then ./gradlew -q ktlintCheck; else gradle
+      -q ktlintCheck; fi'
     language: system
     types:
     - kotlin
+    pass_filenames: false
   - id: detekt
-    name: detekt
-    entry: detekt --config detekt.yml --build-upon-default-config --excludes **/build/**
+    name: detekt (Gradle)
+    entry: bash -c 'if [ -x ./gradlew ]; then ./gradlew -q detekt; else gradle -q
+      detekt; fi'
     language: system
     types:
     - kotlin

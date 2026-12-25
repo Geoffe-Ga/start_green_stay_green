@@ -216,15 +216,13 @@ class TestCsharpVulnerableScan:
         project = _project(tmp_path, "csharp")
         project.add_tool("dotnet", f"[ \"$1\" != list ] || echo '{report}'")
         assert project.run("security.sh").returncode == code
-        assert (
-            "dotnet list package --vulnerable --include-transitive" in project.calls
-        )
+        assert "dotnet list package --vulnerable --include-transitive" in project.calls
 
     @pytest.mark.parametrize("step", ["restore", "list"])
     def test_offline_scan_fails(self, tmp_path: Path, step: str) -> None:
         """No network means no verdict, so the gate fails."""
         project = _project(tmp_path, "csharp")
-        project.add_tool("dotnet", f"[ \"$1\" != {step} ] || exit 1")
+        project.add_tool("dotnet", f'[ "$1" != {step} ] || exit 1')
         assert project.run("security.sh").returncode == 1
 
 

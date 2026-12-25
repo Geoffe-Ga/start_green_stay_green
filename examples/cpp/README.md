@@ -32,7 +32,7 @@ command reproduces them byte-for-byte.
 | `.clang-format` | Google-based formatting config shared by `scripts/format.sh` and the pre-commit hook |
 | `.clang-tidy` | Static-analysis config — bugprone/cert/clang-analyzer checks promoted to errors |
 | `.pre-commit-config.yaml` | Hooks: clang-format (mirrors-clang-format v18.1.8), clang-tidy, cppcheck, gitleaks, detect-secrets, shellcheck, hygiene checks |
-| `.github/workflows/ci.yml` | ubuntu-24.04 CI: quality job running the generated scripts (format check, clang-tidy + cppcheck + lizard, gitleaks, ≥90% lcov coverage gate, flawfinder), plus a gcc/clang build-and-test matrix |
+| `.github/workflows/ci.yml` | ubuntu-24.04 CI: one job runs `./scripts/check-all.sh`, another runs every pre-commit hook, so CI checks exactly what a local run checks |
 
 The `.tpk` wearable package is **deliberately out of scope** for both
 the CMake build and CI: it is produced by the Tizen Studio CLI
@@ -41,7 +41,7 @@ GUI installer that neither the scaffold nor a CI runner can provision.
 
 ## What the full generation also produces (omitted here for brevity)
 
-The real run creates 87 files. Omitted from this example because they
+The real run creates more files. Omitted from this example because they
 are language-independent and identical to the canonical sources in this
 repository (`reference/subagents/`, `.claude/skills/`, templates):
 
@@ -54,23 +54,25 @@ repository (`reference/subagents/`, `.claude/skills/`, templates):
   (`check_architecture.py`, a stdlib-only Python checker, plus
   `run-check.sh`)
 - `scripts/` — `check-all.sh`, `format.sh`, `lint.sh`, `test.sh`
-  (≥90% line coverage via gcov/lcov), `security.sh` (flawfinder
-  dangerous-API scan), `pr-status.sh`
+  (≥90% line coverage via gcov/gcovr), `security.sh` (flawfinder
+  dangerous-API scan + osv-scanner CVE scan), `pr-status.sh`
 
 ## Prerequisites
 
 - CMake ≥3.20 and Conan 2 (the unit tests need nothing else)
-- A C++17 compiler — CI exercises both gcc and clang
-- `brew install clang-format llvm cppcheck lcov` (macOS; clang-tidy
-  ships in the keg-only `llvm` formula) or
-  `apt-get install clang-format clang-tidy cppcheck lcov`
-- `pip install lizard flawfinder` for the complexity and security gates
+- A C++17 compiler (CI builds with gcc)
+- `brew install cmake llvm cppcheck osv-scanner pipx` (macOS;
+  clang-tidy ships in the keg-only `llvm` formula) or
+  `apt-get install cmake clang-tidy cppcheck pipx`
+- clang-format, Conan, flawfinder, gcovr and lizard with `pipx install`,
+  at the versions the generated README lists
 - Tizen Studio CLI — **only** for packaging the `.tpk` watch app
   (https://developer.tizen.org/development/tizen-studio)
 
 ## Getting started with a generated project
 
 ```bash
+conan profile detect --exist-ok
 conan install . --output-folder=build --build=missing
 cmake -B build -S . \
     -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake \

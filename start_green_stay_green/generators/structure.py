@@ -622,7 +622,7 @@ edition = "2021"
 /**
  * Assembles the greeting shown on the watch face.
  *
- * <p>Pure logic with no Android imports, so Maven builds and tests it without the Android SDK.
+ * <p>Pure logic with no Android imports, so Maven builds it without the Android SDK.
  */
 public final class Greeting {{
 
@@ -716,9 +716,11 @@ import android.widget.TextView;
 /**
  * Wear OS entry point (legacy Android Wear).
  *
- * <p>Needs the Android SDK, so Android Studio or Gradle builds it, not the Maven build. Add
- * src/main/java/ as a source root there so {{@link Greeting}} resolves. See "The two builds" in the
- * README.
+ * <p>Needs the Android SDK: Android Studio or Gradle builds it, not the Maven build.
+ *
+ * <p>Add src/main/java/ as a source root there so {{@link Greeting}} resolves.
+ *
+ * <p>The README explains this under "The two builds".
  */
 public class MainActivity extends Activity {{
 
@@ -1239,8 +1241,8 @@ void update_watch_label(appdata_s* ad, watch_time_h watch_time) {{
     (void)std::snprintf(clock.data(), clock.size(), "%02d:%02d", hour24, minute);
 
     const std::string project = "{self.config.project_name}";
-    const std::string text =
-        "<align=center>" + format_greeting(project) + "<br/>" + clock.data() + "</align>";
+    std::string text = "<align=center>" + format_greeting(project) + "<br/>";
+    text.append(clock.data()).append("</align>");
     elm_object_text_set(ad->label, text.c_str());
 }}
 

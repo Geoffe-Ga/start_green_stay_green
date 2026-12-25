@@ -42,14 +42,16 @@ repos:
     language: system
     types:
     - c++
+    exclude: ^src/main\.cpp$
   - id: cppcheck
     name: cppcheck
     entry: cppcheck --enable=warning,performance,portability --error-exitcode=1 --inline-suppr
-      --suppress=missingIncludeSystem
+      --suppress=missingIncludeSystem -I inc src tests
     language: system
     types_or:
     - c
     - c++
+    pass_filenames: false
 - repo: https://github.com/gitleaks/gitleaks
   rev: v8.18.4
   hooks:

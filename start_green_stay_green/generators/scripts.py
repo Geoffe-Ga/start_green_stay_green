@@ -4681,8 +4681,9 @@ fi
 for tool in clang-tidy cppcheck lizard; do
     if ! command -v "$tool" &> /dev/null; then
         echo "✗ $tool not found" >&2
-        echo "  Install with: brew install llvm cppcheck && pipx install lizard==1.23.0" >&2
-        echo "  (Debian/Ubuntu: apt-get install clang-tidy cppcheck)" >&2
+        echo "  Install with: brew install llvm cppcheck (macOS)" >&2
+        echo "             or: apt-get install clang-tidy cppcheck (Debian/Ubuntu)" >&2
+        echo "           then: pipx install lizard==1.23.0" >&2
         exit 1
     fi
 done
@@ -4848,7 +4849,8 @@ if $COVERAGE; then
     # Only first-party sources count: not the tests, not Catch2.
     GCOVR_ARGS=(--root . --filter src/ --filter inc/)
     # Clang writes its own coverage format, which llvm-cov reads.
-    if grep -qsE 'COMPILER_ID "(Apple)?Clang"' build/CMakeFiles/*/CMakeCXXCompiler.cmake; then
+    if grep -qsE 'COMPILER_ID "(Apple)?Clang"' \\
+        build/CMakeFiles/*/CMakeCXXCompiler.cmake; then
         if command -v xcrun &> /dev/null; then
             GCOVR_ARGS+=(--gcov-executable "xcrun llvm-cov gcov")
         else

@@ -762,7 +762,10 @@ import org.robolectric.annotation.Config
 
 /** Starts the real activity on a simulated round watch. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [{ROBOLECTRIC_SDK}], qualifiers = "w227dp-h227dp-small-notlong-round-watch-xhdpi")
+@Config(
+    sdk = [{ROBOLECTRIC_SDK}],
+    qualifiers = "w227dp-h227dp-small-notlong-round-watch-xhdpi",
+)
 class MainActivityTest {{
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()

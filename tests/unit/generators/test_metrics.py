@@ -283,9 +283,7 @@ class TestLanguageTools:
         assert tools["complexity"] == "PMD (CyclomaticComplexity, pmd-ruleset.xml)"
         assert tools["documentation"] == "javadoc"
         assert tools["security"] == "SpotBugs (mvn spotbugs:check)"
-        assert tools["dependency_check"] == (
-            "osv-scanner (CycloneDX SBOM)"
-        )
+        assert tools["dependency_check"] == ("osv-scanner (CycloneDX SBOM)")
 
     def test_java_tools_do_not_double_list_across_categories(self) -> None:
         """No Java tool is claimed by two metric categories.

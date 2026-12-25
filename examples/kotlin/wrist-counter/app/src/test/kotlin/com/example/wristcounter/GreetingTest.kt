@@ -1,15 +1,16 @@
-package com.example.wrist_counter
+package com.example.wristcounter
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Verifies the greeting interpolation logic in MainActivity.kt. */
+/** Verifies the greeting interpolation logic in Greeting.kt. */
 class GreetingTest {
     @Test
     fun greetingIsAssembledFromProjectName() {
         // greeting() interpolates its argument, so this verifies real
         // logic rather than comparing two identical literals.
-        assertEquals("Hello from wrist-counter!", greeting("wrist-counter"))
+        val project = "wrist-counter"
+        assertEquals("Hello from " + project + "!", greeting(project))
     }
 
     @Test
