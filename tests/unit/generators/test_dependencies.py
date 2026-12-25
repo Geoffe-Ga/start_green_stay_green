@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import re
 import tempfile
 import tomllib
 
@@ -47,11 +48,6 @@ from start_green_stay_green.utils.kotlin import KTLINT_VERSION
 from start_green_stay_green.utils.kotlin import LINT_TOOL_FIXES
 from start_green_stay_green.utils.kotlin import ROBOLECTRIC_VERSION
 from start_green_stay_green.utils.kotlin import TARGET_SDK
-from start_green_stay_green.utils.ruby import BUNDLER_AUDIT_VERSION
-from start_green_stay_green.utils.ruby import PACKWERK_VERSION
-from start_green_stay_green.utils.ruby import RSPEC_VERSION
-from start_green_stay_green.utils.ruby import RUBOCOP_VERSION
-from start_green_stay_green.utils.ruby import SIMPLECOV_VERSION
 from start_green_stay_green.utils.ruby import ruby_gemfile
 from start_green_stay_green.utils.swift import package_swift
 
@@ -120,7 +116,8 @@ class TestDependenciesGeneration:
             assert "requirements.txt" in files
             assert "requirements-dev.txt" in files
             assert "pyproject.toml" in files
-            assert len(files) == 3
+            assert "requirements-dev.in" in files
+            assert len(files) == 4
 
     def test_requirements_txt_is_empty(self) -> None:
         """Test requirements.txt is empty for Hello World starter."""
@@ -301,14 +298,14 @@ class TestPythonDevToolsAreInstalled:
         pyproject = tomllib.loads(
             (tmp_path / "pyproject.toml").read_text(encoding="utf-8")
         )
-        extra = pyproject["project"]["optional-dependencies"]["dev"]
+        extra = pyproject["tool"]["setuptools"]["dynamic"]["optional-dependencies"]
 
-        assert f"\n{tool}>=" in requirements
-        assert any(entry.startswith(f"{tool}>=") for entry in extra)
+        assert f"\n{tool}==" in requirements
+        assert extra["dev"] == {"file": ["requirements-dev.txt"]}
 
-    @pytest.mark.parametrize("floor", ["pip>=26.2", "setuptools>=84.1.0"])
+    @pytest.mark.parametrize("tool", ["pip", "setuptools"])
     def test_requirements_dev_replaces_what_a_new_venv_starts_with(
-        self, tmp_path: Path, floor: str
+        self, tmp_path: Path, tool: str
     ) -> None:
         """Python 3.11 bundles versions that fail the app's own pip-audit."""
         DependenciesGenerator(
@@ -320,7 +317,7 @@ class TestPythonDevToolsAreInstalled:
 
         requirements = (tmp_path / "requirements-dev.txt").read_text(encoding="utf-8")
 
-        assert floor in requirements.splitlines()
+        assert f"\n{tool}==" in requirements
 
     def test_a_pylint_error_fails_whatever_the_score(self, tmp_path: Path) -> None:
         """The 9.0 floor covers style; an error never passes on average."""
@@ -444,9 +441,6 @@ class TestMultiLanguageDependencies:
     def test_typescript_package_json_includes_stryker_dev_dependencies(self) -> None:
         """package.json carries StrykerJS so `npm ci` makes the mutation
         gate runnable (parity with mutmut in requirements-dev.txt, #398).
-
-        Versions live-verified on the npm registry 2026-06-11
-        (@stryker-mutator/core latest 9.6.1).
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             config = DependencyConfig(
@@ -459,8 +453,9 @@ class TestMultiLanguageDependencies:
 
             parsed = json.loads(files["package.json"].read_text())
             dev_deps = parsed["devDependencies"]
-            assert dev_deps["@stryker-mutator/core"] == "^9.6.0"
-            assert dev_deps["@stryker-mutator/jest-runner"] == "^9.6.0"
+            core = dev_deps["@stryker-mutator/core"]
+            assert core[0].isdigit(), "tools are pinned exactly"
+            assert dev_deps["@stryker-mutator/jest-runner"] == core
 
     def test_go_mod_has_module_name(self) -> None:
         """Test Go go.mod contains module declaration."""
@@ -534,13 +529,11 @@ class TestMultiLanguageDependencies:
             content = files["Gemfile"].read_text()
             assert "source" in content
 
-    def test_ruby_gemfile_pins_quality_toolchain(self) -> None:
-        """The Gemfile wires the #373 quality gems with live pins.
+    def test_ruby_gemfile_locks_quality_toolchain(self) -> None:
+        """Every gem a gate runs is in the Gemfile and in its lockfile.
 
-        rspec/simplecov/rubocop/bundler-audit/packwerk back the test,
-        coverage, lint/complexity, dependency-CVE, and architecture
-        gates; the pessimistic pins come from utils.ruby (verified
-        against rubygems.org).
+        bundler-audit reads Gemfile.lock, so a missing lockfile fails
+        the security gate in a fresh project.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             config = DependencyConfig(
@@ -551,12 +544,12 @@ class TestMultiLanguageDependencies:
             generator = DependenciesGenerator(Path(tmpdir), config)
             files = generator.generate()
 
-            content = files["Gemfile"].read_text()
-            assert f'gem "rspec", "~> {RSPEC_VERSION}"' in content
-            assert f'gem "simplecov", "~> {SIMPLECOV_VERSION}"' in content
-            assert f'gem "rubocop", "~> {RUBOCOP_VERSION}"' in content
-            assert f'gem "bundler-audit", "~> {BUNDLER_AUDIT_VERSION}"' in content
-            assert f'gem "packwerk", "~> {PACKWERK_VERSION}"' in content
+            gemfile = files["Gemfile"].read_text()
+            lockfile = files["Gemfile.lock"].read_text()
+            for gem in ("rspec", "simplecov", "rubocop", "bundler-audit"):
+                pin = re.search(rf'gem "{gem}", "([\d.]+)"', gemfile)
+                assert pin is not None
+                assert f"\n  {gem} (= {pin[1]})" in lockfile
 
     def test_ruby_gemfile_matches_structure_generator(self) -> None:
         """The dependencies and structure generators emit one Gemfile.

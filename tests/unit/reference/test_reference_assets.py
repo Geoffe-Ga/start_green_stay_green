@@ -55,18 +55,16 @@ class TestCIReferences:
 
 
 class TestCIMutationPosture:
-    """Mutation-testing CI steps mirror the python.yml posture (#398).
+    """Mutation testing runs in CI, but never for a pull request (#398).
 
-    The python reference workflow runs mutation testing as a step in the
-    quality job gated to pushes on main (not per-PR). The TypeScript,
-    Go, and Rust workflows must carry the same enforcement posture; the
-    declined languages must not grow a half-wired step.
+    Python and TypeScript run it weekly and by hand, from a workflow of its
+    own, so it never slows or fails a push. Go and Rust still run it as a
+    main-only step in the quality job. The declined languages must not
+    grow a half-wired step.
     """
 
     #: Language → command fragment its mutation step must run.
     MUTATION_COMMANDS: ClassVar[dict[str, str]] = {
-        "python": "scripts/mutation.sh",
-        "typescript": "npx stryker run",
         "go": "gremlins unleash",
         "rust": "scripts/mutation.sh",
     }
@@ -95,7 +93,7 @@ class TestCIMutationPosture:
 
     @pytest.mark.parametrize("language", sorted(MUTATION_COMMANDS))
     def test_mutation_step_is_gated_to_main(self, ci_dir: Path, language: str) -> None:
-        """The step runs on main pushes only, mirroring python.yml."""
+        """The step runs on main pushes only, not on pull requests."""
         (step,) = self._mutation_steps(ci_dir / f"{language}.yml")
         assert step["if"] == "github.ref == 'refs/heads/main'"
 
@@ -108,12 +106,13 @@ class TestCIMutationPosture:
         assert self.MUTATION_COMMANDS[language] in step["run"]
 
     @pytest.mark.parametrize(
-        "language", ["swift", "kotlin", "cpp", "java", "csharp", "ruby", "php"]
+        "language",
+        ["python", "typescript", "swift", "kotlin", "cpp", "java", "csharp", "ruby", "php"],
     )
-    def test_declined_languages_have_no_mutation_step(
+    def test_other_languages_have_no_mutation_step(
         self, ci_dir: Path, language: str
     ) -> None:
-        """Declined ecosystems stay honest: no mutation step at all."""
+        """Two have their own workflow; the rest declined mutation testing."""
         workflow = yaml.safe_load(
             (ci_dir / f"{language}.yml").read_text(encoding="utf-8")
         )

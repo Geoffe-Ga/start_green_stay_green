@@ -21,6 +21,8 @@ def merge_precommit_configs(
     Merge strategy:
     - Repos with the same URL: keep existing config entirely
     - New repos not in existing: append to repos list
+    - ``repo: local`` blocks share one name but not one source, so hooks the
+      existing blocks lack are appended as a block of their own
     - Top-level keys: keep existing values, add missing from generated
 
     Args:
@@ -83,11 +85,79 @@ def _merge_repos(
     generated_repos = _get_repos(generated)
 
     existing_urls = {repo["repo"] for repo in existing_repos if "repo" in repo}
+    known_hooks = _local_hook_keys(existing_repos)
     new_repos = [
-        repo for repo in generated_repos if repo.get("repo") not in existing_urls
+        new_repo
+        for repo in generated_repos
+        if (new_repo := _missing_part(repo, existing_urls, known_hooks)) is not None
     ]
 
     return [*existing_repos, *new_repos], len(new_repos), len(existing_repos)
+
+
+def _local_hook_keys(repos: list[dict[str, Any]]) -> set[tuple[Any, Any]]:
+    """Identify every local hook by its id and the command it runs.
+
+    Args:
+        repos: Repo entries to read.
+
+    Returns:
+        ``(id, entry)`` pairs of all hooks in ``repo: local`` blocks.
+    """
+    return {
+        _hook_key(hook)
+        for repo in repos
+        if repo.get("repo") == "local"
+        for hook in repo.get("hooks") or []
+    }
+
+
+def _hook_key(hook: dict[str, Any]) -> tuple[Any, Any]:
+    """Identify a local hook.
+
+    Args:
+        hook: Hook entry.
+
+    Returns:
+        The hook's id and the command it runs.
+    """
+    return hook.get("id"), hook.get("entry")
+
+
+def _missing_part(
+    repo: dict[str, Any],
+    existing_urls: set[Any],
+    known_hooks: set[tuple[Any, Any]],
+) -> dict[str, Any] | None:
+    """Return what the existing config lacks from a generated repo entry.
+
+    Args:
+        repo: Generated repo entry.
+        existing_urls: ``repo`` values already configured.
+        known_hooks: Local hooks already configured.
+
+    Returns:
+        The entry to append, or ``None`` when nothing is missing.
+    """
+    if repo.get("repo") == "local":
+        return _new_local_hooks(repo, known_hooks)
+    return None if repo.get("repo") in existing_urls else repo
+
+
+def _new_local_hooks(
+    repo: dict[str, Any], known_hooks: set[tuple[Any, Any]]
+) -> dict[str, Any] | None:
+    """Reduce a local block to the hooks that aren't configured yet.
+
+    Args:
+        repo: Generated ``repo: local`` block.
+        known_hooks: Local hooks already configured.
+
+    Returns:
+        The block with its new hooks, or ``None`` when it has none.
+    """
+    hooks = [hook for hook in repo["hooks"] if _hook_key(hook) not in known_hooks]
+    return repo | {"hooks": hooks} if hooks else None
 
 
 def _get_repos(config: dict[str, Any]) -> list[dict[str, Any]]:

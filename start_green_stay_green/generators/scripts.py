@@ -22,6 +22,22 @@ if TYPE_CHECKING:
     from start_green_stay_green.utils.file_writer import FileWriter
 
 
+#: Prints mutmut's totals from its cache, in the order mutation.sh reads
+#: them. The query is a constant: no part of it comes from the project.
+_MUTATION_COUNTS = """\
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+statuses = ("ok_killed", "bad_survived", "ok_suspicious", "bad_timeout", "untested")
+cache = Path(".mutmut-cache").resolve().as_uri() + "?mode=ro"
+with closing(sqlite3.connect(cache, uri=True)) as connection:
+    query = "SELECT status, COUNT(*) FROM Mutant GROUP BY status"
+    counts = dict(connection.execute(query))
+print(*(counts.get(status, 0) for status in statuses))
+"""
+
+
 @dataclass(frozen=True)
 class ScriptConfig:
     """Configuration for script generation.
@@ -358,6 +374,10 @@ class ScriptsGenerator:
             "complexity.sh",
             self._python_complexity_script(),
         )
+        scripts["build.sh"] = self._write_script(
+            "build.sh",
+            self._python_build_script(),
+        )
         scripts["mutation.sh"] = self._write_script(
             "mutation.sh",
             self._python_mutation_script(),
@@ -396,6 +416,14 @@ class ScriptsGenerator:
         scripts["typecheck.sh"] = self._write_script(
             "typecheck.sh",
             self._typescript_typecheck_script(),
+        )
+        scripts["build.sh"] = self._write_script(
+            "build.sh",
+            self._typescript_build_script(),
+        )
+        scripts["security.sh"] = self._write_script(
+            "security.sh",
+            self._typescript_security_script(),
         )
         scripts["fix-all.sh"] = self._write_script(
             "fix-all.sh",
@@ -764,13 +792,15 @@ Usage: $(basename "$0") [OPTIONS]
 Run all quality checks in sequence.
 
 Runs:
-  1. Linting (Ruff, Pylint + Vulture)
-  2. Formatting (Black + isort)
+  1. Formatting (Black + isort)
+  2. Linting (Ruff + Pylint + Vulture)
   3. Type checking (MyPy)
-  4. Security checks (Bandit + pip-audit)
-  5. Complexity analysis (Radon + Xenon)
-  6. Unit tests
-  7. Coverage report
+  4. Complexity analysis (Radon + Xenon)
+  5. Tests with coverage (pytest)
+  6. Package build
+  7. Security checks (Bandit + pip-audit)
+
+CI runs this same script, so a pass here is a pass there.
 
 OPTIONS:
     --verbose   Show detailed output
@@ -796,6 +826,11 @@ done
 
 cd "$PROJECT_ROOT"
 
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
+
 # Set verbosity
 VERBOSE_FLAG=""
 if $VERBOSE; then
@@ -816,7 +851,8 @@ run_check() {
     local args=("$@")
 
     echo "Running: $check_name"
-    if "$SCRIPT_DIR/$script" "${args[@]+"${args[@]}"}" $VERBOSE_FLAG; then
+    if "$SCRIPT_DIR/$script" "${args[@]+"${args[@]}"}" \\
+        ${VERBOSE_FLAG:+"$VERBOSE_FLAG"}; then
         PASSED_CHECKS+=("$check_name")
         echo "✓ $check_name passed"
     else
@@ -827,13 +863,13 @@ run_check() {
 }
 
 # Run all checks
-run_check "Linting" "lint.sh" --check
 run_check "Formatting" "format.sh" --check
+run_check "Linting" "lint.sh" --check
 run_check "Type checking" "typecheck.sh"
-run_check "Security checks" "security.sh"
 run_check "Complexity analysis" "complexity.sh"
-run_check "Unit tests" "test.sh" --unit
-run_check "Coverage report" "coverage.sh"
+run_check "Tests with coverage" "test.sh" --all --coverage
+run_check "Package build" "build.sh"
+run_check "Security checks" "security.sh"
 
 echo "=== Quality Checks Summary ==="
 echo "Passed: ${#PASSED_CHECKS[@]}"
@@ -864,7 +900,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
-CHECK=false
+CHECK=true
 VERBOSE=false
 
 # Parse command line arguments
@@ -889,8 +925,8 @@ Usage: $(basename "$0") [OPTIONS]
 Format code using Black and isort.
 
 OPTIONS:
-    --fix       Apply formatting changes (default)
-    --check     Check only, fail if changes needed
+    --fix       Apply formatting changes
+    --check     Check only, fail if changes needed (default)
     --verbose   Show detailed output
     --help      Display this help message
 
@@ -915,6 +951,11 @@ done
 
 cd "$PROJECT_ROOT"
 
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
+
 # Set verbosity
 if $VERBOSE; then
     set -x
@@ -923,25 +964,24 @@ fi
 echo "=== Formatting (Black + isort) ==="
 
 # Determine mode
+MODE=()
 if $CHECK; then
-    MODE="--check"
-else
-    MODE=""
+    MODE=(--check)
 fi
 
 # Run isort
 if $VERBOSE; then
     echo "Running isort..."
 fi
-isort $MODE . || { echo "✗ isort failed" >&2; exit 1; }
+isort "${MODE[@]+"${MODE[@]}"}" . || { echo "✗ isort failed" >&2; exit 1; }
 
 # Run Black
 if $VERBOSE; then
     echo "Running Black..."
 fi
-black $MODE . || { echo "✗ Black failed" >&2; exit 1; }
+black "${MODE[@]+"${MODE[@]}"}" . || { echo "✗ Black failed" >&2; exit 1; }
 
-if [ -n "$MODE" ]; then
+if $CHECK; then
     echo "✓ Code formatting check passed"
 else
     echo "✓ Code formatted successfully"
@@ -971,8 +1011,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --check)
-            FIX=false
-            shift
+            shift  # Checking is the default; accepted for symmetry
             ;;
         --verbose)
             VERBOSE=true
@@ -982,10 +1021,11 @@ while [[ $# -gt 0 ]]; do
             cat << EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Run linting checks on the project using Ruff, Pylint and Vulture.
+Run linting checks with Ruff (style, bugs, security, modern syntax),
+Pylint (names and members that don't exist) and Vulture (dead code).
 
 OPTIONS:
-    --fix       Auto-fix the issues Ruff can fix, and stop there
+    --fix       Auto-fix linting issues where possible
     --check     Check only, fail if issues found (default mode)
     --verbose   Show detailed output
     --help      Display this help message
@@ -1011,6 +1051,11 @@ done
 
 cd "$PROJECT_ROOT"
 
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
+
 # Set verbosity
 if $VERBOSE; then
     set -x
@@ -1018,32 +1063,26 @@ fi
 
 echo "=== Linting (Ruff) ==="
 
-EXIT_CODE=0
 if $FIX; then
     if $VERBOSE; then
         echo "Fixing linting issues..."
     fi
-    ruff check . --fix || EXIT_CODE=1
+    ruff check . --fix || { echo "✗ Ruff found issues" >&2; exit 1; }
 else
     if $VERBOSE; then
         echo "Checking for linting issues..."
     fi
-    ruff check . || EXIT_CODE=1
-
-    echo "=== Linting (Pylint) ==="
-    pylint __PACKAGE_NAME__/ tests/ || EXIT_CODE=1
-
-    echo "=== Dead Code (Vulture) ==="
-    vulture __PACKAGE_NAME__/ --min-confidence 80 || EXIT_CODE=1
+    ruff check . || { echo "✗ Ruff found issues" >&2; exit 1; }
 fi
 
-if [ $EXIT_CODE -eq 0 ]; then
-    echo "✓ Linting checks passed"
-    exit 0
-else
-    echo "✗ Linting checks failed" >&2
-    exit 1
-fi
+echo "=== Linting (Pylint) ==="
+pylint __PACKAGE_NAME__/ tests/ || { echo "✗ Pylint found issues" >&2; exit 1; }
+
+echo "=== Dead Code (Vulture) ==="
+vulture || { echo "✗ Vulture found unused code" >&2; exit 1; }
+
+echo "✓ Linting checks passed"
+exit 0
 """.replace("__PACKAGE_NAME__", self.config.package_name)
 
     def _python_test_script(self) -> str:
@@ -1131,6 +1170,11 @@ EOF
 done
 
 cd "$PROJECT_ROOT"
+
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
 
 # Set verbosity
 if $VERBOSE; then
@@ -1244,6 +1288,11 @@ done
 
 cd "$PROJECT_ROOT"
 
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
+
 # Set verbosity
 if $VERBOSE; then
     set -x
@@ -1251,18 +1300,12 @@ fi
 
 echo "=== Type Checking (MyPy) ==="
 
-if command -v mypy &> /dev/null; then
-    mypy {self.config.package_name}/ tests/ || {{
-        echo "✗ Type checking failed" >&2
-        exit 1
-    }}
-    echo "✓ Type checking passed"
-else
-    echo "Warning: mypy not installed, skipping type checking" >&2
-    echo "Install with: pip install mypy" >&2
-    exit 0
-fi
+mypy {self.config.package_name}/ tests/ || {{
+    echo "✗ Type checking failed" >&2
+    exit 1
+}}
 
+echo "✓ Type checking passed"
 exit 0
 """
 
@@ -1328,6 +1371,11 @@ EOF
 done
 
 cd "$PROJECT_ROOT"
+
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
 
 # Set verbosity
 if $VERBOSE; then
@@ -1425,6 +1473,11 @@ done
 
 cd "$PROJECT_ROOT"
 
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
+
 # Set verbosity
 VERBOSE_FLAG=""
 if $VERBOSE; then
@@ -1444,7 +1497,8 @@ run_fix() {
     local args=("$@")
 
     echo "Running: $fix_name"
-    if "$SCRIPT_DIR/$script" --fix "${args[@]+"${args[@]}"}" $VERBOSE_FLAG; then
+    if "$SCRIPT_DIR/$script" --fix "${args[@]+"${args[@]}"}" \\
+        ${VERBOSE_FLAG:+"$VERBOSE_FLAG"}; then
         echo "✓ $fix_name completed"
     else
         FAILED_FIXES+=("$fix_name")
@@ -1477,7 +1531,7 @@ fi
     def _python_security_script(self) -> str:
         """Generate Python security.sh script."""
         return """#!/usr/bin/env bash
-# scripts/security.sh - Run security checks with Bandit and Safety
+# scripts/security.sh - Run security checks with Bandit and pip-audit
 # Usage: ./scripts/security.sh [--full] [--verbose] [--help]
 
 set -euo pipefail
@@ -1503,7 +1557,7 @@ while [[ $# -gt 0 ]]; do
             cat << EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Run security checks using Bandit and Safety.
+Run security checks using Bandit and pip-audit.
 
 OPTIONS:
     --full      Run comprehensive security scan
@@ -1531,6 +1585,11 @@ done
 
 cd "$PROJECT_ROOT"
 
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
+
 # Set verbosity
 if $VERBOSE; then
     set -x
@@ -1549,7 +1608,10 @@ fi
 if $VERBOSE; then
     echo "Running Bandit security scanner..."
 fi
-bandit -r __PACKAGE_NAME__/ || { echo "✗ Bandit found issues" >&2; exit 1; }
+bandit -c pyproject.toml -r __PACKAGE_NAME__/ || {
+    echo "✗ Bandit found issues" >&2
+    exit 1
+}
 
 echo "=== Security Checks (pip-audit) ==="
 
@@ -1573,7 +1635,11 @@ if [ -f "$PROJECT_ROOT/.pip-audit-known-vulnerabilities" ]; then
     done < "$PROJECT_ROOT/.pip-audit-known-vulnerabilities"
 fi
 
-pip-audit "${PIP_AUDIT_ARGS[@]}" || { echo "✗ pip-audit found issues" >&2; exit 1; }
+# Audit the requirements files, not whatever this machine has installed, so
+# a local run and CI scan the same set of packages.
+pip-audit -r requirements.txt -r requirements-dev.txt \\
+    "${PIP_AUDIT_ARGS[@]+"${PIP_AUDIT_ARGS[@]}"}" ||
+    { echo "✗ pip-audit found issues" >&2; exit 1; }
 
 if $FULL; then
     echo "=== Comprehensive Security Scan ==="
@@ -1588,6 +1654,78 @@ if $FULL; then
 fi
 
 echo "✓ Security checks passed"
+exit 0
+""".replace("__PACKAGE_NAME__", self.config.package_name)
+
+    def _python_build_script(self) -> str:
+        """Generate Python build.sh script."""
+        return """#!/usr/bin/env bash
+# scripts/build.sh - Build the wheel and check the package is in it
+# Usage: ./scripts/build.sh [--verbose] [--help]
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+
+VERBOSE=false
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --verbose)
+            VERBOSE=true
+            shift
+            ;;
+        --help)
+            cat << EOF
+Usage: $(basename "$0") [OPTIONS]
+
+Build the project's wheel into dist/ and check that it holds the package.
+
+Uses the build tools pinned in requirements-dev.txt (--no-isolation), so
+the result doesn't depend on what the package index serves today.
+
+OPTIONS:
+    --verbose   Show detailed output
+    --help      Display this help message
+
+EXIT CODES:
+    0           Wheel built and complete
+    1           Build failed, or the wheel is missing the package
+EOF
+            exit 0
+            ;;
+        *)
+            echo "Error: Unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+cd "$PROJECT_ROOT"
+
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
+
+if $VERBOSE; then
+    set -x
+fi
+
+echo "=== Building Package ==="
+
+rm -rf build dist
+python -m build --wheel --no-isolation --outdir dist ||
+    { echo "✗ Build failed" >&2; exit 1; }
+
+contents="$(python -m zipfile -l dist/*.whl)"
+if ! grep -q "__PACKAGE_NAME__/__init__.py" <<< "$contents"; then
+    echo "✗ The wheel doesn't contain __PACKAGE_NAME__" >&2
+    exit 1
+fi
+
+echo "✓ Package builds"
 exit 0
 """.replace("__PACKAGE_NAME__", self.config.package_name)
 
@@ -1620,7 +1758,6 @@ Analyze code complexity using Radon and Xenon.
 Metrics:
   - Cyclomatic complexity (should be <= 10)
   - Maintainability index (should be >= 20)
-  - Cognitive complexity
 
 OPTIONS:
     --verbose   Show detailed output
@@ -1646,6 +1783,11 @@ done
 
 cd "$PROJECT_ROOT"
 
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
+
 # Set verbosity
 if $VERBOSE; then
     set -x
@@ -1660,31 +1802,18 @@ if [ ! -d "__PACKAGE_NAME__" ]; then
     exit 2
 fi
 
-# Check Cyclomatic Complexity with Radon
-if command -v radon &> /dev/null; then
-    echo ""
-    echo "Cyclomatic Complexity (should be <= 10):"
-    radon cc -a __PACKAGE_NAME__/ || true
+# Report the numbers with Radon
+echo ""
+echo "Cyclomatic Complexity (should be <= 10):"
+radon cc -a __PACKAGE_NAME__/
 
-    echo ""
-    echo "Maintainability Index (should be >= 20):"
-    radon mi __PACKAGE_NAME__/ || true
-else
-    echo "Warning: radon not installed, skipping cyclomatic complexity check" >&2
-fi
+echo ""
+echo "Maintainability Index (should be >= 20):"
+radon mi __PACKAGE_NAME__/
 
-# Check complexity with Xenon
-if command -v xenon &> /dev/null; then
-    if $VERBOSE; then
-        echo "Running Xenon complexity check..."
-    fi
-    xenon --max-absolute B --max-modules A --max-average A __PACKAGE_NAME__/ || \
-        { echo "✗ Complexity exceeds thresholds" >&2; exit 1; }
-else
-    if $VERBOSE; then
-        echo "Note: xenon not installed for strict complexity checks"
-    fi
-fi
+# Enforce the limit with Xenon (grade B is a complexity of 10 or less)
+xenon --max-absolute B --max-modules A --max-average A __PACKAGE_NAME__/ ||
+    { echo "✗ Complexity exceeds thresholds" >&2; exit 1; }
 
 echo "✓ Complexity analysis completed"
 exit 0
@@ -1756,7 +1885,17 @@ EOF
     esac
 done
 
+if ! [[ "$MIN_SCORE" =~ ^[0-9]+(\\.[0-9]+)?$ ]]; then
+    echo "✗ --min-score needs a number, got: $MIN_SCORE" >&2
+    exit 2
+fi
+
 cd "$PROJECT_ROOT"
+
+# Use the project's own tools even when .venv isn't activated
+if [ -d .venv/bin ]; then
+    export PATH="$PROJECT_ROOT/.venv/bin:$PATH"
+fi
 
 # Set verbosity
 if $VERBOSE; then
@@ -1774,49 +1913,41 @@ echo "=== Running Mutation Tests ==="
 echo "Minimum required score: ${{MIN_SCORE}}%"
 echo ""
 
-# Run mutation tests (allow failure, we'll check score)
+# Start clean. mutmut remembers a mutant as killed even after the test that
+# killed it is gone.
+rm -f .mutmut-cache
+
+# With --CI, mutmut exits non-zero only when it couldn't do its job, for
+# example because the tests fail before anything is changed.
 echo "Running mutmut (this may take several minutes)..."
-if mutmut run 2>&1; then
-    echo "✓ Mutmut run completed"
-else
-    # mutmut returns non-zero if there are surviving mutants, which is expected
-    echo "Info: Mutmut run completed (some mutants may have survived)"
+if ! mutmut run --CI --no-progress; then
+    echo "Error: mutmut stopped before it finished, so there is no score" >&2
+    exit 2
 fi
 
 echo ""
 echo "=== Mutation Test Results ==="
-
-# Get results as JSON
-if ! mutmut junitxml > /dev/null 2>&1; then
-    echo "Warning: Could not generate JUnit XML (may be empty results)" >&2
-fi
-
-# Parse mutmut results
-RESULTS=$(mutmut results)
-echo "$RESULTS"
+mutmut results
 echo ""
 
-# Extract counts from results
-KILLED=$(echo "$RESULTS" | grep -o 'Killed: [0-9]*' | \\
-    grep -o '[0-9]*$' || echo "0")
-SURVIVED=$(echo "$RESULTS" | grep -o 'Survived: [0-9]*' | \\
-    grep -o '[0-9]*$' || echo "0")
-SUSPICIOUS=$(echo "$RESULTS" | grep -o 'Suspicious: [0-9]*' | \\
-    grep -o '[0-9]*$' || echo "0")
-TIMEOUT=$(echo "$RESULTS" | grep -o 'Timeout: [0-9]*' | \\
-    grep -o '[0-9]*$' || echo "0")
+# mutmut prints no totals, so count them in its cache.
+COUNTS="$(python - << 'PYTHON' | tr -d '\\r'
+{_MUTATION_COUNTS}PYTHON
+)" || {{ echo "Error: could not read mutmut's cache" >&2; exit 2; }}
+read -r KILLED SURVIVED SUSPICIOUS TIMEOUT UNTESTED <<< "$COUNTS"
+
+if [ "$UNTESTED" -gt 0 ]; then
+    echo "Error: $UNTESTED mutants were never tested, so there is no score" >&2
+    exit 2
+fi
 
 # Calculate total and score
 TOTAL=$((KILLED + SURVIVED + SUSPICIOUS + TIMEOUT))
 
 if [ "$TOTAL" -eq 0 ]; then
-    echo "Warning: No mutants were generated" >&2
-    echo "This might indicate:"
-    echo "  - No code to mutate in {package_name}/"
-    echo "  - Configuration issue with mutmut"
-    echo ""
-    echo "Skipping mutation score validation"
-    exit 0
+    echo "Error: no mutants ran, so there is no score. Check that" >&2
+    echo "{package_name}/ holds code and that [tool.mutmut] points at it" >&2
+    exit 2
 fi
 
 # Calculate mutation score (killed / total * 100)
@@ -1859,7 +1990,7 @@ else
 
     if [ "$SURVIVED" -gt 0 ]; then
         echo "Surviving mutants:" >&2
-        mutmut show 1 2>&1 | head -20 || true
+        mutmut show all 2>&1 | head -60 || true
     fi
 
     exit 1
@@ -1908,10 +2039,12 @@ def analyze_cache(
     conn = sqlite3.connect(cache_path)
     cursor = conn.cursor()
 
-    # "%" matches every file, so one constant query serves both cases.
-    pattern = f"%{filter_file}" if filter_file else "%"
-    label = f" (filtered: {filter_file})" if filter_file else ""
-    print(f"=== Mutmut Cache Analysis{label} ===\\n")
+    # Match any path ending with the given file. Without one, "%" matches all.
+    path_pattern = f"%{filter_file or ''}"
+    if filter_file:
+        print(f"=== Mutmut Cache Analysis (filtered: {filter_file}) ===\\n")
+    else:
+        print("=== Mutmut Cache Analysis ===\\n")
 
     # Get total mutants (with optional filter)
     query = """
@@ -1921,7 +2054,7 @@ def analyze_cache(
           AND l.sourcefile = sf.id
           AND sf.filename LIKE ?
     """
-    cursor.execute(query, (pattern,))
+    cursor.execute(query, (path_pattern,))
     total = cursor.fetchone()[0]
     print(f"Total mutants: {total}")
     print()
@@ -1935,7 +2068,7 @@ def analyze_cache(
           AND sf.filename LIKE ?
         GROUP BY m.status
     """
-    cursor.execute(query, (pattern,))
+    cursor.execute(query, (path_pattern,))
     status_counts = dict(cursor.fetchall())
     killed = status_counts.get("ok_killed", 0)
     survived = status_counts.get("bad_survived", 0)
@@ -1983,13 +2116,13 @@ def analyze_cache(
             FROM Mutant m, Line l, SourceFile sf
             WHERE m.line = l.id
               AND l.sourcefile = sf.id
-              AND m.status = "bad_survived"
+              AND m.status = 'bad_survived'
               AND sf.filename LIKE ?
             GROUP BY sf.filename
             ORDER BY count DESC
             LIMIT ?
         """
-        cursor.execute(query, (pattern, top_files))
+        cursor.execute(query, (path_pattern, top_files))
         for filename, count in cursor.fetchall():
             percentage = (count / survived) * 100
             print(f"  {count:3d} ({percentage:5.1f}%): {filename}")
@@ -2002,12 +2135,12 @@ def analyze_cache(
             FROM Mutant m, Line l, SourceFile sf
             WHERE m.line = l.id
               AND l.sourcefile = sf.id
-              AND m.status = "bad_survived"
+              AND m.status = 'bad_survived'
               AND sf.filename LIKE ?
             ORDER BY sf.filename, l.line_number
             LIMIT 10
         """
-        cursor.execute(query, (pattern,))
+        cursor.execute(query, (path_pattern,))
         for mutant_id, filename, line_number in cursor.fetchall():
             print(f"  Mutant {mutant_id}: {filename}:{line_number}")
         print()
@@ -2081,10 +2214,14 @@ Usage: $(basename "$0") [OPTIONS]
 Run all quality checks in sequence.
 
 Runs:
-  1. Linting (ESLint)
-  2. Formatting (Prettier)
+  1. Formatting (Prettier)
+  2. Linting (ESLint)
   3. Type checking (TypeScript)
-  4. Tests (Jest)
+  4. Tests with coverage (Jest)
+  5. Build (TypeScript)
+  6. Security checks (npm audit)
+
+CI runs this same script, so a pass here is a pass there.
 
 OPTIONS:
     --verbose   Show detailed output
@@ -2124,7 +2261,8 @@ run_check() {
     local args=("$@")
 
     echo "Running: $check_name"
-    if "$SCRIPT_DIR/$script" "${args[@]+"${args[@]}"}" $VERBOSE_FLAG; then
+    if "$SCRIPT_DIR/$script" "${args[@]+"${args[@]}"}" \\
+        ${VERBOSE_FLAG:+"$VERBOSE_FLAG"}; then
         PASSED_CHECKS+=("$check_name")
         echo "✓ $check_name passed"
     else
@@ -2134,10 +2272,12 @@ run_check() {
     echo ""
 }
 
-run_check "Linting" "lint.sh" --check
 run_check "Formatting" "format.sh" --check
+run_check "Linting" "lint.sh" --check
 run_check "Type checking" "typecheck.sh"
-run_check "Tests" "test.sh"
+run_check "Tests with coverage" "test.sh" --coverage
+run_check "Build" "build.sh"
+run_check "Security checks" "security.sh"
 
 echo "=== Quality Checks Summary ==="
 echo "Passed: ${#PASSED_CHECKS[@]}"
@@ -2167,14 +2307,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
-FIX=false
-CHECK=false
+CHECK=true
 VERBOSE=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
         --fix)
-            FIX=true
+            CHECK=false
             shift
             ;;
         --check)
@@ -2192,8 +2331,8 @@ Usage: $(basename "$0") [OPTIONS]
 Format code using Prettier.
 
 OPTIONS:
-    --fix       Apply formatting changes (default)
-    --check     Check only, fail if changes needed
+    --fix       Apply formatting changes
+    --check     Check only, fail if changes needed (default)
     --verbose   Show detailed output
     --help      Display this help message
 
@@ -2219,17 +2358,11 @@ fi
 
 echo "=== Formatting (Prettier) ==="
 
-PRETTIER_GLOBS=(
-    "src/**/*.{ts,tsx}"
-    "tests/**/*.{ts,tsx}"
-    "*.{js,json}"
-)
-
 if $CHECK; then
     if $VERBOSE; then
         echo "Checking formatting..."
     fi
-    npx prettier --check "${PRETTIER_GLOBS[@]}" || {
+    npx --no-install prettier --check . || {
         echo "✗ Formatting check failed" >&2; exit 1;
     }
     echo "✓ Code formatting check passed"
@@ -2237,7 +2370,7 @@ else
     if $VERBOSE; then
         echo "Formatting code..."
     fi
-    npx prettier --write "${PRETTIER_GLOBS[@]}" || {
+    npx --no-install prettier --write . || {
         echo "✗ Formatting failed" >&2; exit 1;
     }
     echo "✓ Code formatted successfully"
@@ -2257,7 +2390,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
 FIX=false
-CHECK=false
 VERBOSE=false
 
 while [[ $# -gt 0 ]]; do
@@ -2267,8 +2399,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --check)
-            CHECK=true
-            shift
+            shift  # Checking is the default; accepted for symmetry
             ;;
         --verbose)
             VERBOSE=true
@@ -2312,12 +2443,12 @@ if $FIX; then
     if $VERBOSE; then
         echo "Fixing linting issues..."
     fi
-    npx eslint . --fix || { echo "✗ ESLint fix failed" >&2; exit 1; }
+    npx --no-install eslint . --fix || { echo "✗ ESLint fix failed" >&2; exit 1; }
 else
     if $VERBOSE; then
         echo "Checking for linting issues..."
     fi
-    npx eslint . || { echo "✗ ESLint check failed" >&2; exit 1; }
+    npx --no-install eslint . || { echo "✗ ESLint check failed" >&2; exit 1; }
 fi
 
 echo "✓ Linting checks passed"
@@ -2397,7 +2528,10 @@ if $WATCH; then
     JEST_ARGS+=(--watch)
 fi
 
-npx jest ${JEST_ARGS[@]+"${JEST_ARGS[@]}"} || { echo "✗ Tests failed" >&2; exit 1; }
+npx --no-install jest ${JEST_ARGS[@]+"${JEST_ARGS[@]}"} || {
+    echo "✗ Tests failed" >&2
+    exit 1
+}
 
 echo "✓ Tests passed"
 exit 0
@@ -2454,9 +2588,124 @@ fi
 
 echo "=== Type Checking (TypeScript) ==="
 
-npx tsc --noEmit || { echo "✗ Type checking failed" >&2; exit 1; }
+npx --no-install tsc --noEmit || { echo "✗ Type checking failed" >&2; exit 1; }
 
 echo "✓ Type checking passed"
+exit 0
+"""
+
+    def _typescript_build_script(self) -> str:
+        """Generate TypeScript build.sh script."""
+        return """#!/usr/bin/env bash
+# scripts/build.sh - Compile the project into dist/
+# Usage: ./scripts/build.sh [--verbose] [--help]
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+
+VERBOSE=false
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --verbose)
+            VERBOSE=true
+            shift
+            ;;
+        --help)
+            cat << EOF
+Usage: $(basename "$0") [OPTIONS]
+
+Compile src/ into dist/ with the TypeScript compiler.
+
+OPTIONS:
+    --verbose   Show detailed output
+    --help      Display this help message
+
+EXIT CODES:
+    0           Build succeeded
+    1           Build failed
+EOF
+            exit 0
+            ;;
+        *)
+            echo "Error: Unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+cd "$PROJECT_ROOT"
+
+if $VERBOSE; then
+    set -x
+fi
+
+echo "=== Building (TypeScript) ==="
+
+rm -rf dist
+npx --no-install tsc -p tsconfig.build.json || { echo "✗ Build failed" >&2; exit 1; }
+
+echo "✓ Build succeeded"
+exit 0
+"""
+
+    def _typescript_security_script(self) -> str:
+        """Generate TypeScript security.sh script."""
+        return """#!/usr/bin/env bash
+# scripts/security.sh - Check dependencies for known vulnerabilities
+# Usage: ./scripts/security.sh [--verbose] [--help]
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+
+VERBOSE=false
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --verbose)
+            VERBOSE=true
+            shift
+            ;;
+        --help)
+            cat << EOF
+Usage: $(basename "$0") [OPTIONS]
+
+Check every package in package-lock.json against the npm advisory
+database. Needs network access, and fails without it rather than
+reporting a pass it didn't check.
+
+OPTIONS:
+    --verbose   Show detailed output
+    --help      Display this help message
+
+EXIT CODES:
+    0           No known vulnerabilities
+    1           Vulnerable packages found, or the database was unreachable
+EOF
+            exit 0
+            ;;
+        *)
+            echo "Error: Unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+cd "$PROJECT_ROOT"
+
+if $VERBOSE; then
+    set -x
+fi
+
+echo "=== Security Checks (npm audit) ==="
+
+npm audit || { echo "✗ npm audit found issues or could not run" >&2; exit 1; }
+
+echo "✓ Security checks passed"
 exit 0
 """
 
@@ -2524,7 +2773,7 @@ run_fix() {
     shift 2
 
     echo "Running: $fix_name"
-    if "$SCRIPT_DIR/$script" --fix $VERBOSE_FLAG; then
+    if "$SCRIPT_DIR/$script" --fix ${VERBOSE_FLAG:+"$VERBOSE_FLAG"}; then
         echo "✓ $fix_name completed"
     else
         FAILED_FIXES+=("$fix_name")
@@ -3397,6 +3646,11 @@ EOF
             ;;
     esac
 done
+
+if ! [[ "$MIN_SCORE" =~ ^[0-9]+(\\.[0-9]+)?$ ]]; then
+    echo "✗ --min-score needs a number, got: $MIN_SCORE" >&2
+    exit 2
+fi
 
 cd "$PROJECT_ROOT"
 
@@ -5985,7 +6239,7 @@ run_check() {
     # "${@}" is safe under set -u even when no extra args remain
     # (unlike a named local array, which needs the
     # ${args[@]+"${args[@]}"} guard the python template uses).
-    if "$SCRIPT_DIR/$script" "${@}" $VERBOSE_FLAG; then
+    if "$SCRIPT_DIR/$script" "${@}" ${VERBOSE_FLAG:+"$VERBOSE_FLAG"}; then
         PASSED_CHECKS+=("$check_name")
         echo "✓ $check_name passed"
     else
@@ -6017,22 +6271,20 @@ fi
         return """#!/usr/bin/env bash
 # scripts/format.sh - Format Ruby code
 # Usage: ./scripts/format.sh [--fix] [--check] [--verbose] [--help]
-# Default (no flags) writes formatting in place, same as --fix; use
-# --check for a non-mutating verification pass.
+# Default (no flags) only checks; use --fix to rewrite files.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
-FIX=false
-CHECK=false
+CHECK=true
 VERBOSE=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
         --fix)
-            FIX=true
+            CHECK=false
             shift
             ;;
         --check)
@@ -6054,10 +6306,10 @@ the three can never disagree. This script owns the FIXING path
 because a fixing-mode hook can never fail on correctable offenses.
 
 OPTIONS:
-    --fix       Apply formatting (default; --autocorrect writes safe
+    --fix       Apply formatting (--autocorrect writes safe
                 corrections in place and still exits non-zero if
                 uncorrectable offenses remain)
-    --check     Check only, fail if formatting is needed (runs the
+    --check     Default: fail if formatting is needed (runs the
                 Layout cop department — RuboCop's formatter slice —
                 in check mode; lint.sh runs the full cop set)
     --verbose   Show detailed output
@@ -6091,8 +6343,7 @@ fi
 
 echo "=== Formatting (RuboCop) ==="
 
-# Fixing is the default; an explicit --fix overrides --check.
-if $CHECK && ! $FIX; then
+if $CHECK; then
     bundle exec rubocop --only Layout --force-exclusion || \
         { echo "✗ Format check failed" >&2; exit 1; }
     echo "✓ Code formatting check passed"
@@ -6298,18 +6549,17 @@ Division of labor:
     errors on plain-Ruby projects, so it is not wired here.
   - This script owns dependency CVE scanning via bundler-audit.
 
-bundler-audit checks Gemfile.lock against the ruby-advisory-db, which
-must first be fetched/updated over the network; when the update cannot
-run (offline) the scan is skipped with a warning rather than failing a
-fresh clone.
+bundler-audit checks Gemfile.lock against the ruby-advisory-db, which it
+fetches over the network first. Offline, this fails rather than reporting
+a pass it didn't check.
 
 OPTIONS:
     --verbose   Show detailed output
     --help      Display this help message
 
 EXIT CODES:
-    0           No issues found (or the CVE scan skipped; see above)
-    1           Vulnerable gems reported
+    0           No vulnerable gems
+    1           Vulnerable gems reported, or the scan could not run
 EOF
             exit 0
             ;;
@@ -6335,31 +6585,10 @@ fi
 
 echo "=== Security (bundler-audit dependency CVE scan) ==="
 
-# bundler-audit needs Gemfile.lock; materialize it on a fresh clone.
-if [ ! -f Gemfile.lock ]; then
-    bundle lock >/dev/null 2>&1 || {
-        echo "⚠ Could not generate Gemfile.lock (bundle lock failed)" >&2
-        echo "⚠ - skipping the dependency CVE scan" >&2
-        echo "✓ Security checks passed"
-        exit 0
-    }
-fi
-
-# Pragmatic default: the advisory database lives at
-# https://github.com/rubysec/ruby-advisory-db and `bundler-audit update`
-# needs network access to fetch it. When the update cannot run
-# (offline), warn and skip so a fresh clone passes check-all.sh out of
-# the box. Tighten by replacing the warning block with 'exit 1' once
-# network access is guaranteed everywhere (including CI).
-if bundle exec bundler-audit update >/dev/null 2>&1; then
-    bundle exec bundler-audit check || \
-        { echo "✗ Vulnerable gems found" >&2; exit 1; }
-    echo "✓ No vulnerable gems reported"
-else
-    echo "⚠ Could not update the ruby-advisory-db" >&2
-    echo "⚠ (bundler-audit needs network access to fetch it)" >&2
-    echo "⚠ - skipping the dependency CVE scan" >&2
-fi
+# The advisory database comes from the network. Without it nothing was
+# checked, so that is a failure here exactly as it is in CI.
+bundle exec bundler-audit check --update ||
+    { echo "✗ Vulnerable gems found, or the database was unreachable" >&2; exit 1; }
 
 echo "✓ Security checks passed"
 exit 0
@@ -6559,7 +6788,7 @@ cmd_view() {{
         local status conclusion workflow branch
         local jq_tsv='[.workflowName, .headBranch,'
         jq_tsv+=' .status, (.conclusion // "—")] | @tsv'
-        read -r workflow branch status conclusion < <(
+        IFS=$'\\t' read -r workflow branch status conclusion < <(
             echo "$run_json" | jq -r "$jq_tsv"
         )
 
@@ -6769,12 +6998,12 @@ cmd_status() {{
             body="$(echo "$pr_json" | jq -r ".comments[$i].body")"
 
             # Check for verdict patterns
-            if grep -qE '✅\\s*LGTM|Verdict:.*LGTM' <<<"$body"; then
+            if grep -qE '✅\\s*LGTM|Verdict:.*LGTM' <<< "$body"; then
                 review_status="LGTM"
                 review_pass=true
                 break
             elif grep -qE '🔄\\s*CHANGES_REQUESTED|Verdict:.*CHANGES_REQUESTED' \\
-                <<<"$body"; then
+                <<< "$body"; then
                 review_status="CHANGES_REQUESTED"
 
                 # Extract problems section
@@ -6785,7 +7014,7 @@ cmd_status() {{
                     review_issues="$(echo "$body" | grep '🔴' || true)"
                 fi
                 break
-            elif grep -qE '💬\\s*COMMENTS|Verdict:.*COMMENTS' <<<"$body"; then
+            elif grep -qE '💬\\s*COMMENTS|Verdict:.*COMMENTS' <<< "$body"; then
                 review_status="COMMENTS"
                 review_pass=true
                 break
@@ -6951,6 +7180,7 @@ esac
             OSError: If script cannot be written or made executable
         """
         script_path = self.output_dir / filename
+        content = self._resolve_project_root(content)
 
         if self._file_writer is not None:
             self._file_writer.write_script(script_path, content)
@@ -6966,6 +7196,26 @@ esac
         make_executable(script_path)
 
         return script_path
+
+    def _resolve_project_root(self, content: str) -> str:
+        """Point ``PROJECT_ROOT`` at the real root for nested script folders.
+
+        Multi-language projects keep their gates in ``scripts/<language>/``,
+        where the parent of the script's folder is ``scripts/`` and not the
+        project root.
+
+        Args:
+            content: Script content using the ``scripts/`` layout.
+
+        Returns:
+            The content, adjusted when the scripts are nested deeper.
+        """
+        if self.output_dir.parent.parent != self.project_root:
+            return content
+        return content.replace(
+            'PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"',
+            'PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"',
+        )
 
     def _write_python_file(self, filename: str, content: str) -> Path:
         """Write a Python file and make it executable.

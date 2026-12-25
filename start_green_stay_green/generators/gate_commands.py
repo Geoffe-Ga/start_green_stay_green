@@ -66,8 +66,7 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
     "python": {
         "format.sh": GateDoc("isort . && black ."),
         "lint.sh": GateDoc(
-            f"ruff check . && pylint {_PACKAGE_PLACEHOLDER}/ tests/"
-            f" && vulture {_PACKAGE_PLACEHOLDER}/ --min-confidence 80"
+            f"ruff check . && pylint {_PACKAGE_PLACEHOLDER}/ tests/ && vulture"
         ),
         "test.sh": GateDoc("pytest tests/"),
         "typecheck.sh": GateDoc(f"mypy {_PACKAGE_PLACEHOLDER}/ tests/"),
@@ -75,7 +74,11 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
             f"pytest --cov={_PACKAGE_PLACEHOLDER} --cov-branch"
             " --cov-report=term-missing --cov-fail-under=90 tests/"
         ),
-        "security.sh": GateDoc(f"bandit -r {_PACKAGE_PLACEHOLDER}/ && pip-audit"),
+        "security.sh": GateDoc(
+            f"bandit -c pyproject.toml -r {_PACKAGE_PLACEHOLDER}/"
+            " && pip-audit -r requirements.txt -r requirements-dev.txt"
+        ),
+        "build.sh": GateDoc("python -m build --wheel --no-isolation"),
         "complexity.sh": GateDoc(
             f"radon cc -a {_PACKAGE_PLACEHOLDER}/ && xenon --max-absolute B"
             f" --max-modules A --max-average A {_PACKAGE_PLACEHOLDER}/"
@@ -83,13 +86,12 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
         "mutation.sh": GateDoc("mutmut run"),
     },
     "typescript": {
-        "format.sh": GateDoc(
-            'npx prettier --check "src/**/*.{ts,tsx}"'
-            ' "tests/**/*.{ts,tsx}" "*.{js,json}"'
-        ),
+        "format.sh": GateDoc("npx prettier --check ."),
         "lint.sh": GateDoc("npx eslint ."),
-        "test.sh": GateDoc("npx jest"),
+        "test.sh": GateDoc("npx jest --coverage"),
         "typecheck.sh": GateDoc("npx tsc --noEmit"),
+        "build.sh": GateDoc("npx tsc -p tsconfig.build.json"),
+        "security.sh": GateDoc("npm audit"),
         "mutation.sh": GateDoc(
             "npx stryker run",
             note="the 80% break threshold lives in stryker.conf.json",

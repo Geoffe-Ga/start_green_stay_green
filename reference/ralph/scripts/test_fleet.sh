@@ -106,7 +106,7 @@ fi
 rc=0
 run sync 101 >/dev/null 2>&1 || rc=$?
 check "conflicting sync exits 3" "3" "$rc"
-if (cd "$DIR" && git status --porcelain=v1 2>/dev/null | grep -qE '^(UU|AA|DD)'); then
+if grep -qE '^(UU|AA|DD)' <<<"$(git -C "$DIR" status --porcelain=v1 2>/dev/null)"; then
   bad "worktree left mid-merge"
 else
   ok "worktree left clean after aborted merge"

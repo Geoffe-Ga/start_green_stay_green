@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import difflib
 from enum import Enum
+import os
 from typing import TYPE_CHECKING
 
 from rich.console import Console
@@ -290,7 +291,10 @@ class FileWriter:
             target_file = target / relative
 
             content = source_file.read_text(encoding="utf-8")
-            self.write_file(target_file, content)
+            if os.access(source_file, os.X_OK):
+                self.write_script(target_file, content)
+            else:
+                self.write_file(target_file, content)
 
     def _dir_has_files(self, directory: Path) -> bool:
         """Check if a directory exists and contains entries.

@@ -5,13 +5,16 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  # Weekly, so a new CVE or a decaying test suite shows up without a push
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push to the same pull request replaces the run in progress.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,63 +23,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        # The oldest and newest versions the app supports.
-        python-version: ["3.11", "3.13"]
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-          cache: 'pip'
+          cache: pip
           cache-dependency-path: |
             requirements.txt
             requirements-dev.txt
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt -r requirements-dev.txt
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
 
-      # The same script a person runs before a push, so the two can't drift.
-      # Add a check to the script, not here.
-      - name: Run every check
+      # The same two commands you run locally. Add a check to one of them,
+      # not here, and it runs in both places.
+      - name: Run every quality gate
         run: ./scripts/check-all.sh
 
-      - name: Run mutation testing (on main branch only)
-        if: github.ref == 'refs/heads/main'
-        run: ./scripts/mutation.sh
-
-  build:
-    name: Build and Install
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Build package
-        run: |
-          pip install build
-          python -m build
-
-      - name: Install package
-        run: |
-          pip install dist/*.whl
-
-      # From outside the checkout, so this imports the installed wheel and
-      # not the source folder.
-      - name: Verify installation
-        run: |
-          cd "$RUNNER_TEMP"
-          python -c "import <<% package_name %>>; print(<<% package_name %>>.__version__)"
+      - name: Run pre-commit hooks
+        run: pre-commit run --all-files --show-diff-on-failure

@@ -28,7 +28,7 @@ Start Green Stay Green is a meta-tool that scaffolds new software projects with 
 When you run `green init`, you get:
 
 - **CI/CD Pipeline**: GitHub Actions with comprehensive quality checks
-- **Pre-commit Hooks**: 32 quality hooks including format, lint, type, security, tests
+- **Pre-commit Hooks**: Quality hooks including format, lint, type, security, tests
 - **Quality Scripts**: `check-all.sh`, `test.sh`, `lint.sh`, `mutation.sh`, etc.
 - **AI Subagents**: Claude Code profiles for specialized development tasks
 - **GitHub Skills**: Custom slash commands for AI-assisted workflows
@@ -752,7 +752,7 @@ the full C# toolchain table.
 
 ```bash
 # Prerequisites: Ruby 3.3+ and Bundler - every quality gem (RSpec,
-# SimpleCov, RuboCop, bundler-audit, Packwerk) is pinned in the
+# SimpleCov, RuboCop, bundler-audit) is pinned in the
 # generated Gemfile, so bundle install provisions the whole toolchain
 # (Debian/Ubuntu: apt-get install ruby-full):
 brew install ruby

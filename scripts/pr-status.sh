@@ -315,11 +315,11 @@ cmd_status() {
             body="$(echo "$pr_json" | jq -r ".comments[$i].body")"
 
             # Check for verdict patterns
-            if echo "$body" | grep -qE '✅\s*LGTM|Verdict:.*LGTM'; then
+            if grep -qE '✅\s*LGTM|Verdict:.*LGTM' <<< "$body"; then
                 review_status="LGTM"
                 review_pass=true
                 break
-            elif echo "$body" | grep -qE '🔄\s*CHANGES_REQUESTED|Verdict:.*CHANGES_REQUESTED'; then
+            elif grep -qE '🔄\s*CHANGES_REQUESTED|Verdict:.*CHANGES_REQUESTED' <<< "$body"; then
                 review_status="CHANGES_REQUESTED"
 
                 # Extract problems section
@@ -329,7 +329,7 @@ cmd_status() {
                     review_issues="$(echo "$body" | grep '🔴' || true)"
                 fi
                 break
-            elif echo "$body" | grep -qE '💬\s*COMMENTS|Verdict:.*COMMENTS'; then
+            elif grep -qE '💬\s*COMMENTS|Verdict:.*COMMENTS' <<< "$body"; then
                 review_status="COMMENTS"
                 review_pass=true
                 break

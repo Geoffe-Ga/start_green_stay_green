@@ -26,6 +26,7 @@ repository's own Windows CI executes these tests.
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -214,6 +215,16 @@ class TestOptInWindowsJobStructure:
         workflow = generator.generate_workflow(windows_ci=True)
         assert workflow.is_valid
         assert workflow.error_message is None
+
+    @pytest.mark.parametrize("language", WINDOWS_CI_LANGUAGES)
+    def test_leg_uses_the_linux_job_s_action_versions(self, language: str) -> None:
+        """An action both jobs use has the version the Linux job pins."""
+        pinned = re.compile(r"uses: ([\w./-]+@\S+)")
+        linux = set(pinned.findall(_generate_content(language, windows_ci=False)))
+        merged = set(pinned.findall(_generate_content(language, windows_ci=True)))
+        linux_names = {action.partition("@")[0] for action in linux}
+        added = {action.partition("@")[0] for action in merged - linux}
+        assert not added & linux_names
 
     @pytest.mark.parametrize("language", WINDOWS_CI_LANGUAGES)
     def test_job_runs_on_windows_latest(self, language: str) -> None:

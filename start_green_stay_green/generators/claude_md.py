@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from start_green_stay_green.ai.prompts.manager import get_default_manager
 from start_green_stay_green.utils.assets import ASSET_ROOT
+from start_green_stay_green.utils.naming import package_identifier
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -245,7 +246,7 @@ class ClaudeMdGenerator:
         project_name = str(project_config.get("project_name", "your-project"))
         return {
             "{{PROJECT_NAME}}": project_name,
-            "{{PACKAGE_NAME}}": project_name.replace("-", "_"),
+            "{{PACKAGE_NAME}}": package_identifier(project_name),
             "{{LANGUAGE}}": str(project_config.get("language", "python")),
             "{{SCRIPTS}}": "\n".join(f"- {s}" for s in scripts),
             "{{SKILLS}}": "\n".join(f"- {s}" for s in skills),
