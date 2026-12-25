@@ -31,6 +31,7 @@ from start_green_stay_green.utils.licensing import NO_LICENSE
 from start_green_stay_green.utils.licensing import ProjectLicense
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
+from start_green_stay_green.utils.rust import LIZARD_VERSION
 from start_green_stay_green.utils.swift import swift_module_name
 from start_green_stay_green.utils.swift import swift_type_name
 
@@ -673,6 +674,7 @@ This project was generated with maximum quality standards from day one, includin
 
 - ✅ Comprehensive testing infrastructure (cargo test with 90%+ coverage requirement)
 - ✅ Code quality tools (clippy, rustfmt)
+- ✅ Complexity gate (lizard, cyclomatic complexity ≤10 in `./scripts/lint.sh`)
 - ✅ Security scanning (cargo audit)
 - ✅ Memory safety (Rust's ownership system)
 - ✅ Pre-commit hooks (quality checks)
@@ -690,6 +692,7 @@ cd {self.config.project_name}
 rustup toolchain install
 cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}
 cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}
+pipx install lizard=={LIZARD_VERSION}
 
 # Install pre-commit hooks
 pre-commit install
@@ -739,6 +742,7 @@ This project includes:
 
 - **cargo test**: Built-in testing framework with 90%+ coverage requirement
 - **clippy**: Rust linter for catching common mistakes
+- **lizard**: Cyclomatic complexity ≤10 gate (`./scripts/lint.sh`)
 - **rustfmt**: Official Rust code formatter
 - **cargo audit**: Security vulnerability scanner
 - **cargo-llvm-cov**: Code coverage tool

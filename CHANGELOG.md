@@ -16,9 +16,13 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 - **One contract for every language.** `tests/language_contract/` checks that
   a new project in each of the ten languages has one check script, versions
   that stay put, an app folder of its own and jobs that end within 15 minutes.
-  The First Run workflow also plants flaws in new Python and TypeScript
-  projects, one for each check, and fails when a check misses its flaw
-  (Geoffe-Ga/app-goblin#215).
+  The First Run workflow also plants flaws in new Python, TypeScript, Go, Rust
+  and Ruby projects, one for each check, and fails when a check misses its flaw
+  (Geoffe-Ga/app-goblin#215, #217, #219 and #225).
+
+- **New Rust projects stop at 10 paths through a function**, like the other
+  nine languages. `lint.sh` runs Lizard after Clippy, so it's one more tool to
+  install: `pipx install lizard==1.23.0` (#720).
 
 ### Changed
 

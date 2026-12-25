@@ -39,6 +39,9 @@ jobs:
         with:
           tool: cargo-llvm-cov@0.9.4,cargo-audit@0.23.0
 
+      - name: Install the complexity tool
+        run: pipx install "lizard==1.23.0"
+
       - name: Run every quality gate
         run: ./scripts/check-all.sh
 

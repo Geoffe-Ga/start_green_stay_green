@@ -147,6 +147,7 @@ COMPLEXITY_LIMITS: Final = {
     "python": ("scripts/complexity.sh", "xenon --max-absolute B "),
     "typescript": ("eslint.config.mjs", 'complexity: ["error", 10]'),
     "go": (".golangci.yml", "min-complexity: 10\n"),
+    "rust": ("scripts/lint.sh", "MAX_CCN=10\n"),
     "java": ("pmd-ruleset.xml", '"methodReportLevel" value="11"'),
     "csharp": ("CodeMetricsConfig.txt", "CA1502: 10\n"),
     "ruby": (".rubocop.yml", "CyclomaticComplexity:\n  Max: 10\n"),

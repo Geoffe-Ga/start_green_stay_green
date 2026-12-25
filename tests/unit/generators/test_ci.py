@@ -28,6 +28,7 @@ from start_green_stay_green.generators.ci import LANGUAGE_CONFIGS
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
 from start_green_stay_green.utils.rust import CARGO_MUTANTS_VERSION
+from start_green_stay_green.utils.rust import LIZARD_VERSION
 
 
 class TestCIWorkflowDataClass:
@@ -1681,6 +1682,16 @@ class TestCompiledLanguageReferenceTemplates:
             ),
             f"cargo-mutants@{CARGO_MUTANTS_VERSION}",
         }
+
+    def test_rust_and_cpp_measure_complexity_with_one_version(self) -> None:
+        """The number means the same in both, and the script names it too."""
+        runs = [
+            step.get("run") for step in self._parse("rust")["jobs"]["quality"]["steps"]
+        ]
+        cpp = self._parse("cpp")["jobs"]["quality"]["env"]
+
+        assert f'pipx install "lizard=={LIZARD_VERSION}"' in runs
+        assert cpp["LIZARD_VERSION"] == LIZARD_VERSION
 
     def test_swift_jobs_run_on_macos(self) -> None:
         """SwiftUI ships only in Apple's SDKs."""

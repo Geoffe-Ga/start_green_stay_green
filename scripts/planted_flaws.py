@@ -218,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         return 0 if check_flaws(Path.cwd(), read_flaws(language)) else 1
-    except (PlantError, OSError) as error:
+    except (PlantError, OSError, subprocess.CalledProcessError) as error:
         emit(f"FAILED: {error}")
         return 1
 

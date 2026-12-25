@@ -459,7 +459,7 @@ LANGUAGE_TOOLS: dict[str, dict[str, str]] = {
     "rust": {
         "coverage": "cargo-llvm-cov",
         "mutation": "cargo-mutants",
-        "complexity": "cargo-clippy",
+        "complexity": "lizard (CCN)",
         "documentation": "rustdoc",
         "security": "cargo-audit",
         "dependency_check": "cargo-outdated",

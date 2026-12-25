@@ -112,7 +112,8 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
         "build.sh": GateDoc("cargo build --locked --release"),
         "format.sh": GateDoc("cargo fmt --all -- --check"),
         "lint.sh": GateDoc(
-            "cargo clippy --locked --all-targets --all-features -- -D warnings"
+            "cargo clippy --locked --all-targets --all-features -- -D warnings",
+            note="plus lizard's complexity limit; see the script",
         ),
         "test.sh": GateDoc("cargo llvm-cov --locked --fail-under-lines 90"),
         "security.sh": GateDoc("cargo audit"),
