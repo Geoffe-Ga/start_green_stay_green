@@ -51,9 +51,5 @@ CONTRACT: Final = {
     "cpp": Terms("src", ("conanfile.txt",)),
 }
 
-# Languages whose flaws aren't written yet. Take a language out when you add
-# its tests/languages/<language>/flaws.py.
-WITHOUT_FLAWS: Final = frozenset({"java", "csharp", "swift", "kotlin", "cpp"})
-
 # The longest that any job of a first push may take.
 MAX_MINUTES: Final = 15

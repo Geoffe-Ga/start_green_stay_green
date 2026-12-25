@@ -739,6 +739,8 @@ Wear OS app</description>
                 <artifactId>maven-pmd-plugin</artifactId>
                 <version>{PMD_PLUGIN_VERSION}</version>
                 <configuration>
+                    <!-- Name each violation, not only how many there are. -->
+                    <printFailingErrors>true</printFailingErrors>
                     <rulesets>
                         <!-- PMD's bundled baseline rules. The leading
                              slash is the path inside the pmd-java jar. -->

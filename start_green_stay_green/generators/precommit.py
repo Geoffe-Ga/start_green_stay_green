@@ -408,8 +408,9 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                         "id": "checkstyle",
                         "name": "Checkstyle (mvn)",
                         # Reads the google_checks configLocation pinned
-                        # in pom.xml.
-                        "entry": "mvn -q checkstyle:check",
+                        # in pom.xml. No -q, here or for PMD: it hides
+                        # which line breaks which rule.
+                        "entry": "mvn -ntp checkstyle:check",
                         "language": "system",
                         "types": ["java"],
                         "pass_filenames": False,  # nosec B105  # Boolean config, not password
@@ -421,7 +422,7 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                         # defaults plus the pmd-ruleset.xml companion
                         # (cyclomatic complexity <=10 gate) that
                         # scripts/lint.sh shares.
-                        "entry": "mvn -q pmd:check",
+                        "entry": "mvn -ntp pmd:check",
                         "language": "system",
                         "types": ["java"],
                         "pass_filenames": False,  # nosec B105  # Boolean config, not password

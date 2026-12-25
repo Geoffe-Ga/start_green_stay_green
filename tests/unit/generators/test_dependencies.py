@@ -931,6 +931,8 @@ class TestJavaDependencies:
             assert "<configLocation>google_checks.xml</configLocation>" in content
             assert "<artifactId>maven-pmd-plugin</artifactId>" in content
             assert f"<version>{PMD_PLUGIN_VERSION}</version>" in content
+            # Off by default, and then PMD only counts what it found.
+            assert "<printFailingErrors>true</printFailingErrors>" in content
             assert "<artifactId>spotbugs-maven-plugin</artifactId>" in content
             assert f"<version>{SPOTBUGS_PLUGIN_VERSION}</version>" in content
 
