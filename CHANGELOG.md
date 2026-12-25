@@ -11,40 +11,6 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
-### Added
-
-- **A Python backend and a TypeScript frontend in one repository.**
-  `green init -l python:backend -l typescript:frontend` puts a whole project
-  in each folder. `./scripts/check-all.sh` at the top checks both and names
-  the side that failed, and CI runs the sides at the same time. The first-run
-  check covers it whenever it covers both languages
-  (Geoffe-Ga/app-goblin#75).
-
-### Changed
-
-- **The first-run check covers every script in a new Python project.** It
-  also runs the ones CI never calls: `fix-all.sh`, `coverage.sh`,
-  `mutation.sh`, `analyze_mutations.py` and `pr-status.sh`
-  (Geoffe-Ga/app-goblin#73).
-- **A repository with a folder per language checks itself faster.**
-  `./scripts/check-all.sh` runs the folders at the same time, shows each one's
-  output in one piece and says how long it took. CI keeps the pre-commit tools
-  between runs. The generated README says how long each job takes on GitHub's
-  free machines, with the date it was measured (Geoffe-Ga/app-goblin#76).
-
-### Fixed
-
-- **Every command in a new TypeScript project's README works.** `npm start`,
-  `npm run lint:fix` and `npm run test:watch` were named there but missing
-  from `package.json`. The README now also starts with
-  `./scripts/check-all.sh`, the one command CI runs
-  (Geoffe-Ga/app-goblin#74).
-- **No project claims a license it has no file for.** Every generated
-  README, and the Python, TypeScript and Rust manifests, said MIT with no
-  LICENSE file. Now `green init --license mit` or `apache-2.0` writes the
-  file and names it everywhere, and without a choice the README says there
-  is no license yet (Geoffe-Ga/app-goblin#72).
-
 ## [1.1.0] — 2026-12-25
 
 The first version on PyPI: `pipx install start-green-stay-green`.
@@ -155,6 +121,13 @@ Changed entry says otherwise, it describes what 1.1.0 generates.
   verifies a pipx install, and publishes to PyPI with Trusted Publishing,
   so no token is stored.
 
+- **A Python backend and a TypeScript frontend in one repository.**
+  `green init -l python:backend -l typescript:frontend` puts a whole project
+  in each folder. `./scripts/check-all.sh` at the top checks both and names
+  the side that failed, and CI runs the sides at the same time. The first-run
+  check covers it whenever it covers both languages
+  (Geoffe-Ga/app-goblin#75).
+
 ### Changed
 
 - **New Go, Rust and Swift projects are green on their first run.** CI
@@ -218,6 +191,12 @@ Changed entry says otherwise, it describes what 1.1.0 generates.
     first and from Central itself second. Central answers "429 Too Many
     Requests" to GitHub's shared runners, which could fail a first run.
 
+- **A repository with a folder per language checks itself faster.**
+  `./scripts/check-all.sh` runs the folders at the same time, shows each one's
+  output in one piece and says how long it took. CI keeps the pre-commit tools
+  between runs. The generated README says how long each job takes on GitHub's
+  free machines, with the date it was measured (Geoffe-Ga/app-goblin#76).
+
 ### Fixed
 
 - `green version` reads the package's version instead of its own copy,
@@ -267,6 +246,17 @@ Changed entry says otherwise, it describes what 1.1.0 generates.
   When a Swift project also has Java or Kotlin, its Mac job takes a pinned
   Microsoft JDK and refuses one whose signature doesn't check out.
 
+- **Every command in a new TypeScript project's README works.** `npm start`,
+  `npm run lint:fix` and `npm run test:watch` were named there but missing
+  from `package.json`. The README now also starts with
+  `./scripts/check-all.sh`, the one command CI runs
+  (Geoffe-Ga/app-goblin#74).
+- **No project claims a license it has no file for.** Every generated
+  README, and the Python, TypeScript and Rust manifests, said MIT with no
+  LICENSE file. Now `green init --license mit` or `apache-2.0` writes the
+  file and names it everywhere, and without a choice the README says there
+  is no license yet (Geoffe-Ga/app-goblin#72).
+
 ### Internal
 
 - **`scripts/first_run.py`** generates a project, makes its first commit
@@ -274,6 +264,11 @@ Changed entry says otherwise, it describes what 1.1.0 generates.
   `.github/workflows/first-run.yml` does the same on GitHub's own runners
   for every supported language and four two-language projects, on each
   pull request that can change a generated project and once a week.
+
+- **The first-run check covers every script in a new Python project.** It
+  also runs the ones CI never calls: `fix-all.sh`, `coverage.sh`,
+  `mutation.sh`, `analyze_mutations.py` and `pr-status.sh`
+  (Geoffe-Ga/app-goblin#73).
 
 ## 1.0.0 — 2026-05-10
 
