@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-25T02:10:50.749915+00:00",
+  "timestamp": "2026-12-25T02:22:03.081825+00:00",
   "project": "start-green-stay-green",
   "thresholds": {
     "coverage": 90,
@@ -13,13 +13,13 @@
     "type_errors": 0
   },
   "metrics": {
-    "coverage": 97.43,
+    "coverage": 97.45,
     "coverage_status": "pass",
-    "branch_coverage": 94.76,
+    "branch_coverage": 94.77,
     "branch_coverage_status": "pass",
-    "complexity_avg": 2.1417666303162486,
+    "complexity_avg": 2.140217391304348,
     "complexity_status": "pass",
-    "maintainability_avg": 72.41,
+    "maintainability_avg": 72.29,
     "maintainability_status": "pass",
     "docs_coverage": 100.0,
     "docs_status": "pass",
@@ -31,8 +31,8 @@
     "lint_status": "pass",
     "type_errors": 0,
     "typecheck_status": "pass",
-    "tests_total": 4134,
-    "tests_passed": 4134,
+    "tests_total": 4211,
+    "tests_passed": 4211,
     "tests_failed": 0,
     "tests_skipped": 0,
     "tests_status": "pass",
@@ -43,11 +43,11 @@
       "status": "passing"
     },
     "ci_status": {
-      "total_jobs": 1,
-      "passing_jobs": 1,
-      "percentage": 100.0,
-      "status": "passing",
-      "run_url": "https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/51706808723"
+      "total_jobs": 0,
+      "passing_jobs": 0,
+      "percentage": 0.0,
+      "status": "unknown",
+      "run_url": "https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/51708427978"
     }
   }
 }
