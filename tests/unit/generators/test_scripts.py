@@ -1190,8 +1190,8 @@ class TestScriptsGeneratorJavaGeneration:
             scripts = self._generate(tmpdir)
 
             content = scripts["lint.sh"].read_text()
-            assert "mvn -q checkstyle:check" in content
-            assert "mvn -q pmd:check" in content
+            assert "mvn -ntp checkstyle:check" in content
+            assert "mvn -ntp pmd:check" in content
 
     def test_java_lint_script_requires_maven(self) -> None:
         """lint.sh fails with install instructions when mvn is absent."""

@@ -105,7 +105,7 @@ class TestGateDocsTable:
                 "gradle detekt",
             ),
             ("java", "test.sh", "mvn test"),
-            ("java", "lint.sh", "mvn -q checkstyle:check && mvn -q pmd:check"),
+            ("java", "lint.sh", "mvn checkstyle:check && mvn pmd:check"),
             ("csharp", "test.sh", "dotnet test"),
             ("csharp", "lint.sh", "dotnet build --nologo"),
             ("ruby", "test.sh", "bundle exec rspec"),

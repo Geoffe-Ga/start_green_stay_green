@@ -53,7 +53,7 @@ CONTRACT: Final = {
 
 # Languages whose flaws aren't written yet. Take a language out when you add
 # its tests/languages/<language>/flaws.py.
-WITHOUT_FLAWS: Final = frozenset({"java", "csharp", "swift", "kotlin", "cpp"})
+WITHOUT_FLAWS: Final = frozenset({"swift", "kotlin"})
 
 # The longest that any job of a first push may take.
 MAX_MINUTES: Final = 15

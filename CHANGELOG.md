@@ -16,13 +16,20 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 - **One contract for every language.** `tests/language_contract/` checks that
   a new project in each of the ten languages has one check script, versions
   that stay put, an app folder of its own and jobs that end within 15 minutes.
-  The First Run workflow also plants flaws in new Python, TypeScript, Go, Rust
-  and Ruby projects, one for each check, and fails when a check misses its flaw
-  (Geoffe-Ga/app-goblin#215, #217, #219 and #225).
+  The First Run workflow also plants flaws in a new project of each language
+  but Swift and Kotlin, one for each check, and fails when a check misses its
+  flaw (Geoffe-Ga/app-goblin#215, #217, #219, #221, #223, #225 and #231).
 
 - **New Rust projects stop at 10 paths through a function**, like the other
   nine languages. `lint.sh` runs Lizard after Clippy, so it's one more tool to
   install: `pipx install lizard==1.23.0` (#720).
+
+### Fixed
+
+- **A new Java project's linters say what's wrong.** `lint.sh` and the
+  pre-commit hooks ran Checkstyle and PMD in Maven's quiet mode, which prints
+  how many violations there are but not where. Now each one is listed with its
+  file, line and rule (Geoffe-Ga/app-goblin#221).
 
 ### Changed
 

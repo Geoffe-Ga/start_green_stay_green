@@ -199,7 +199,8 @@ class TestPlantedFlaws:
         """The checks of the code's form and content have to look there."""
         for flaw in _flaws(language):
             if flaw.check in {"format.sh", "lint.sh"}:
-                assert all(name.startswith(f"{terms.app}/") for name in flaw.files)
+                names = [*flaw.files, *flaw.edits]
+                assert all(name.startswith(f"{terms.app}/") for name in names)
 
 
 def test_every_job_ends_within_15_minutes(project: Path) -> None:

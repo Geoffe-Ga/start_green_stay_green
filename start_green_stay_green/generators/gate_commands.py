@@ -164,7 +164,7 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
     },
     "java": {
         "format.sh": GateDoc("mvn -q spotless:check"),
-        "lint.sh": GateDoc("mvn -q checkstyle:check && mvn -q pmd:check"),
+        "lint.sh": GateDoc("mvn checkstyle:check && mvn pmd:check"),
         "test.sh": GateDoc("mvn test"),
         "security.sh": GateDoc(
             "mvn -q compile spotbugs:check",
