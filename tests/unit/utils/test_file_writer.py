@@ -116,6 +116,42 @@ class TestWriteFile:
         assert writer.skipped == 1
 
 
+class TestWouldSkip:
+    """The question to ask before paying for content (#654)."""
+
+    @pytest.mark.parametrize(
+        ("mode", "exists", "expected"),
+        [
+            ("default", True, True),
+            ("default", False, False),
+            ("force", True, False),
+            ("interactive", True, False),
+        ],
+    )
+    def test_matches_the_mode(
+        self, tmp_path: Path, mode: str, *, exists: bool, expected: bool
+    ) -> None:
+        """Only the default mode keeps a file, and only one that exists."""
+        target = tmp_path / "file.txt"
+        if exists:
+            target.write_text("mine", encoding="utf-8")
+
+        writer = FileWriter(
+            tmp_path, force=mode == "force", interactive=mode == "interactive"
+        )
+
+        assert writer.would_skip(target) is expected
+
+    def test_agrees_with_write_file(self, tmp_path: Path) -> None:
+        """A predicted skip is the skip that ``write_file`` then reports."""
+        target = tmp_path / "file.txt"
+        target.write_text("mine", encoding="utf-8")
+        writer = FileWriter(tmp_path)
+
+        assert writer.would_skip(target)
+        assert writer.write_file(target, "new") is WriteResult.SKIPPED
+
+
 class TestWriteScript:
     """Test FileWriter.write_script() behavior."""
 

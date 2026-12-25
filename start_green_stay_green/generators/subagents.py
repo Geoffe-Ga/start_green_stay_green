@@ -22,6 +22,7 @@ from start_green_stay_green.utils.assets import ASSET_ROOT
 DEFAULT_MAX_CONCURRENCY = 8
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from pathlib import Path
 
     from start_green_stay_green.ai.batch import ToolUseBatchRequest
@@ -156,6 +157,7 @@ class SubagentsGenerator(BaseGenerator):
         reference_dir: Path | None = None,
         dry_run: bool = False,
         max_concurrency: int = DEFAULT_MAX_CONCURRENCY,
+        agent_names: Iterable[str] | None = None,
     ) -> None:
         """Initialize SubagentsGenerator.
 
@@ -167,12 +169,18 @@ class SubagentsGenerator(BaseGenerator):
             max_concurrency: Upper bound on concurrent agent tunings.
                 ``asyncio.Semaphore`` enforces this so a slow network or
                 tight Anthropic rate limit does not produce burst-failures.
+            agent_names: The agents to tune, for a caller that would only
+                throw away the others (#654). Defaults to every agent in
+                :data:`REQUIRED_AGENTS`.
         """
         self.orchestrator = orchestrator
         self.tuner = ContentTuner(orchestrator, dry_run=dry_run)
         self.reference_dir = reference_dir or REFERENCE_AGENTS_DIR
         self.dry_run = dry_run
         self.max_concurrency = max_concurrency
+        self.agent_names = tuple(
+            REQUIRED_AGENTS if agent_names is None else agent_names
+        )
         self._validate_reference_dir()
 
     def _check_directory_exists(self) -> None:
@@ -331,7 +339,7 @@ class SubagentsGenerator(BaseGenerator):
         self,
         target_context: str,
     ) -> dict[str, SubagentGenerationResult]:
-        """Generate every required subagent concurrently.
+        """Generate every selected subagent concurrently.
 
         Each agent is tuned in its own task; ``asyncio.gather`` waits for
         all of them. A bounded ``Semaphore`` keeps the in-flight count at
@@ -343,9 +351,8 @@ class SubagentsGenerator(BaseGenerator):
 
         Returns:
             Dictionary mapping agent names to generation results, in the
-            order declared in :data:`REQUIRED_AGENTS`.
+            order of :attr:`agent_names`.
         """
-        agent_names = list(REQUIRED_AGENTS)
         semaphore = asyncio.Semaphore(self.max_concurrency)
 
         async def _run_one(name: str) -> SubagentGenerationResult:
@@ -353,17 +360,17 @@ class SubagentsGenerator(BaseGenerator):
                 return await self.generate_agent(name, target_context)
 
         results_list = await asyncio.gather(
-            *(_run_one(name) for name in agent_names),
+            *(_run_one(name) for name in self.agent_names),
         )
-        return dict(zip(agent_names, results_list, strict=True))
+        return dict(zip(self.agent_names, results_list, strict=True))
 
     def build_batch_plan(
         self,
         target_context: str,
     ) -> list[SubagentBatchEntry]:
-        """Render every required subagent as a per-call batch request.
+        """Render every selected subagent as a per-call batch request.
 
-        The Phase 5b ``green enhance --batch`` flow submits all
+        The Phase 5b ``green enhance --batch`` flow submits these
         subagents in one Anthropic Message Batches API call. This
         helper does the per-agent prep — load source content, parse
         out the YAML frontmatter, build a
@@ -377,10 +384,10 @@ class SubagentsGenerator(BaseGenerator):
 
         Returns:
             List of :class:`SubagentBatchEntry` records, in the order
-            declared in :data:`REQUIRED_AGENTS`.
+            of :attr:`agent_names`.
         """
         plan: list[SubagentBatchEntry] = []
-        for agent_name in REQUIRED_AGENTS:
+        for agent_name in self.agent_names:
             content = self._load_agent_content(agent_name)
             frontmatter, body = self._parse_frontmatter(content)
             request = self.tuner.build_batch_request(

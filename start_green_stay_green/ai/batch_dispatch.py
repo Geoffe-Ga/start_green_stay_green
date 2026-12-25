@@ -53,6 +53,7 @@ __all__ = [
     "BatchSubmitOutcome",
     "ResumeOutcome",
     "ResumeStatus",
+    "agents_in_batch",
     "resume_subagent_batch",
     "submit_subagent_batch",
 ]
@@ -201,7 +202,7 @@ async def submit_subagent_batch(
     state: EnhanceState,
     project_path: Path,
 ) -> BatchSubmitOutcome:
-    """Submit every required subagent as one Message Batches API call.
+    """Submit the generator's subagents as one Message Batches API call.
 
     Refuses to submit when an in-flight batch is already recorded —
     :meth:`EnhanceState.start_batch` raises in that case (see
@@ -571,6 +572,15 @@ def _lookup_from_state(state: EnhanceState) -> dict[str, str]:
         if agent_name is not None:
             lookup[custom_id] = agent_name
     return lookup
+
+
+def agents_in_batch(state: EnhanceState) -> tuple[str, ...]:
+    """Return the names of the agents that the in-flight batch covers.
+
+    Lets the CLI check, before it fetches anything, whether the results
+    could be saved (#654). Empty when no batch is recorded.
+    """
+    return tuple(_lookup_from_state(state).values())
 
 
 def _agent_name_from_custom_id(

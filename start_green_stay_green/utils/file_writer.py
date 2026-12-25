@@ -124,6 +124,21 @@ class FileWriter:
         """
         return self._force
 
+    def would_skip(self, file_path: Path) -> bool:
+        """Whether writing ``file_path`` would leave an existing file alone.
+
+        Lets a caller find out *before* it pays for content that
+        :meth:`write_file` would only throw away (#654). Interactive mode
+        answers ``False``, because there the user decides per file.
+
+        Args:
+            file_path: Path that would be written.
+
+        Returns:
+            True if the file exists and the current mode keeps it.
+        """
+        return not (self._force or self._interactive) and file_path.exists()
+
     def _relative_path(self, file_path: Path) -> str:
         """Get path relative to project root for display.
 

@@ -51,6 +51,7 @@ from start_green_stay_green.ai.batch_dispatch import BatchPersistenceContext
 from start_green_stay_green.ai.batch_dispatch import BatchWaitConfig
 from start_green_stay_green.ai.batch_dispatch import ResumeOutcome
 from start_green_stay_green.ai.batch_dispatch import ResumeStatus
+from start_green_stay_green.ai.batch_dispatch import agents_in_batch
 from start_green_stay_green.ai.batch_dispatch import resume_subagent_batch
 from start_green_stay_green.ai.batch_dispatch import submit_subagent_batch
 from start_green_stay_green.ai.orchestrator import AIOrchestrator
@@ -2860,13 +2861,13 @@ def _resolve_pass2_orchestrator(
         # ANTHROPIC_API_KEY first.
         if orchestrator is not None:
             console.print(
-                "[dim]--no-enhance: skipping Pass 2; run `green enhance` "
+                "[dim]--no-enhance: skipping Pass 2; run `green enhance --force` "
                 "later to add AI polish.[/dim]"
             )
         else:
             console.print(
                 "[dim]--no-enhance: no API key found; Pass 2 skipped. "
-                "Set ANTHROPIC_API_KEY before running `green enhance`.[/dim]"
+                "Set ANTHROPIC_API_KEY before running `green enhance --force`.[/dim]"
             )
         return None
 
@@ -2880,7 +2881,7 @@ def _resolve_pass2_orchestrator(
             "    2. Set ANTHROPIC_API_KEY env var (or store in keyring "
             "via the next prompt)"
         )
-        console.print("    3. Re-run: green enhance  (no need to re-init)\n")
+        console.print("    3. Run: green enhance --force  (no need to re-init)\n")
     return orchestrator
 
 
@@ -3680,6 +3681,58 @@ class _EnhanceRunOptions:
     force: bool
     file_writer: FileWriter | None
 
+    @property
+    def file_writer_for_plan(self) -> FileWriter | None:
+        """The writer whose skips would waste a paid call.
+
+        ``None`` for a dry run: its preview is what the user asked for, so
+        nothing of it counts as thrown away.
+        """
+        return None if self.dry_run else self.file_writer
+
+
+def _claude_md_outputs(project_path: Path) -> dict[str, Path]:
+    """Map the one paid output of the ``claude-md`` target to its path.
+
+    The ``.claude/docs`` files are left out: they are rendered from
+    templates, so no AI call depends on whether they exist.
+    """
+    return {"CLAUDE.md": project_path / "CLAUDE.md"}
+
+
+def _subagents_outputs(project_path: Path) -> dict[str, Path]:
+    """Map each agent of the ``subagents`` target to the file it writes."""
+    target_dir = project_path / ".claude" / "agents"
+    return {name: target_dir / f"{name}.md" for name in REQUIRED_AGENTS}
+
+
+def _kept_outputs(
+    outputs: dict[str, Path],
+    file_writer: FileWriter | None,
+) -> tuple[str, ...]:
+    """Name the outputs that the writer would leave alone, not overwrite.
+
+    The one place where ``enhance`` asks whether a paid result could be
+    saved, so the plan, the tuner and the batch can't disagree (#654).
+    """
+    if file_writer is None:
+        return ()
+    return tuple(name for name, path in outputs.items() if file_writer.would_skip(path))
+
+
+def _subagents_to_tune(
+    project_path: Path,
+    file_writer: FileWriter | None,
+) -> tuple[str, ...]:
+    """Name the agents whose tuned file would be written, not thrown away.
+
+    Every agent is a separate paid call, so a project that lacks two of
+    them pays for two (#654).
+    """
+    outputs = _subagents_outputs(project_path)
+    kept = _kept_outputs(outputs, file_writer)
+    return tuple(name for name in outputs if name not in kept)
+
 
 def _enhance_claude_md(
     project: _EnhanceProjectContext,
@@ -3730,13 +3783,22 @@ def _enhance_subagents(
     """Re-tune every subagent against the existing project.
 
     Same parallel-fan-out path as Pass 2 of init, but writes back to
-    ``<project>/.claude/agents`` instead of generating it fresh.
+    ``<project>/.claude/agents`` instead of generating it fresh. Agents
+    whose file the writer would keep are not tuned at all; a ``dry_run``
+    still previews every agent.
     """
     target_dir = project.project_path / ".claude" / "agents"
     target_dir.mkdir(parents=True, exist_ok=True)
 
     with step_timer("enhance_subagents"), console.status("Re-tuning subagents..."):
-        subagents_generator = SubagentsGenerator(orchestrator)
+        subagents_generator = SubagentsGenerator(
+            orchestrator,
+            agent_names=(
+                None
+                if dry_run
+                else _subagents_to_tune(project.project_path, file_writer)
+            ),
+        )
         target_context = (
             f"Project: {project.project_name}, "
             f"Language: {project.language}, "
@@ -3818,8 +3880,8 @@ def _resolve_enhance_metadata(
 class _EnhanceTargetSpec:
     """Per-target wiring for ``green enhance``.
 
-    Single source of truth pairing the skip message, the tune helper,
-    and the source-hash helper for one target. Holding all three in
+    Single source of truth pairing the messages, the tune helper, the
+    source-hash helper and the paid outputs of one target. Holding them in
     one record means a new target requires exactly one entry in
     :data:`_ENHANCE_DISPATCH` — there is no separate hash table to
     forget to update. Helpers are stored by *name* (not function
@@ -3827,27 +3889,33 @@ class _EnhanceTargetSpec:
     honoured at call time via ``globals()[name]``.
     """
 
+    label: str
     skip_message: str
     helper_name: str
     hash_helper_name: str
+    outputs: Callable[[Path], dict[str, Path]]
 
 
 _ENHANCE_DISPATCH: dict[str, _EnhanceTargetSpec] = {
     "claude-md": _EnhanceTargetSpec(
+        label="CLAUDE.md",
         skip_message=(
-            "[dim]CLAUDE.md unchanged since last successful tune — "
+            "[dim]CLAUDE.md unchanged since the last recorded tune — "
             "skipping (use --force to re-tune anyway).[/dim]"
         ),
         helper_name="_enhance_claude_md",
         hash_helper_name="_hash_claude_md_inputs",
+        outputs=_claude_md_outputs,
     ),
     "subagents": _EnhanceTargetSpec(
+        label="subagents",
         skip_message=(
-            "[dim]Subagents unchanged since last successful tune — "
+            "[dim]Subagents unchanged since the last recorded tune — "
             "skipping (use --force to re-tune anyway).[/dim]"
         ),
         helper_name="_enhance_subagents",
         hash_helper_name="_hash_subagents_inputs",
+        outputs=_subagents_outputs,
     ),
 }
 
@@ -3879,70 +3947,199 @@ def _assert_enhance_dispatch_intact() -> None:
 _assert_enhance_dispatch_intact()
 
 
-def _dispatch_enhance_targets(
+@dataclass(frozen=True)
+class _EnhanceTargetPlan:
+    """What this run will do with one target, settled before any AI call.
+
+    Attributes:
+        target: Target name.
+        source_hash: Hash of the inputs that drive the tune.
+        runs: ``True`` if an AI call for this target would lead to a write
+            (or to a ``--dry-run`` preview).
+        kept: Labels of the existing files that stay as they are because
+            ``--force`` was not passed.
+    """
+
+    target: str
+    source_hash: str
+    runs: bool
+    kept: tuple[str, ...] = ()
+
+
+def _plan_enhance_target(
+    target: str,
+    *,
+    project: _EnhanceProjectContext,
+    state: EnhanceState,
+    options: _EnhanceRunOptions,
+) -> _EnhanceTargetPlan:
+    """Decide what to do with one target from the files already on disk.
+
+    A target with a missing file always runs, whatever the state file says:
+    a recorded tune doesn't bring back a file that has been deleted.
+    """
+    outputs = _ENHANCE_DISPATCH[target].outputs(project.project_path)
+    kept = _kept_outputs(outputs, options.file_writer_for_plan)
+    source_hash = _compute_target_source_hash(
+        target,
+        project.project_name,
+        project.language,
+    )
+    runs = len(kept) < len(outputs)
+    up_to_date = not options.force and state.is_unchanged(target, source_hash)
+    if up_to_date and (options.dry_run or not runs):
+        return _EnhanceTargetPlan(target, source_hash, runs=False)
+    return _EnhanceTargetPlan(target, source_hash, runs=runs, kept=kept)
+
+
+def _plan_enhance(
     targets: tuple[str, ...],
+    *,
+    project: _EnhanceProjectContext,
+    state: EnhanceState,
+    options: _EnhanceRunOptions,
+) -> tuple[_EnhanceTargetPlan, ...]:
+    """Plan every selected target, without printing or calling anything."""
+    return tuple(
+        _plan_enhance_target(target, project=project, state=state, options=options)
+        for target in targets
+    )
+
+
+def _announce_enhance_plan(plan: _EnhanceTargetPlan) -> None:
+    """Say what one target leaves alone, and how to change that."""
+    spec = _ENHANCE_DISPATCH[plan.target]
+    if plan.kept:
+        names = ", ".join(plan.kept)
+        if names != spec.label:
+            names = f"{spec.label} {names}"
+        console.print(
+            f"[yellow]Kept[/yellow] the existing {names} (use --force to overwrite)."
+        )
+    elif not plan.runs:
+        console.print(spec.skip_message)
+
+
+def _announce_enhance_plans(plans: tuple[_EnhanceTargetPlan, ...]) -> None:
+    """Say what will be left alone, and end the run if that is everything.
+
+    Raises:
+        typer.Exit: When no target runs. Code 1 if existing files were in
+            the way, so a script doesn't take the run for a re-tune; code 0
+            if there was simply nothing new to do.
+    """
+    for plan in plans:
+        _announce_enhance_plan(plan)
+    if any(plan.runs for plan in plans):
+        return
+    console.print("\nNothing was re-tuned, and no AI call was made.")
+    raise typer.Exit(code=int(any(plan.kept for plan in plans)))
+
+
+def _live_batch_outputs(project_path: Path, state: EnhanceState) -> dict[str, Path]:
+    """Map the agents of a batch that can still be fetched to their files.
+
+    Empty for an expired batch, because the resume path clears that one
+    with its own message.
+    """
+    if state.batch is None or state.batch.is_potentially_expired():
+        return {}
+    in_batch = agents_in_batch(state)
+    return {
+        name: path
+        for name, path in _subagents_outputs(project_path).items()
+        if name in in_batch
+    }
+
+
+def _stop_if_batch_cannot_be_saved(
+    project_path: Path,
+    state: EnhanceState,
+    file_writer: FileWriter | None,
+) -> None:
+    """Refuse to fetch a paid batch whose results would be thrown away.
+
+    Fetching clears the record of the batch, so skipping the files at that
+    point would lose results that are already paid for (#654).
+
+    Raises:
+        typer.Exit: With code 1 if an agent file is in the way.
+    """
+    kept = _kept_outputs(_live_batch_outputs(project_path, state), file_writer)
+    if state.batch is None or not kept:
+        return
+    console.print(
+        f"[yellow]Batch {state.batch.batch_id} was not fetched:[/yellow] its "
+        f"results would replace files that already exist ({', '.join(kept)}).\n"
+        "  Add --force to save them. The batch stays available for 24 h after "
+        "it was submitted."
+    )
+    raise typer.Exit(code=1)
+
+
+def _check_before_spending(
+    plans: tuple[_EnhanceTargetPlan, ...],
+    *,
+    project_path: Path,
+    state: EnhanceState,
+    options: _EnhanceRunOptions,
+    batch: bool,
+) -> bool:
+    """End the run now if its paid results could not be saved (#654).
+
+    Runs before the API key is read. A run that picks up a batch is checked
+    against the files of that batch, any other run against its plans.
+
+    Returns:
+        ``True`` if this run picks up a batch that is already in flight.
+
+    Raises:
+        typer.Exit: If there is nothing to write.
+    """
+    resumes_batch = batch and not options.dry_run and state.has_batch()
+    if resumes_batch:
+        _stop_if_batch_cannot_be_saved(project_path, state, options.file_writer)
+    else:
+        _announce_enhance_plans(plans)
+    return resumes_batch
+
+
+def _dispatch_enhance_targets(
+    plans: tuple[_EnhanceTargetPlan, ...],
     *,
     project: _EnhanceProjectContext,
     orchestrator: AIOrchestrator,
     state: EnhanceState,
     options: _EnhanceRunOptions,
 ) -> list[str]:
-    """Drive Pass 2 across each selected target with the skip/force logic.
+    """Drive Pass 2 across each target that the plan says should run.
 
-    Each target's source hash is computed here (the hash helpers are
-    pure functions of the project name + language) and reused for both
-    the skip check and the ``mark_completed`` record.
+    A target counts as completed only when all of its files were written.
+    One that kept some of them is not at the recorded source hash, so
+    recording it would hide the ``--force`` hint from the next run (#654).
 
-    Returns the list of target names that were skipped because the
-    source hash matched a stored completion. The caller uses that to
-    decide whether the state file is worth re-writing.
+    Returns the names of the targets recorded as completed. The caller uses
+    that to decide whether the state file is worth re-writing.
     """
-    skipped: list[str] = []
-    for target in targets:
-        spec = _ENHANCE_DISPATCH[target]
-        target_hash = _compute_target_source_hash(
-            target,
-            project.project_name,
-            project.language,
-        )
-        if not options.force and state.is_unchanged(target, target_hash):
-            console.print(spec.skip_message)
-            skipped.append(target)
+    completed: list[str] = []
+    for plan in plans:
+        if not plan.runs:
             continue
         # Late-bound lookup so test ``patch("cli._enhance_claude_md")``
         # decorations are honoured.
-        helper: Callable[..., None] = globals()[spec.helper_name]
+        helper: Callable[..., None] = globals()[
+            _ENHANCE_DISPATCH[plan.target].helper_name
+        ]
         helper(
             project,
             orchestrator,
             dry_run=options.dry_run,
             file_writer=options.file_writer,
         )
-        if not options.dry_run:
-            state.mark_completed(target, target_hash, orchestrator.model)
-    return skipped
-
-
-def _persist_enhance_state(
-    project_path: Path,
-    state: EnhanceState,
-    *,
-    skipped: list[str],
-    selected_targets: tuple[str, ...],
-    dry_run: bool,
-) -> None:
-    """Save the state file unless this run wrote nothing.
-
-    A "nothing happened" run is either a ``--dry-run`` (we ran the
-    API calls but skipped the writes) or a run where every selected
-    target was skipped because its source hash matched. In both
-    cases the prior state on disk is still authoritative.
-    """
-    if dry_run:
-        return
-    if len(skipped) == len(selected_targets):
-        return
-    save_state(project_path, state)
+        if not (options.dry_run or plan.kept):
+            state.mark_completed(plan.target, plan.source_hash, orchestrator.model)
+            completed.append(plan.target)
+    return completed
 
 
 def _print_enhance_summary(*, project_name: str, dry_run: bool) -> None:
@@ -3956,31 +4153,30 @@ def _print_enhance_summary(*, project_name: str, dry_run: bool) -> None:
 def _run_enhance_pipeline(
     *,
     project: _EnhanceProjectContext,
-    selected_targets: tuple[str, ...],
+    plans: tuple[_EnhanceTargetPlan, ...],
     orchestrator: AIOrchestrator,
+    state: EnhanceState,
     options: _EnhanceRunOptions,
 ) -> None:
-    """Execute the full Pass 2 pipeline + persist state on success."""
+    """Execute the full Pass 2 pipeline + persist state on success.
+
+    The state file is written only when a target was completed. After a
+    ``--dry-run``, or a run that kept some of a target's files, the state
+    on disk is still authoritative.
+    """
     console.print(
         f"[dim]Enhancing project: {project.project_name} ({project.language})"
-        f"  →  targets: {', '.join(selected_targets)}"
+        f"  →  targets: {', '.join(plan.target for plan in plans if plan.runs)}"
         f"{'  [DRY RUN]' if options.dry_run else ''}[/dim]"
     )
-    state = load_state(project.project_path)
-    skipped = _dispatch_enhance_targets(
-        selected_targets,
+    if _dispatch_enhance_targets(
+        plans,
         project=project,
         orchestrator=orchestrator,
         state=state,
         options=options,
-    )
-    _persist_enhance_state(
-        project.project_path,
-        state,
-        skipped=skipped,
-        selected_targets=selected_targets,
-        dry_run=options.dry_run,
-    )
+    ):
+        save_state(project.project_path, state)
     _print_enhance_summary(
         project_name=project.project_name,
         dry_run=options.dry_run,
@@ -4198,6 +4394,7 @@ def _run_enhance_batch(
             project=project,
             orchestrator=orchestrator,
             state=state,
+            file_writer=file_writer,
         )
     except AIGenerationError as ai_err:
         # Unlike the ``green init`` Pass 2 flow (which downgrades AI
@@ -4214,14 +4411,18 @@ def _submit_subagent_batch_cli(
     project: _EnhanceProjectContext,
     orchestrator: AIOrchestrator,
     state: EnhanceState,
+    file_writer: FileWriter,
 ) -> None:
-    """Build the subagent batch plan, submit, and persist."""
+    """Build the batch plan for the agents to write, submit, and persist."""
     target_context = (
         f"Project: {project.project_name}, "
         f"Language: {project.language}, "
         f"Type: existing project being re-tuned via `green enhance --batch`"
     )
-    generator = SubagentsGenerator(orchestrator)
+    generator = SubagentsGenerator(
+        orchestrator,
+        agent_names=_subagents_to_tune(project.project_path, file_writer),
+    )
     outcome = run_async(
         _run_with_orchestrator_close(
             orchestrator,
@@ -4234,11 +4435,14 @@ def _submit_subagent_batch_cli(
             ),
         )
     )
+    command = "green enhance --batch --targets subagents"
+    if file_writer.is_force:
+        command += " --force"
     console.print(
         f"[green]✓[/green] Submitted batch [bold]"
         f"{outcome.submission.batch_id}[/bold] covering "
         f"{outcome.agent_count} subagent(s). Re-run "
-        f"`green enhance --batch` to fetch results, or with "
+        f"`{command}` to fetch results, or with "
         f"`--wait` to block in-process."
     )
 
@@ -4428,7 +4632,11 @@ def enhance(  # noqa: PLR0913 — top-level CLI command; matches init's pattern
         typer.Option(
             "--force",
             "-f",
-            help="Overwrite files without prompting. Off by default.",
+            help=(
+                "Overwrite the existing files, your own edits included. "
+                "Without it, only missing files are tuned: existing ones "
+                "are kept and cost nothing."
+            ),
         ),
     ] = False,
     batch: Annotated[
@@ -4472,13 +4680,19 @@ def enhance(  # noqa: PLR0913 — top-level CLI command; matches init's pattern
     skills/subagents) a way to add or refresh the AI-tuned artifacts
     without re-scaffolding the whole project.
 
+    Existing files are kept unless ``--force`` is passed, and no AI call
+    is made for a file that would be kept.
+
     Examples:
         \b
         # Re-tune everything in the current directory:
-        green enhance
+        green enhance --force
     \b
         # Re-tune only CLAUDE.md in a specific project:
-        green enhance ./my-app --targets claude-md
+        green enhance ./my-app --targets claude-md --force
+    \b
+        # Tune only the subagents that are missing:
+        green enhance --targets subagents
     \b
         # Preview the token cost without writing anything:
         green enhance --dry-run
@@ -4491,7 +4705,8 @@ def enhance(  # noqa: PLR0913 — top-level CLI command; matches init's pattern
         dry_run: Run the API calls but skip the writes.
         api_key: Optional Claude API key.
         no_interactive: Disable interactive prompts.
-        force: Overwrite files without prompting.
+        force: Overwrite existing files. Without it they are kept, and
+            only missing ones are tuned.
         batch: Submit subagent tunings via the Anthropic Message
             Batches API. Submit-then-resume two-call flow; pair
             with ``--wait`` for in-process polling. If the selected
@@ -4518,7 +4733,8 @@ def enhance(  # noqa: PLR0913 — top-level CLI command; matches init's pattern
     Raises:
         typer.Exit: If the path is invalid, project metadata cannot
             be inferred, an unknown ``--targets`` value is supplied,
-            or no API key is available.
+            no API key is available, or every file to tune already
+            exists and ``--force`` was not passed.
     """
     project_path = project_path.resolve()
     _validate_enhance_path(project_path)
@@ -4539,6 +4755,32 @@ def enhance(  # noqa: PLR0913 — top-level CLI command; matches init's pattern
     # loader, so the ``llm_provider`` / ``llm_model`` keys feed tier 3
     # of the selection precedence identically in both commands.
     config_data = _load_config_data(config)
+
+    project = _EnhanceProjectContext(
+        project_path=project_path,
+        project_name=resolved_name,
+        language=resolved_language,
+    )
+    file_writer = FileWriter(
+        project_root=project_path,
+        force=force,
+        interactive=False,
+        console=console,
+    )
+    options = _EnhanceRunOptions(
+        dry_run=dry_run,
+        force=force,
+        file_writer=file_writer,
+    )
+
+    state = load_state(project_path)
+    plans = _plan_enhance(
+        selected_targets, project=project, state=state, options=options
+    )
+    resumes_batch = _check_before_spending(
+        plans, project_path=project_path, state=state, options=options, batch=batch
+    )
+
     orchestrator = _require_enhance_orchestrator(
         api_key,
         no_interactive=no_interactive,
@@ -4547,18 +4789,6 @@ def enhance(  # noqa: PLR0913 — top-level CLI command; matches init's pattern
             model_flag=model,
             config_data=config_data,
         ),
-    )
-    file_writer = FileWriter(
-        project_root=project_path,
-        force=force,
-        interactive=False,
-        console=console,
-    )
-
-    project = _EnhanceProjectContext(
-        project_path=project_path,
-        project_name=resolved_name,
-        language=resolved_language,
     )
 
     # A False return means the provider lacks batch support and a
@@ -4572,16 +4802,15 @@ def enhance(  # noqa: PLR0913 — top-level CLI command; matches init's pattern
         wait=wait,
     ):
         return
+    if resumes_batch:
+        _announce_enhance_plans(plans)
 
     _run_enhance_pipeline(
         project=project,
-        selected_targets=selected_targets,
+        plans=plans,
         orchestrator=orchestrator,
-        options=_EnhanceRunOptions(
-            dry_run=dry_run,
-            force=force,
-            file_writer=file_writer,
-        ),
+        state=state,
+        options=options,
     )
 
 
