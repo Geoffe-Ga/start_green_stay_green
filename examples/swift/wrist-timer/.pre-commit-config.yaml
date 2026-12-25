@@ -2,10 +2,13 @@
 # Install: pre-commit install
 # Run manually: pre-commit run --all-files
 
+default_install_hook_types:
+- pre-commit
+- commit-msg
 default_language_version: {}
 repos:
 - repo: https://github.com/pre-commit/pre-commit-hooks
-  rev: v4.5.0
+  rev: v6.0.0
   hooks:
   - id: trailing-whitespace
   - id: end-of-file-fixer
@@ -26,11 +29,13 @@ repos:
     args:
     - --branch
     - main
+    stages:
+    - commit-msg
 - repo: local
   hooks:
   - id: swift-format
     name: swift-format
-    entry: swift-format format --in-place
+    entry: swift format format --in-place
     language: system
     types:
     - swift
@@ -42,15 +47,15 @@ repos:
     - swift
     pass_filenames: false
 - repo: https://github.com/gitleaks/gitleaks
-  rev: v8.18.4
+  rev: v8.30.1
   hooks:
   - id: gitleaks
 - repo: https://github.com/shellcheck-py/shellcheck-py
-  rev: v0.9.0.6
+  rev: v0.12.0.1
   hooks:
   - id: shellcheck
 - repo: https://github.com/Yelp/detect-secrets
-  rev: v1.4.0
+  rev: v1.5.0
   hooks:
   - id: detect-secrets
     args:

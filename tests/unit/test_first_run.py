@@ -36,6 +36,9 @@ ALIGNED_LANGUAGES = (
     "kotlin",
     "csharp",
     "cpp",
+    "go",
+    "rust",
+    "swift",
 )
 
 

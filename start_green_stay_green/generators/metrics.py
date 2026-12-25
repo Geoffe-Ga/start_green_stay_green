@@ -450,14 +450,14 @@ LANGUAGE_TOOLS: dict[str, dict[str, str]] = {
     },
     "go": {
         "coverage": "go test -cover",
-        "mutation": "go-mutesting",
-        "complexity": "gocyclo",
+        "mutation": "gremlins",
+        "complexity": "golangci-lint (gocyclo)",
         "documentation": "godoc",
-        "security": "gosec",
+        "security": "govulncheck + golangci-lint (gosec)",
         "dependency_check": "go list -u -m all",
     },
     "rust": {
-        "coverage": "cargo-tarpaulin",
+        "coverage": "cargo-llvm-cov",
         "mutation": "cargo-mutants",
         "complexity": "cargo-clippy",
         "documentation": "rustdoc",
@@ -469,7 +469,7 @@ LANGUAGE_TOOLS: dict[str, dict[str, str]] = {
         "mutation": "muter",
         "complexity": "swiftlint (cyclomatic_complexity)",
         "documentation": "swift-docc",
-        "security": "swiftlint + periphery",
+        "security": "osv-scanner + periphery",
         "dependency_check": "swift package update --dry-run",
     },
     "kotlin": {

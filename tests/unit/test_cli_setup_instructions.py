@@ -26,6 +26,8 @@ from start_green_stay_green.cli import _finalize_init
 from start_green_stay_green.cli import _get_setup_instructions
 from start_green_stay_green.cli import _quote_path_for_shell
 from start_green_stay_green.cli import _venv_activation_command
+from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
+from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
 
 # A PSModulePath value marks the environment as PowerShell (#284/#409).
 POWERSHELL_ENV = {"PSModulePath": "C:\\Program Files\\PowerShell\\Modules"}
@@ -387,20 +389,23 @@ class TestGetSetupInstructions:
         )
         assert "go mod download" in instructions
 
-    def test_rust_includes_cargo_build(self) -> None:
-        """Rust setup should run cargo build."""
+    def test_rust_installs_what_the_gates_need(self) -> None:
+        """Rust setup installs the pinned toolchain and both cargo tools."""
         instructions = _get_setup_instructions(
             ("rust",), Path("/home/user/rust-proj"), **POSIX_BASH
         )
-        assert "cargo build" in instructions
+        assert instructions[1:4] == [
+            "rustup toolchain install",
+            f"cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}",
+            f"cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}",
+        ]
 
-    def test_swift_includes_swift_build(self) -> None:
-        """Swift setup should resolve dependencies and build the SPM package."""
+    def test_swift_installs_what_the_gates_need(self) -> None:
+        """Swift itself comes with Xcode; the other tools come from Homebrew."""
         instructions = _get_setup_instructions(
             ("swift",), Path("/home/user/swift-proj"), **POSIX_BASH
         )
-        assert "swift package resolve" in instructions
-        assert "swift build" in instructions
+        assert "brew install swiftlint osv-scanner periphery" in instructions
 
     def test_kotlin_creates_wrapper_then_builds(self) -> None:
         """Kotlin setup should create the Gradle wrapper, then build (#356).
@@ -559,7 +564,7 @@ class TestGetSetupInstructions:
         instructions = _get_setup_instructions(
             ("rust", "go"), Path("/home/user/proj"), **POSIX_BASH
         )
-        cargo_idx = instructions.index("cargo build")
+        cargo_idx = instructions.index("rustup toolchain install")
         go_idx = instructions.index("go mod download")
         assert cargo_idx < go_idx
 

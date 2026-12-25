@@ -58,52 +58,15 @@ class TestCIMutationPosture:
     """Mutation testing runs in CI, but never for a pull request (#398).
 
     Python and TypeScript run it weekly and by hand, from a workflow of its
-    own, so it never slows or fails a push. Go and Rust still run it as a
-    main-only step in the quality job. The declined languages must not
-    grow a half-wired step.
+    own, so it never slows or fails a push. Go and Rust do the same from a
+    job of its own (tests/unit/generators/test_ci.py). The declined languages
+    must not grow a half-wired step.
     """
-
-    #: Language → command fragment its mutation step must run.
-    MUTATION_COMMANDS: ClassVar[dict[str, str]] = {
-        "go": "gremlins unleash",
-        "rust": "scripts/mutation.sh",
-    }
 
     @pytest.fixture
     def ci_dir(self, reference_dir: Path) -> Path:
         """Return path to CI directory."""
         return reference_dir / "ci"
-
-    @staticmethod
-    def _mutation_steps(workflow_path: Path) -> list[dict]:
-        """Return quality-job steps whose name mentions mutation."""
-        workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
-        steps = workflow["jobs"]["quality"]["steps"]
-        return [
-            step for step in steps if "mutation" in str(step.get("name", "")).lower()
-        ]
-
-    @pytest.mark.parametrize("language", sorted(MUTATION_COMMANDS))
-    def test_quality_job_has_one_mutation_step(
-        self, ci_dir: Path, language: str
-    ) -> None:
-        """Each implemented language has exactly one mutation step."""
-        steps = self._mutation_steps(ci_dir / f"{language}.yml")
-        assert len(steps) == 1
-
-    @pytest.mark.parametrize("language", sorted(MUTATION_COMMANDS))
-    def test_mutation_step_is_gated_to_main(self, ci_dir: Path, language: str) -> None:
-        """The step runs on main pushes only, not on pull requests."""
-        (step,) = self._mutation_steps(ci_dir / f"{language}.yml")
-        assert step["if"] == "github.ref == 'refs/heads/main'"
-
-    @pytest.mark.parametrize("language", sorted(MUTATION_COMMANDS))
-    def test_mutation_step_runs_the_language_tool(
-        self, ci_dir: Path, language: str
-    ) -> None:
-        """The step invokes the language's mutation tool."""
-        (step,) = self._mutation_steps(ci_dir / f"{language}.yml")
-        assert self.MUTATION_COMMANDS[language] in step["run"]
 
     @pytest.mark.parametrize(
         "language",

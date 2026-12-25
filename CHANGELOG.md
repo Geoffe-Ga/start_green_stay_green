@@ -16,13 +16,12 @@ Phase 6 follow-ups in progress (issues #316–#319).
 ### Added
 
 - **Swift (watchOS) language support** — `green init --language swift`
-  generates an SPM package (watchOS app scaffold, Swift 5.9/5.10/6.0)
+  generates an SPM package (watchOS app scaffold)
   with the full quality stack: swift-format + SwiftLint pre-commit hooks
   and scripts (complexity ≤10), XCTest with a ≥90% llvm-cov coverage
   gate, gitleaks/detect-secrets secret scanning, Periphery dead-code
   analysis, SwiftLint custom-rule architecture enforcement, and a
-  macOS-runner CI pipeline with a Swift version matrix plus a
-  watchOS-simulator build-and-test job. Foundation (#351), quality
+  macOS-runner CI pipeline. Foundation (#351), quality
   tooling (#352), CI pipeline (#353), tests (#354), documentation
   (#355). A real generated example lives in `examples/swift/`.
 
@@ -120,6 +119,19 @@ Phase 6 follow-ups in progress (issues #316–#319).
 
 ### Changed
 
+- **New Go, Rust and Swift projects are green on their first run.** CI
+  runs the same two commands as a local run, `./scripts/check-all.sh`
+  and `pre-commit run --all-files`, with the same pinned tools. Each
+  gate checks without changing files, a missing tool fails with its
+  install command instead of skipping, and tests must cover 90% of the
+  project's own code. Go moves to 1.27.5 with golangci-lint 2.16.0,
+  govulncheck and gremlins. Rust pins 1.101.0 with a committed
+  `Cargo.lock`, cargo-llvm-cov, cargo-audit and cargo-mutants. Swift
+  moves to tools version 6.0, builds for the watch, formats with the
+  swift-format that ships with Xcode, and scans with OSV-Scanner.
+  Go and Rust mutation testing runs weekly instead of on every push
+  to `main`.
+
 - The package is built with hatchling instead of setuptools, and its
   metadata links to this repository.
 - Sphinx is no longer a development dependency. `scripts/docs.sh` uses
@@ -170,6 +182,11 @@ Phase 6 follow-ups in progress (issues #316–#319).
 
 ### Fixed
 
+- Swift projects whose name starts with a digit or is a Swift keyword
+  compile: the app and test types get an `App` prefix (#557, #643). Rust crate
+  names get the same guard.
+- Running `green init` in a Go, Rust or Swift project that has its own
+  code no longer adds a starter test that checks the starter app.
 - **A new Python app's checks read the app's own code.** The generated CI
   aimed Bandit, Xenon, Radon and Vulture at `src/`, which the generator
   doesn't create, and Bandit and Xenon pass when a folder is missing.

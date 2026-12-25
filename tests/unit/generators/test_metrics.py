@@ -359,7 +359,7 @@ class TestLanguageTools:
         assert tools["mutation"] == "muter"
         assert tools["complexity"] == "swiftlint (cyclomatic_complexity)"
         assert tools["documentation"] == "swift-docc"
-        assert tools["security"] == "swiftlint + periphery"
+        assert tools["security"] == "osv-scanner + periphery"
 
     def test_python_tools(self) -> None:
         """Test Python tool mappings."""
@@ -775,7 +775,7 @@ class TestMetricsGeneratorToolSelection:
         generator = MetricsGenerator(None, config)
 
         assert generator._get_tool_for_language("coverage") == "go test -cover"
-        assert generator._get_tool_for_language("mutation") == "go-mutesting"
+        assert generator._get_tool_for_language("mutation") == "gremlins"
 
     def test_get_unknown_tool_returns_unknown(self) -> None:
         """Test that unknown metric type returns 'unknown'."""

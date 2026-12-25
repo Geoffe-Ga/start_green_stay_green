@@ -18,12 +18,17 @@ from start_green_stay_green.utils.cpp import TIZEN_API_VERSION
 from start_green_stay_green.utils.cpp import cpp_identifier
 from start_green_stay_green.utils.cpp import tizen_app_id
 from start_green_stay_green.utils.csharp import csharp_namespace
+from start_green_stay_green.utils.go import go_mod
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
-from start_green_stay_green.utils.naming import pascal_case
 from start_green_stay_green.utils.ruby import ruby_gemfile
 from start_green_stay_green.utils.ruby import ruby_module_name
+from start_green_stay_green.utils.rust import cargo_lock
+from start_green_stay_green.utils.rust import cargo_toml
+from start_green_stay_green.utils.rust import crate_identifier
 from start_green_stay_green.utils.swift import package_swift
+from start_green_stay_green.utils.swift import swift_module_name
+from start_green_stay_green.utils.swift import swift_type_name
 from start_green_stay_green.utils.typescript import prettier_call
 
 if TYPE_CHECKING:
@@ -496,7 +501,8 @@ scripts/
         Returns:
             Content for main.go with Hello World
         """
-        return f"""package main
+        return f"""// Command {self.config.package_name} prints a greeting.
+package main
 
 import "fmt"
 
@@ -511,10 +517,7 @@ func main() {{
         Returns:
             Content for go.mod
         """
-        return f"""module {self.config.package_name}
-
-go 1.21
-"""
+        return go_mod(self.config.package_name)
 
     def _generate_rust_structure(self) -> dict[str, Path]:
         """Generate Rust project structure.
@@ -528,28 +531,64 @@ go 1.21
         src_dir = self.output_dir / "src"
         src_dir.mkdir(parents=True, exist_ok=True)
 
-        # Generate main.rs
-        main_key = "src/main.rs"
-        files[main_key] = self._write_file(
-            src_dir / "main.rs",
-            self._rust_main_rs(),
-        )
+        files.update(self._generate_rust_sources(src_dir))
 
-        # Generate lib.rs
-        lib_key = "src/lib.rs"
-        files[lib_key] = self._write_file(
-            src_dir / "lib.rs",
-            self._rust_lib_rs(),
-        )
-
-        # Generate Cargo.toml
-        cargo_key = "Cargo.toml"
-        files[cargo_key] = self._write_file(
-            self.output_dir / "Cargo.toml",
-            self._rust_cargo_toml(),
-        )
+        # The lockfile matches the generated manifest only. A project that keeps
+        # its own Cargo.toml gets a lockfile from cargo, through the scripts.
+        manifest = self._rust_cargo_toml()
+        manifest_path = self._write_file(self.output_dir / "Cargo.toml", manifest)
+        files["Cargo.toml"] = manifest_path
+        if manifest_path.read_text(encoding="utf-8") == manifest:
+            files["Cargo.lock"] = self._write_file(
+                self.output_dir / "Cargo.lock",
+                cargo_lock(self.config.project_name),
+            )
 
         return files
+
+    def _generate_rust_sources(self, src_dir: Path) -> dict[str, Path]:
+        """Write lib.rs, and the main.rs that prints its greeting.
+
+        The two belong together. A program that keeps its own main.rs gets no
+        library, and a crate that keeps its own lib.rs gets no program.
+
+        Args:
+            src_dir: The project's ``src/`` folder.
+
+        Returns:
+            Dictionary mapping file names to file paths
+        """
+        if self._keeps_own_rust_program(src_dir / "main.rs"):
+            return {}
+        library = self._rust_lib_rs()
+        library_path = self._write_file(src_dir / "lib.rs", library)
+        files = {"src/lib.rs": library_path}
+        if library_path.read_text(encoding="utf-8") == library:
+            files["src/main.rs"] = self._write_file(
+                src_dir / "main.rs",
+                self._rust_main_rs(),
+            )
+        return files
+
+    def _keeps_own_rust_program(self, main_path: Path) -> bool:
+        """Tell whether ``main.rs`` holds a program that isn't the starter.
+
+        Args:
+            main_path: Where the program would be.
+
+        Returns:
+            False when there is no program yet, when it is the starter of this
+            or an earlier release, or when ``--force`` replaces it.
+        """
+        forced = self._file_writer is None or self._file_writer.is_force
+        if forced or not main_path.exists():
+            return False
+        program = main_path.read_text(encoding="utf-8")
+        starters = (
+            self._rust_main_rs(),
+            f"Hello from {self.config.project_name}!",
+        )
+        return not any(starter in program for starter in starters)
 
     def _rust_main_rs(self) -> str:
         """Generate Rust main.rs content.
@@ -557,8 +596,10 @@ go 1.21
         Returns:
             Content for main.rs with Hello World
         """
-        return f"""fn main() {{
-    println!("Hello from {self.config.project_name}!");
+        return f"""use {crate_identifier(self.config.project_name)}::greeting;
+
+fn main() {{
+    println!("{{}}", greeting());
 }}
 """
 
@@ -570,12 +611,10 @@ go 1.21
         """
         return f"""//! {self.config.project_name} library
 
-#[cfg(test)]
-mod tests {{
-    #[test]
-    fn it_works() {{
-        assert_eq!(2 + 2, 4);
-    }}
+/// Returns the greeting that the program prints.
+#[must_use]
+pub fn greeting() -> &'static str {{
+    "Hello from {self.config.project_name}!"
 }}
 """
 
@@ -585,13 +624,7 @@ mod tests {{
         Returns:
             Content for Cargo.toml
         """
-        return f"""[package]
-name = "{self.config.project_name}"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-"""
+        return cargo_toml(self.config.project_name)
 
     def _generate_java_structure(self) -> dict[str, Path]:
         """Generate the Java legacy Android Wear project structure (#366).
@@ -932,20 +965,21 @@ end
         files: dict[str, Path] = {}
 
         # Create Sources/{package_name} directory for the watchOS app target
-        source_dir = self.output_dir / "Sources" / self.config.package_name
+        module = swift_module_name(self.config.package_name)
+        source_dir = self.output_dir / "Sources" / module
         source_dir.mkdir(parents=True, exist_ok=True)
 
-        type_name = pascal_case(self.config.package_name)
+        type_name = swift_type_name(self.config.package_name)
 
         # Generate the SwiftUI @main App entry point
-        app_key = f"Sources/{self.config.package_name}/{type_name}App.swift"
+        app_key = f"Sources/{module}/{type_name}App.swift"
         files[app_key] = self._write_file(
             source_dir / f"{type_name}App.swift",
             self._swift_app_swift(type_name),
         )
 
         # Generate the SwiftUI ContentView
-        view_key = f"Sources/{self.config.package_name}/ContentView.swift"
+        view_key = f"Sources/{module}/ContentView.swift"
         files[view_key] = self._write_file(
             source_dir / "ContentView.swift",
             self._swift_content_view_swift(),
@@ -987,9 +1021,7 @@ end
 #endif
 struct {type_name}App: App {{
     @SceneBuilder var body: some Scene {{
-        WindowGroup {{
-            ContentView()
-        }}
+        WindowGroup(content: ContentView.init)
     }}
 }}
 """
@@ -1003,14 +1035,12 @@ struct {type_name}App: App {{
         return f"""import SwiftUI
 
 struct ContentView: View {{
+    static let greeting = "Hello from {self.config.project_name}!"
+
     var body: some View {{
-        Text("Hello from {self.config.project_name}!")
+        Text(Self.greeting)
             .padding()
     }}
-}}
-
-#Preview {{
-    ContentView()
 }}
 """
 

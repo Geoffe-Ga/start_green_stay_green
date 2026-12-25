@@ -10,7 +10,14 @@ import pytest
 from start_green_stay_green.generators.base import SUPPORTED_LANGUAGES
 from start_green_stay_green.generators.structure import StructureConfig
 from start_green_stay_green.generators.structure import StructureGenerator
+from start_green_stay_green.generators.tests_gen import (
+    TestsConfig as StarterTestsConfig,
+)
+from start_green_stay_green.generators.tests_gen import (
+    TestsGenerator as StarterTestsGenerator,
+)
 from start_green_stay_green.utils.cpp import tizen_app_id
+from start_green_stay_green.utils.file_writer import FileWriter
 from start_green_stay_green.utils.ruby import ruby_module_name
 from start_green_stay_green.utils.swift import package_swift
 
@@ -558,6 +565,90 @@ class TestMultiLanguageStructure:
             )
             assert lines[module_index - 1].startswith("#")
 
+    @pytest.mark.parametrize("own_manifest", [True, False])
+    def test_rust_lockfile_only_joins_the_generated_manifest(
+        self, tmp_path: Path, *, own_manifest: bool
+    ) -> None:
+        """A lockfile for another manifest would fail every `--locked` gate."""
+        config = StructureConfig(
+            project_name="demo", language="rust", package_name="demo"
+        )
+        writer = FileWriter(project_root=tmp_path)
+        manifest = '[package]\nname = "mine"\nversion = "2.0.0"\n'
+        if own_manifest:
+            (tmp_path / "Cargo.toml").write_text(manifest, encoding="utf-8")
+
+        StructureGenerator(tmp_path, config, file_writer=writer).generate()
+
+        assert (tmp_path / "Cargo.lock").exists() is not own_manifest
+        kept = (tmp_path / "Cargo.toml").read_text(encoding="utf-8")
+        assert (kept == manifest) is own_manifest
+
+    def test_rust_program_gains_no_starter_files(self, tmp_path: Path) -> None:
+        """The starter test would run a program that never says hello."""
+        (tmp_path / "src").mkdir()
+        program = 'fn main() {\n    println!("3 widgets");\n}\n'
+        (tmp_path / "src/main.rs").write_text(program, encoding="utf-8")
+        writer = FileWriter(project_root=tmp_path)
+        names = {"project_name": "demo", "language": "rust", "package_name": "demo"}
+
+        StructureGenerator(
+            tmp_path, StructureConfig(**names), file_writer=writer
+        ).generate()
+        StarterTestsGenerator(
+            tmp_path, StarterTestsConfig(**names), file_writer=writer
+        ).generate()
+
+        assert (tmp_path / "src/main.rs").read_text(encoding="utf-8") == program
+        assert not (tmp_path / "src/lib.rs").exists()
+        assert not (tmp_path / "tests/integration_test.rs").exists()
+
+    @pytest.mark.parametrize("force", [True, False])
+    def test_rust_starter_program_keeps_its_library_and_test(
+        self, tmp_path: Path, *, force: bool
+    ) -> None:
+        """An earlier release's starter, or --force, gets the whole set."""
+        (tmp_path / "src").mkdir()
+        program = "fn main() {}\n" if force else '// prints "Hello from demo!"\n'
+        (tmp_path / "src/main.rs").write_text(program, encoding="utf-8")
+        writer = FileWriter(project_root=tmp_path, force=force)
+        names = {"project_name": "demo", "language": "rust", "package_name": "demo"}
+
+        StructureGenerator(
+            tmp_path, StructureConfig(**names), file_writer=writer
+        ).generate()
+        StarterTestsGenerator(
+            tmp_path, StarterTestsConfig(**names), file_writer=writer
+        ).generate()
+
+        assert (tmp_path / "src/lib.rs").exists()
+        assert (tmp_path / "tests/integration_test.rs").exists()
+
+    def test_rust_library_crate_gains_no_program(self, tmp_path: Path) -> None:
+        """The generated main.rs calls a function that only our lib.rs has."""
+        config = StructureConfig(
+            project_name="demo", language="rust", package_name="demo"
+        )
+        (tmp_path / "src").mkdir()
+        (tmp_path / "src/lib.rs").write_text("// my own code\n", encoding="utf-8")
+        writer = FileWriter(project_root=tmp_path)
+
+        StructureGenerator(tmp_path, config, file_writer=writer).generate()
+
+        assert not (tmp_path / "src/main.rs").exists()
+
+    def test_rust_lockfile_returns_with_a_forced_manifest(self, tmp_path: Path) -> None:
+        """--force replaces the manifest, so the lockfile must come with it."""
+        config = StructureConfig(
+            project_name="demo", language="rust", package_name="demo"
+        )
+        (tmp_path / "Cargo.toml").write_text("[package]\n", encoding="utf-8")
+        writer = FileWriter(project_root=tmp_path, force=True)
+
+        StructureGenerator(tmp_path, config, file_writer=writer).generate()
+
+        assert 'name = "demo"' in (tmp_path / "Cargo.lock").read_text(encoding="utf-8")
+
     def test_swift_creates_package_swift(self) -> None:
         """Test Swift generates an SPM Package.swift manifest."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -602,6 +693,19 @@ class TestMultiLanguageStructure:
 
             content = files["Package.swift"].read_text()
             assert content == package_swift("test_project")
+
+    def test_swift_app_name_is_legal_for_digit_leading_names(
+        self, tmp_path: Path
+    ) -> None:
+        """A Swift type can't start with a digit, so it gains a prefix (#557)."""
+        config = StructureConfig(
+            project_name="123proj", language="swift", package_name="123proj"
+        )
+
+        files = StructureGenerator(tmp_path, config).generate()
+
+        app = files["Sources/app_123proj/App123projApp.swift"].read_text()
+        assert "struct App123projApp: App {" in app
 
     def test_swift_creates_watchos_app_entry(self) -> None:
         """Test Swift generates a SwiftUI App entry point for watchOS."""

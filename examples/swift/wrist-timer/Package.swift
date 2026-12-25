@@ -1,19 +1,18 @@
-// swift-tools-version:5.9
+// swift-tools-version:6.0
 import PackageDescription
 
 let package = Package(
     name: "WristTimer",
     platforms: [
         .watchOS(.v10),
-        // macOS minimum for the host that `swift test` builds for; the
-        // SwiftPM default (10.13) predates SwiftUI and fails to compile.
-        .macOS(.v14)
+        // `swift test` runs on the Mac, and SwiftUI needs a recent one.
+        .macOS(.v14),
     ],
     targets: [
         .target(name: "wrist_timer"),
         .testTarget(
             name: "wrist_timerTests",
             dependencies: ["wrist_timer"]
-        )
+        ),
     ]
 )

@@ -15,8 +15,8 @@ from start_green_stay_green.generators.readme import ReadmeGenerator
 EXPECTED_COMMANDS: dict[str, list[str]] = {
     "python": ["pip install", "pytest"],
     "typescript": ["npm ci", "npm test"],
-    "go": ["go build", "go test"],
-    "rust": ["cargo build", "cargo test"],
+    "go": ["go mod download", "./scripts/check-all.sh"],
+    "rust": ["rustup toolchain install", "./scripts/check-all.sh"],
     "java": ["mvn test", "mvn clean verify"],
     "csharp": ["dotnet build", "dotnet test"],
     "ruby": ["bundle install", "rspec"],
@@ -401,8 +401,8 @@ class TestSwiftReadme:
         disclosure after #353 actually started generating
         .github/workflows/ci.yml — stale ever since. Fixed alongside the
         identical C/C++ flip (#365): the README must document the real
-        pipeline (macOS runners, Swift 5.9/5.10/6.0 version matrix,
-        watchOS simulator job) and drop the planned section.
+        pipeline (check-all.sh and pre-commit on a macOS runner) and
+        drop the planned section.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             config = ReadmeConfig(
@@ -416,7 +416,6 @@ class TestSwiftReadme:
             content = files["README.md"].read_text()
             assert "Planned / coming soon" not in content
             assert ".github/workflows/ci.yml" in content
-            assert "5.9, 5.10, and 6.0" in content
             assert "macOS" in content
 
     def test_swift_readme_instructs_pre_commit_install(self) -> None:
@@ -449,7 +448,7 @@ class TestSwiftReadme:
             files = generator.generate()
 
             content = files["README.md"].read_text()
-            assert "brew install swiftlint swift-format periphery" in content
+            assert "brew install swiftlint osv-scanner periphery" in content
 
 
 class TestKotlinReadme:

@@ -100,9 +100,9 @@ class TestSwiftInitManifest:
     """Assert the generated ``Package.swift`` manifest contents."""
 
     def test_manifest_declares_swift_tools_version(self, swift_project: Path) -> None:
-        """The manifest pins swift-tools-version 5.9 on its first line."""
+        """The manifest pins swift-tools-version 6.0 on its first line."""
         first_line = (swift_project / "Package.swift").read_text().splitlines()[0]
-        assert first_line == "// swift-tools-version:5.9"
+        assert first_line == "// swift-tools-version:6.0"
 
     def test_manifest_names_package_in_pascal_case(self, swift_project: Path) -> None:
         """The package name is the PascalCase form of the project name."""
@@ -161,7 +161,7 @@ class TestSwiftInitQualityConfigs:
         config = yaml.safe_load((swift_project / ".pre-commit-config.yaml").read_text())
         hooks = {hook["id"]: hook for repo in config["repos"] for hook in repo["hooks"]}
         assert hooks["swiftlint"]["entry"] == "swiftlint lint --strict"
-        assert hooks["swift-format"]["entry"] == "swift-format format --in-place"
+        assert hooks["swift-format"]["entry"] == "swift format format --in-place"
         assert "gitleaks" in hooks
         assert "detect-secrets" in hooks
 

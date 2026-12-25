@@ -38,9 +38,8 @@ Supported languages and the honest reasons for each exclusion:
   Gradle wrapper jar is a binary ``green init`` never writes — the
   language's own CI deliberately runs ``gradle`` directly for the same
   reason — so the Git Bash gate path cannot run on a fresh checkout.
-* ``go`` runs only its test gate: the lint gate needs golangci-lint,
-  which the Linux quality job provisions through a Linux-specific
-  action; ``go test`` needs nothing beyond the Go toolchain.
+* ``go`` runs only its test gate: the lint gate would build
+  golangci-lint a second time, and its verdict is the same on Linux.
 """
 
 from __future__ import annotations
@@ -124,20 +123,18 @@ _SETUP_STEPS: dict[str, str] = {
 """,
     "go": """\
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.22"
-          cache: true
+          go-version-file: go.mod
+          cache-dependency-path: go.mod
 
       - name: Download dependencies
         run: go mod download
 """,
     "rust": """\
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
-          components: rustfmt, clippy
+        # rust-toolchain.toml names the version and the components.
+        run: rustup toolchain install
 """,
     "java": """\
       - name: Set up JDK

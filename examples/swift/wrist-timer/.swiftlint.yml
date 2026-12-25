@@ -23,6 +23,17 @@ opt_in_rules:
   # Diagnostics: fatalError without a message hides crash causes.
   - fatal_error_message
 
+# swift-format owns the layout, and it writes these two its own way.
+disabled_rules:
+  - opening_brace
+  - trailing_comma
+
+line_length: 120
+
+type_name:
+  # Type names start with the project's name, which can be long.
+  max_length: 100
+
 cyclomatic_complexity:
   warning: 10
   error: 10

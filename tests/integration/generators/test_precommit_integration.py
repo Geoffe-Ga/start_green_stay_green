@@ -289,10 +289,10 @@ class TestPreCommitGeneratorIntegration:
         parsed = yaml.safe_load(yaml_content)
 
         repos = parsed["repos"]
-        repo_urls = [repo.get("repo", "") for repo in repos]
+        hook_ids = [hook["id"] for repo in repos for hook in repo["hooks"]]
 
         # Go should have golangci-lint
-        assert any("golangci-lint" in url for url in repo_urls)
+        assert "golangci-lint" in hook_ids
 
     def test_language_specific_hooks_for_rust(self, mock_orchestrator: Mock) -> None:
         """Test Rust config has clippy and rustfmt (language-specific)."""
@@ -312,7 +312,7 @@ class TestPreCommitGeneratorIntegration:
 
         repos = parsed["repos"]
         rust_repo = next(
-            (repo for repo in repos if "pre-commit-rust" in repo.get("repo", "")),
+            (repo for repo in repos if repo.get("repo", "") == "local"),
             None,
         )
 

@@ -13,6 +13,7 @@ from start_green_stay_green.generators.precommit import LANGUAGE_CONFIGS
 from start_green_stay_green.generators.precommit import PreCommitGenerator
 from start_green_stay_green.generators.scripts import ScriptConfig
 from start_green_stay_green.generators.scripts import ScriptsGenerator
+from start_green_stay_green.utils.go import GOLANGCI_LINT_VERSION
 
 
 @pytest.fixture
@@ -229,8 +230,8 @@ class TestGenerateWithGo:
         )
         parsed = yaml.safe_load(yaml_content)
         repos = parsed["repos"]
-        repo_urls = [repo.get("repo", "") for repo in repos]
-        assert any("golangci-lint" in url for url in repo_urls)
+        hook_ids = [hook["id"] for repo in repos for hook in repo["hooks"]]
+        assert "golangci-lint" in hook_ids
 
 
 class TestGenerateWithRust:
@@ -264,11 +265,7 @@ class TestGenerateWithRust:
         repos = parsed["repos"]
         # Find the rust pre-commit repo
         rust_repo = next(
-            (
-                repo
-                for repo in repos
-                if "doublify/pre-commit-rust" in repo.get("repo", "")
-            ),
+            (repo for repo in repos if repo.get("repo", "") == "local"),
             None,
         )
         assert rust_repo is not None
@@ -291,11 +288,7 @@ class TestGenerateWithRust:
         parsed = yaml.safe_load(yaml_content)
         repos = parsed["repos"]
         rust_repo = next(
-            (
-                repo
-                for repo in repos
-                if "doublify/pre-commit-rust" in repo.get("repo", "")
-            ),
+            (repo for repo in repos if repo.get("repo", "") == "local"),
             None,
         )
         assert rust_repo is not None
@@ -1908,15 +1901,13 @@ class TestMutationKillers:
         repo = LANGUAGE_CONFIGS["go"]["hooks"][0]
         assert repo["repo"] == "https://github.com/pre-commit/pre-commit-hooks"
 
-    def test_go_golangci_lint_repo_url_exact(self) -> None:
-        """Test Go golangci-lint repo URL is exact."""
+    def test_go_hooks_run_the_golangci_lint_of_the_scripts(self) -> None:
+        """Both hooks run the release that lint.sh and format.sh run."""
         repo = LANGUAGE_CONFIGS["go"]["hooks"][1]
-        assert repo["repo"] == "https://github.com/golangci/golangci-lint"
-
-    def test_go_golangci_lint_rev_exact(self) -> None:
-        """Test Go golangci-lint rev is exact."""
-        repo = LANGUAGE_CONFIGS["go"]["hooks"][1]
-        assert repo["rev"] == "v1.55.2"
+        assert repo["repo"] == "local"
+        for hook in repo["hooks"]:
+            assert f"golangci-lint@v{GOLANGCI_LINT_VERSION} " in hook["entry"]
+            assert hook["pass_filenames"] is False
 
     def test_go_shellcheck_repo_url_exact(self) -> None:
         """Test Go shellcheck repo URL is exact."""
@@ -1928,10 +1919,10 @@ class TestMutationKillers:
         repo = LANGUAGE_CONFIGS["go"]["hooks"][3]
         assert repo["repo"] == "https://github.com/Yelp/detect-secrets"
 
-    def test_go_golangci_lint_hook_id_exact(self) -> None:
-        """Test Go golangci-lint hook ID is exact."""
+    def test_go_golangci_lint_hook_ids_exact(self) -> None:
+        """One hook formats the module and one lints it."""
         hooks = LANGUAGE_CONFIGS["go"]["hooks"][1]["hooks"]
-        assert hooks[0]["id"] == "golangci-lint"
+        assert [hook["id"] for hook in hooks] == ["golangci-lint-fmt", "golangci-lint"]
 
     def test_go_default_language_version_empty(self) -> None:
         """Test Go default_language_version is empty dict."""
@@ -1944,15 +1935,10 @@ class TestMutationKillers:
         repo = LANGUAGE_CONFIGS["rust"]["hooks"][0]
         assert repo["repo"] == "https://github.com/pre-commit/pre-commit-hooks"
 
-    def test_rust_pre_commit_rust_repo_url_exact(self) -> None:
-        """Test Rust pre-commit-rust repo URL is exact."""
+    def test_rust_toolchain_hooks_are_local(self) -> None:
+        """rustfmt and clippy run from the project's own toolchain."""
         repo = LANGUAGE_CONFIGS["rust"]["hooks"][1]
-        assert repo["repo"] == "https://github.com/doublify/pre-commit-rust"
-
-    def test_rust_pre_commit_rust_rev_exact(self) -> None:
-        """Test Rust pre-commit-rust rev is exact."""
-        repo = LANGUAGE_CONFIGS["rust"]["hooks"][1]
-        assert repo["rev"] == "v1.0"
+        assert repo["repo"] == "local"
 
     def test_rust_shellcheck_repo_url_exact(self) -> None:
         """Test Rust shellcheck repo URL is exact."""
@@ -1972,12 +1958,12 @@ class TestMutationKillers:
     def test_rust_fmt_hook_name_exact(self) -> None:
         """Test Rust fmt hook name is exact."""
         hooks = LANGUAGE_CONFIGS["rust"]["hooks"][1]["hooks"]
-        assert hooks[0]["name"] == "Rustfmt"
+        assert hooks[0]["name"] == "rustfmt"
 
     def test_rust_fmt_hook_entry_exact(self) -> None:
         """Test Rust fmt hook entry is exact."""
         hooks = LANGUAGE_CONFIGS["rust"]["hooks"][1]["hooks"]
-        assert hooks[0]["entry"] == "cargo fmt --"
+        assert hooks[0]["entry"] == "cargo fmt --all"
 
     def test_rust_fmt_hook_language_exact(self) -> None:
         """Test Rust fmt hook language is exact."""
@@ -1992,7 +1978,7 @@ class TestMutationKillers:
     def test_rust_fmt_hook_pass_filenames_exact(self) -> None:
         """Test Rust fmt hook pass_filenames is exact."""
         hooks = LANGUAGE_CONFIGS["rust"]["hooks"][1]["hooks"]
-        assert hooks[0]["pass_filenames"] is True
+        assert hooks[0]["pass_filenames"] is False
 
     def test_rust_clippy_hook_id_exact(self) -> None:
         """Test Rust clippy hook ID is exact."""
@@ -2002,12 +1988,14 @@ class TestMutationKillers:
     def test_rust_clippy_hook_name_exact(self) -> None:
         """Test Rust clippy hook name is exact."""
         hooks = LANGUAGE_CONFIGS["rust"]["hooks"][1]["hooks"]
-        assert hooks[1]["name"] == "Clippy"
+        assert hooks[1]["name"] == "clippy"
 
     def test_rust_clippy_hook_entry_exact(self) -> None:
         """Test Rust clippy hook entry is exact."""
         hooks = LANGUAGE_CONFIGS["rust"]["hooks"][1]["hooks"]
-        assert hooks[1]["entry"] == "cargo clippy -- -D warnings"
+        assert hooks[1]["entry"] == (
+            "cargo clippy --all-targets --all-features -- -D warnings"
+        )
 
     def test_rust_clippy_hook_language_exact(self) -> None:
         """Test Rust clippy hook language is exact."""

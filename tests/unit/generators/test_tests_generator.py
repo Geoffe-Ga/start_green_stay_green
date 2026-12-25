@@ -326,8 +326,8 @@ class TestMultiLanguageTests:
             # Must end with newline
             assert content.endswith("\n")
 
-    def test_go_test_has_test_function(self) -> None:
-        """Test Go test file has Test function."""
+    def test_go_test_checks_what_main_prints(self) -> None:
+        """The Go test runs main and compares its output."""
         with tempfile.TemporaryDirectory() as tmpdir:
             config = Config(
                 project_name="test-project",
@@ -338,8 +338,9 @@ class TestMultiLanguageTests:
             files = generator.generate()
 
             content = files["cmd/test_project/main_test.go"].read_text()
-            assert "func Test" in content
-            assert "testing" in content
+            assert "func Example_main()" in content
+            assert "\tmain()\n" in content
+            assert "// Output: Hello from test-project!" in content
 
     def test_rust_test_has_test_attribute(self) -> None:
         """Test Rust test file has #[test] attribute."""
@@ -514,9 +515,9 @@ class TestMultiLanguageTests:
     def test_swift_test_has_meaningful_assertions(self) -> None:
         """Swift test exercises behavior, not identical string literals.
 
-        The generated XCTest must instantiate ``ContentView`` and assert the
-        greeting is assembled from the project name, rather than comparing two
-        identical literals (which would detect no defects).
+        The generated XCTest must read the greeting from ``ContentView`` and
+        build both the view and the app scene, so the app's own code is
+        covered.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             config = Config(
@@ -530,17 +531,47 @@ class TestMultiLanguageTests:
             test_key = "Tests/test_projectTests/test_projectTests.swift"
             content = files[test_key].read_text()
 
-            # ContentView is instantiated and checked for nil — verifies the
-            # view type compiles and constructs.
-            assert "ContentView()" in content
-            assert "XCTAssertNotNil" in content
+            assert (
+                'XCTAssertEqual(ContentView.greeting, "Hello from test-project!")'
+                in content
+            )
+            assert "ContentView().body" in content
+            assert "TestProjectApp().body" in content
 
-            # The greeting is built dynamically from the project name via
-            # string interpolation, so the assertion verifies real logic
-            # rather than comparing two identical literals.
-            assert 'let projectName = "test-project"' in content
-            assert 'let greeting = "Hello from \\(projectName)!"' in content
-            assert 'XCTAssertEqual(greeting, "Hello from test-project!")' in content
+    @pytest.mark.parametrize(
+        ("language", "source", "starter"),
+        [
+            ("go", "cmd/demo/main.go", 'fmt.Println("Hello from demo!")'),
+            ("rust", "src/lib.rs", '"Hello from demo!"'),
+            ("swift", "Sources/demo/ContentView.swift", "static let greeting"),
+        ],
+    )
+    def test_starter_tests_need_the_starter_app(
+        self, tmp_path: Path, language: str, source: str, starter: str
+    ) -> None:
+        """An existing project's own code gets no Hello World test."""
+        config = Config(project_name="demo", language=language, package_name="demo")
+        path = tmp_path / source
+        path.parent.mkdir(parents=True)
+
+        path.write_text("// my own code", encoding="utf-8")
+        assert not Generator(tmp_path, config).generate()
+
+        path.write_text(starter, encoding="utf-8")
+        assert len(Generator(tmp_path, config).generate()) == 1
+
+    def test_swift_test_class_name_is_legal_for_digit_leading_names(
+        self, tmp_path: Path
+    ) -> None:
+        """A Swift type can't start with a digit, so it gains a prefix (#643)."""
+        config = Config(
+            project_name="123-my-app", language="swift", package_name="123_my_app"
+        )
+
+        files = Generator(tmp_path, config).generate()
+
+        content = files["Tests/app_123_my_appTests/app_123_my_appTests.swift"]
+        assert "final class App123MyAppTests: XCTestCase" in content.read_text()
 
     def test_kotlin_test_is_a_junit_class(self) -> None:
         """Kotlin test file uses JUnit 4 with @Test methods (#356)."""

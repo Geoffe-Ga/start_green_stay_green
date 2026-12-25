@@ -118,6 +118,8 @@ from start_green_stay_green.utils.enhance_state import save_state
 from start_green_stay_green.utils.file_writer import FileWriter
 from start_green_stay_green.utils.fs import is_windows
 from start_green_stay_green.utils.naming import package_identifier
+from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
+from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
 from start_green_stay_green.utils.timing import TimingReport
 from start_green_stay_green.utils.timing import set_active_report
 from start_green_stay_green.utils.timing import step_timer
@@ -2060,8 +2062,14 @@ def _generate_project_files(
 _LANG_SETUP_STEPS: dict[str, list[str]] = {
     "typescript": ["npm ci"],
     "go": ["go mod download"],
-    "rust": ["cargo build"],
-    "swift": ["swift package resolve", "swift build"],
+    # What check-all.sh needs beyond the language's own toolchain. The
+    # versions match the generated CI.
+    "rust": [
+        "rustup toolchain install",
+        f"cargo install --locked cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}",
+        f"cargo install --locked cargo-audit@{CARGO_AUDIT_VERSION}",
+    ],
+    "swift": ["brew install swiftlint osv-scanner periphery"],
     # The Gradle wrapper jar is a binary the generator never writes, so
     # the first step materialises it from a local Gradle install (#356).
     "kotlin": ["gradle wrapper", "./gradlew build"],

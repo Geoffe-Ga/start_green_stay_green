@@ -1,55 +1,96 @@
-"""Swift Package Manager manifest helpers.
+"""Single source of truth for the generated Swift scaffold's manifest and configs.
 
-Provides a single source of truth for the ``Package.swift`` manifest emitted
-by the Swift scaffold so the structure and dependency generators cannot drift
-apart. The scaffold targets a watchOS SwiftUI *application*, which is not a
-distributable library, so the manifest deliberately omits a ``products:``
-block (targets-only is the conventional shape for an app scaffold).
+The structure and dependency generators both render ``Package.swift`` from
+here so they cannot drift apart. The scaffold is a watchOS SwiftUI
+*application*, not a distributable library, so the manifest deliberately
+omits a ``products:`` block.
 """
 
 from __future__ import annotations
 
 from start_green_stay_green.utils.naming import pascal_case
 
+SWIFT_TOOLS_VERSION = "6.0"
+
+# Swift keywords that cannot name a module.
+_SWIFT_KEYWORDS = (
+    "actor as associatedtype async await break case catch class continue default"
+    " defer deinit do else enum extension fallthrough false fileprivate for func"
+    " guard if import in init inout internal is let nil open operator private"
+    " protocol public repeat rethrows return self static struct subscript super"
+    " switch throw throws true try typealias var where while"
+)
+_RESERVED_MODULE_NAMES = frozenset(_SWIFT_KEYWORDS.split())
+
+SWIFT_FORMAT_CONFIG = """\
+{
+  "version": 1,
+  "indentConditionalCompilationBlocks": false,
+  "indentation": {
+    "spaces": 4
+  },
+  "lineLength": 120
+}
+"""
+
+
+def swift_module_name(package_name: str) -> str:
+    """Derive a target name that Swift code can import.
+
+    Args:
+        package_name: The project's package identifier.
+
+    Returns:
+        ``package_name``, prefixed with ``app_`` when it starts with a digit
+        or is a Swift keyword.
+    """
+    if package_name[:1].isdigit() or package_name in _RESERVED_MODULE_NAMES:
+        return f"app_{package_name}"
+    return package_name
+
+
+def swift_type_name(package_name: str) -> str:
+    """Derive the UpperCamelCase prefix of the scaffold's type names.
+
+    Args:
+        package_name: The project's package identifier.
+
+    Returns:
+        A valid Swift type name such as ``WristTimer``.
+    """
+    return pascal_case(swift_module_name(package_name))
+
 
 def package_swift(package_name: str) -> str:
     """Render the ``Package.swift`` manifest for the watchOS app scaffold.
 
+    ``swift test`` builds for the macOS *host*, so the manifest also names a
+    macOS minimum: SwiftPM's default predates SwiftUI and fails to compile.
+
     Args:
-        package_name: The snake/kebab package identifier used for the SPM
-            target and test target names. The PascalCase form is derived for
-            the package's display name.
+        package_name: The project's package identifier.
 
     Returns:
         The full contents of a ``Package.swift`` manifest declaring a
-        watchOS app target and its XCTest test target. No ``products:``
-        block is emitted because an app target is not a distributable
-        library. Alongside the watchOS deployment target the manifest
-        declares ``.macOS(.v14)``: ``swift test`` builds the package for
-        the macOS *host*, and without an explicit entry SwiftPM falls
-        back to the macOS 10.13 default, which fails SwiftUI
-        availability checks (SwiftUI needs 10.15+, the ``App`` protocol
-        11+). The macOS minimum is what lets the generated CI and
-        ``scripts/test.sh`` run ``swift test --enable-code-coverage``.
+        watchOS app target and its XCTest test target.
     """
-    type_name = pascal_case(package_name)
-    return f"""// swift-tools-version:5.9
+    module = swift_module_name(package_name)
+    return f"""// swift-tools-version:{SWIFT_TOOLS_VERSION}
 import PackageDescription
 
 let package = Package(
-    name: "{type_name}",
+    name: "{swift_type_name(package_name)}",
     platforms: [
         .watchOS(.v10),
-        // macOS minimum for the host that `swift test` builds for; the
-        // SwiftPM default (10.13) predates SwiftUI and fails to compile.
-        .macOS(.v14)
+        // `swift test` runs on the Mac, and SwiftUI needs a recent one.
+        .macOS(.v14),
     ],
     targets: [
-        .target(name: "{package_name}"),
+        .target(name: "{module}"),
         .testTarget(
-            name: "{package_name}Tests",
-            dependencies: ["{package_name}"]
-        )
+            name: "{module}Tests",
+            dependencies: ["{module}"]
+        ),
     ]
 )
 """

@@ -66,9 +66,11 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
     "go": {
         "test_framework": "go_test",
         "linters": ["golangci-lint"],
-        "formatters": ["gofmt"],
-        "security_tools": ["gosec"],
-        "supported_versions": ["1.21", "1.22"],
+        "formatters": ["gofmt", "goimports"],
+        # golangci-lint also runs gosec (.golangci.yml).
+        "security_tools": ["govulncheck"],
+        # The two releases Go still patches. go.mod names the one in use.
+        "supported_versions": ["1.26", "1.27"],
         "package_manager": "go_modules",
     },
     "rust": {
@@ -76,7 +78,8 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
         "linters": ["clippy"],
         "formatters": ["rustfmt"],
         "security_tools": ["cargo_audit"],
-        "supported_versions": ["1.70", "1.75"],
+        # Rust patches only the newest stable; rust-toolchain.toml pins it.
+        "supported_versions": ["1.101"],
         "package_manager": "cargo",
     },
     "swift": {
@@ -90,8 +93,10 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
         # consumers don't double-install it. gitleaks covers secret
         # scanning (shared with pre-commit) and Periphery covers
         # dead-code analysis (scripts/security.sh).
-        "security_tools": ["gitleaks", "periphery"],
-        "supported_versions": ["5.9", "5.10", "6.0"],
+        "security_tools": ["gitleaks", "osv-scanner", "periphery"],
+        # The Swift releases in Xcode 26 and 27. Older toolchains cannot
+        # build against the SDKs on GitHub's runners.
+        "supported_versions": ["6.3", "6.4"],
         "package_manager": "spm",
     },
     "kotlin": {

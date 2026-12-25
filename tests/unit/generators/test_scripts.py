@@ -622,14 +622,6 @@ class TestScriptsGeneratorSwiftGeneration:
             assert "test.sh" in scripts
             assert "security.sh" in scripts
 
-    def test_swift_format_script_uses_swift_format(self) -> None:
-        """Test Swift format.sh uses swift-format."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scripts = self._generate(tmpdir)
-
-            content = scripts["format.sh"].read_text()
-            assert "swift-format" in content
-
     def test_swift_lint_script_uses_swiftlint_strict(self) -> None:
         """Test Swift lint.sh runs SwiftLint with --strict."""
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -665,15 +657,16 @@ class TestScriptsGeneratorSwiftGeneration:
             assert "periphery scan" in content
 
     def test_swift_check_all_runs_full_toolchain(self) -> None:
-        """check-all.sh runs format, lint, tests (with coverage), security."""
+        """check-all.sh runs format, lint, tests, build and security."""
         with tempfile.TemporaryDirectory() as tmpdir:
             scripts = self._generate(tmpdir)
 
             content = scripts["check-all.sh"].read_text()
-            assert 'run_check "Format" "format.sh"' in content
-            assert 'run_check "Linting" "lint.sh"' in content
-            assert 'run_check "Tests" "test.sh" --coverage' in content
-            assert 'run_check "Security" "security.sh"' in content
+            assert 'run_check "Format" format.sh --check' in content
+            assert 'run_check "Lint" lint.sh' in content
+            assert 'run_check "Tests" test.sh --coverage' in content
+            assert 'run_check "Build" build.sh' in content
+            assert 'run_check "Security" security.sh' in content
 
     def test_swift_writes_swiftlint_config_companion(self) -> None:
         """A .swiftlint.yml companion lands at the project root."""
@@ -3205,7 +3198,8 @@ class TestMultiLanguageMutationScripts:
             "npm install --save-dev @stryker-mutator/core",
             "@stryker-mutator/jest-runner",
         ),
-        "go": ("go install github.com/go-gremlins/gremlins/cmd/gremlins@latest",),
+        # The Go gate installs its pinned tool itself.
+        "go": ("Could not install gremlins",),
         "rust": ("cargo install --locked cargo-mutants",),
     }
 
