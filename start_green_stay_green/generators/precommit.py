@@ -171,7 +171,7 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     ),
                     _script_hook(
                         "lint",
-                        "Lint (Ruff + Vulture)",
+                        "Lint (Ruff + Pylint + Vulture)",
                         "./scripts/lint.sh --fix",
                         "python",
                     ),

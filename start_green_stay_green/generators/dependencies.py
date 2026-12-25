@@ -392,6 +392,10 @@ ignore = []
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*" = ["S101"]  # Allow assert in tests
 
+[tool.pylint.main]
+fail-under = 9.0
+fail-on = ["E", "F"]  # An error always fails, whatever the score
+
 [tool.bandit]
 exclude_dirs = ["tests", "venv", "virtualenv"]
 skips = ["B101"]  # Skip assert_used in tests

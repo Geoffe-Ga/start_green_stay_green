@@ -977,7 +977,12 @@ jobs:
 
     def test_python_linters_exact(self) -> None:
         """Test Python linters list is exact."""
-        assert LANGUAGE_CONFIGS["python"]["linters"] == ["ruff", "vulture", "mypy"]
+        assert LANGUAGE_CONFIGS["python"]["linters"] == [
+            "ruff",
+            "pylint",
+            "vulture",
+            "mypy",
+        ]
 
     def test_python_formatters_exact(self) -> None:
         """Test Python formatters list is exact."""
@@ -1507,22 +1512,15 @@ class TestCIGeneratorTemplatePath:
         assert "None" not in workflow.content
         assert "name: CI\n" in workflow.content
 
-    def test_python_workflow_checks_the_package_folder(self) -> None:
-        """Every check names the app's own folder, never a ``src/`` it lacks."""
+    def test_python_workflow_needs_nothing_from_sgsg(self) -> None:
+        """No step imports sgsg, or uploads with a token nobody has."""
         generator = CIGenerator(language="python", project_name="my-cool-app")
 
-        content = generator.generate_workflow().content
+        content = generator.generate_workflow().content.lower()
 
-        assert "bandit -r my_cool_app/ -c pyproject.toml" in content
-        assert "--max-average A my_cool_app/" in content
-        assert "src" not in content
-
-    def test_python_workflow_needs_a_project_name(self) -> None:
-        """Without a name it raises, rather than aiming Bandit at ``/``."""
-        generator = CIGenerator(language="python")
-
-        with pytest.raises(UndefinedError, match="package_name"):
-            generator.generate_workflow()
+        assert "start_green_stay_green" not in content
+        assert "codecov" not in content
+        assert "secrets." not in content
 
     def test_undeclared_placeholder_raises_strict_undefined(
         self, tmp_path: Path

@@ -65,7 +65,9 @@ _SHARED_GATE_DOCS: dict[str, GateDoc] = {
 _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
     "python": {
         "format.sh": GateDoc("isort . && black ."),
-        "lint.sh": GateDoc("ruff check . && vulture"),
+        "lint.sh": GateDoc(
+            f"ruff check . && pylint {_PACKAGE_PLACEHOLDER}/ tests/ && vulture"
+        ),
         "test.sh": GateDoc("pytest tests/"),
         "typecheck.sh": GateDoc(f"mypy {_PACKAGE_PLACEHOLDER}/ tests/"),
         "coverage.sh": GateDoc(

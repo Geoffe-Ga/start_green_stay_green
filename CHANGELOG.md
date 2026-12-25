@@ -152,6 +152,25 @@ Phase 6 follow-ups in progress (issues #316–#319).
   doesn't create, and Bandit and Xenon pass when a folder is missing.
   They now name the package folder, and the generated `security.sh` and
   `complexity.sh` fail if that folder is gone (Geoffe-Ga/app-goblin#68).
+- **A new Python app's CI runs `./scripts/check-all.sh`,** the script a
+  person runs, instead of its own list of tools. Pylint and Vulture moved
+  into `lint.sh`, and both are now installed. The step that imported
+  `start_green_stay_green`, and the Codecov upload that needed a token,
+  are gone (Geoffe-Ga/app-goblin#69).
+- **New Python, TypeScript and Ruby projects are green on their first
+  run.** Each ships a lockfile, exact tool versions without known
+  vulnerabilities, and a `.gitignore`. CI runs `check-all.sh` and
+  `pre-commit`, the same two commands you run, and the commit hooks call
+  the project's own scripts, so every place uses one version of a tool.
+  Mutation testing moved to a weekly job.
+- **Project names such as `3dprinter` or `class`** now give a package
+  name that Python and Swift accept, and a two-language project's setup
+  steps name the scripts that exist.
+
+### Added
+
+- **`scripts/first_run.py`** generates a project, makes its first commit
+  and runs every step of the CI workflow the project ships with.
 
 ## [1.0.0] — 2026-05-10
 

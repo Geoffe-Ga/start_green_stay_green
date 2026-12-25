@@ -49,7 +49,7 @@ PRE_COMMIT_VERSION = "4.7.0"
 LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
     "python": {
         "test_framework": "pytest",
-        "linters": ["ruff", "vulture", "mypy"],
+        "linters": ["ruff", "pylint", "vulture", "mypy"],
         "formatters": ["black", "isort"],
         "security_tools": ["bandit", "pip-audit"],
         "supported_versions": ["3.11", "3.12", "3.13"],

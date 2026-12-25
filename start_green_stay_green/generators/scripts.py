@@ -776,7 +776,7 @@ Run all quality checks in sequence.
 
 Runs:
   1. Formatting (Black + isort)
-  2. Linting (Ruff + Vulture)
+  2. Linting (Ruff + Pylint + Vulture)
   3. Type checking (MyPy)
   4. Complexity analysis (Radon + Xenon)
   5. Tests with coverage (pytest)
@@ -975,7 +975,7 @@ exit 0
     def _python_lint_script(self) -> str:
         """Generate Python lint.sh script."""
         return """#!/usr/bin/env bash
-# scripts/lint.sh - Run linting checks with Ruff and Vulture
+# scripts/lint.sh - Run linting checks with Ruff, Pylint and Vulture
 # Usage: ./scripts/lint.sh [--fix] [--check] [--verbose] [--help]
 
 set -euo pipefail
@@ -1004,8 +1004,8 @@ while [[ $# -gt 0 ]]; do
             cat << EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Run linting checks with Ruff (style, bugs, security, modern syntax)
-and Vulture (dead code).
+Run linting checks with Ruff (style, bugs, security, modern syntax),
+Pylint (names and members that don't exist) and Vulture (dead code).
 
 OPTIONS:
     --fix       Auto-fix linting issues where possible
@@ -1058,12 +1058,15 @@ else
     ruff check . || { echo "✗ Ruff found issues" >&2; exit 1; }
 fi
 
+echo "=== Linting (Pylint) ==="
+pylint __PACKAGE_NAME__/ tests/ || { echo "✗ Pylint found issues" >&2; exit 1; }
+
 echo "=== Dead Code (Vulture) ==="
 vulture || { echo "✗ Vulture found unused code" >&2; exit 1; }
 
 echo "✓ Linting checks passed"
 exit 0
-"""
+""".replace("__PACKAGE_NAME__", self.config.package_name)
 
     def _python_test_script(self) -> str:
         """Generate Python test.sh script."""
