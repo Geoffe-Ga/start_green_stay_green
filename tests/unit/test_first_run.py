@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import sys
 from typing import Any
 from typing import TYPE_CHECKING
@@ -213,6 +214,25 @@ class TestRunStep:
     def test_toolchain_actions_use_this_machine(self, tmp_path: Path) -> None:
         assert first_run.run_step(tmp_path, {"uses": "actions/setup-node@v7"}, {})
 
+    @pytest.mark.parametrize(("gems", "verdict"), [("ok", True), ("missing", False)])
+    def test_an_action_that_installs_is_replaced_by_its_command(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        gems: str,
+        verdict: bool,  # noqa: FBT001  # pytest passes parameters by name
+    ) -> None:
+        action = "ruby/setup-ruby"
+        monkeypatch.setitem(first_run.ACTION_EQUIVALENTS, action, "test -f ok")
+        (tmp_path / gems).touch()
+
+        assert first_run.run_step(tmp_path, {"uses": f"{action}@v1"}, {}) is verdict
+
+    def test_comments_are_not_part_of_a_command(self) -> None:
+        script = "# why\n./a.sh  # and how\necho 'issue #1' \\\n  --flag\n"
+
+        assert first_run.commands(script) == ["./a.sh", "echo 'issue #1' --flag"]
+
 
 @pytest.fixture(scope="module")
 def workspace(tmp_path_factory: pytest.TempPathFactory) -> Path:
@@ -288,3 +308,24 @@ def test_exit_code_follows_the_verdict(
     assert first_run.main(["run", "rust", "go"]) == 1
 
     assert "FAILED rust: quality: Run every quality gate" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        subprocess.CalledProcessError(2, ["green", "init"]),
+        FileNotFoundError("git"),
+    ],
+)
+def test_a_tool_that_breaks_is_reported_not_raised(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    error: Exception,
+) -> None:
+    def broken(*_args: object) -> None:
+        raise error
+
+    monkeypatch.setattr(first_run, "generate", broken)
+
+    assert first_run.main(["plan", "ruby"]) == 1
+    assert "FAILED: " in "".join(capsys.readouterr())
