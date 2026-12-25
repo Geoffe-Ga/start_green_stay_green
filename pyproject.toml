@@ -242,6 +242,9 @@ ignore = [
 "scripts/first_run.py" = [
     "S603",      # subprocess runs the project under test, with argv lists and no shell
 ]
+"scripts/planted_flaws.py" = [
+    "S603",      # subprocess runs the project under test, with argv lists and no shell
+]
 "scripts/weekly_runs.py" = [
     "INP001",    # imported by the scripts beside it; scripts/ is not a package
     "S603",      # subprocess runs gh with an argv list and no shell

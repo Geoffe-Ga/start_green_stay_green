@@ -11,6 +11,15 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Added
+
+- **One contract for every language.** `tests/language_contract/` checks that
+  a new project in each of the ten languages has one check script, versions
+  that stay put, an app folder of its own and jobs that end within 15 minutes.
+  The First Run workflow also plants flaws in new Python and TypeScript
+  projects, one for each check, and fails when a check misses its flaw
+  (Geoffe-Ga/app-goblin#215).
+
 ### Changed
 
 - **New apps get the newest skills.** The 24 skills that every app gets are now

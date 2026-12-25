@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from types import ModuleType
 
 _SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "first_run.py"
+# The script imports the one beside it.
+sys.path.append(str(_SCRIPT_PATH.parent))
 
 # Languages whose CI runs the two shared commands and nothing else. Add a
 # language here once its template follows the same rule.
@@ -364,6 +366,19 @@ def test_a_tool_that_breaks_is_reported_not_raised(
 
     assert first_run.main(["plan", "ruby"]) == 1
     assert "FAILED: " in "".join(capsys.readouterr())
+
+
+def test_flaws_are_planted_once_where_every_tool_is(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    project = first_run.generate("typescript", tmp_path_factory.mktemp("flaws"))
+    jobs = first_run.read_jobs(project, "typescript")
+    planting = ["planted_flaws.py" in str(job.steps) for job in jobs]
+
+    assert planting == [True] + [False] * (len(jobs) - 1)
+    # After the checks passed: a flaw proves nothing in a project that's red.
+    assert jobs[0].steps[-1]["run"].endswith("planted_flaws.py typescript")
+    assert PRE_COMMIT in jobs[0].steps[-2]["run"]
 
 
 def test_the_workflow_checks_every_supported_language() -> None:
