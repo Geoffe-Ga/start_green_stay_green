@@ -125,14 +125,11 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
         "security.sh": GateDoc("periphery scan --strict"),
     },
     "kotlin": {
-        "format.sh": GateDoc("ktlint"),
-        "lint.sh": GateDoc("detekt --config detekt.yml --build-upon-default-config"),
-        "test.sh": GateDoc(
-            "./gradlew test",
-            note="from cmd.exe/PowerShell use `gradlew.bat test`",
-        ),
+        "format.sh": GateDoc("gradle ktlintCheck"),
+        "lint.sh": GateDoc("gradle detekt"),
+        "test.sh": GateDoc("gradle testDebugUnitTest"),
         "security.sh": GateDoc(
-            note="OWASP dependency-check CLI; see the script for arguments"
+            note="osv-scanner over the resolved Gradle dependencies; see the script"
         ),
     },
     "cpp": {
@@ -145,15 +142,19 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
         "test.sh": GateDoc(
             "cmake --build build && ctest --test-dir build --output-on-failure"
         ),
-        "security.sh": GateDoc("flawfinder --error-level=4 --minlevel=1 src inc tests"),
+        "security.sh": GateDoc(
+            "flawfinder --error-level=4 --minlevel=1 src inc tests",
+            note="plus the osv-scanner CVE scan; see the script",
+        ),
     },
     "java": {
-        "format.sh": GateDoc(
-            note="google-java-format over the source tree; see the script"
-        ),
+        "format.sh": GateDoc("mvn -q spotless:check"),
         "lint.sh": GateDoc("mvn -q checkstyle:check && mvn -q pmd:check"),
         "test.sh": GateDoc("mvn test"),
-        "security.sh": GateDoc("mvn -q compile spotbugs:check"),
+        "security.sh": GateDoc(
+            "mvn -q compile spotbugs:check",
+            note="plus the osv-scanner CVE scan; see the script",
+        ),
     },
     "csharp": {
         "format.sh": GateDoc("dotnet format --verify-no-changes"),
@@ -162,7 +163,7 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
             note="the csproj promotes analyzer warnings to errors",
         ),
         "test.sh": GateDoc("dotnet test"),
-        "security.sh": GateDoc("dotnet list package --vulnerable"),
+        "security.sh": GateDoc("dotnet list package --vulnerable --include-transitive"),
     },
     "ruby": {
         "format.sh": GateDoc("bundle exec rubocop --only Layout --force-exclusion"),
@@ -186,8 +187,10 @@ _LANGUAGE_NOTES: dict[str, str] = {
         "`source .venv/bin/activate` on POSIX)."
     ),
     "kotlin": (
-        "`./gradlew` is the Gradle wrapper's POSIX/Git Bash entry point; "
-        "from cmd.exe or PowerShell use `gradlew.bat` instead."
+        "The scripts use the Gradle wrapper once you have run "
+        "`gradle wrapper`, and the installed `gradle` until then. With a "
+        "wrapper, replace `gradle` below with `./gradlew` (`gradlew.bat` "
+        "from cmd.exe or PowerShell)."
     ),
 }
 

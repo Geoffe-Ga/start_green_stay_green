@@ -141,17 +141,17 @@ _SETUP_STEPS: dict[str, str] = {
 """,
     "java": """\
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: "21"
-          distribution: 'temurin'
-          cache: 'maven'
+          distribution: temurin
+          cache: maven
 """,
     "csharp": """\
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "8.0"
+          global-json-file: global.json
 
       - name: Restore dependencies
         run: dotnet restore

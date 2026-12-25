@@ -207,7 +207,9 @@ class TestLanguageTools:
         assert tools["complexity"] == "Roslyn CA1502 (CodeMetricsConfig.txt)"
         assert tools["documentation"] == "DocFX"
         assert tools["security"] == "SecurityCodeScan (Roslyn analyzer)"
-        assert tools["dependency_check"] == "dotnet list package --vulnerable"
+        assert tools["dependency_check"] == (
+            "dotnet list package --vulnerable --include-transitive"
+        )
 
     def test_csharp_tools_do_not_double_list_across_categories(self) -> None:
         """No C# tool is claimed by two metric categories."""
@@ -281,9 +283,7 @@ class TestLanguageTools:
         assert tools["complexity"] == "PMD (CyclomaticComplexity, pmd-ruleset.xml)"
         assert tools["documentation"] == "javadoc"
         assert tools["security"] == "SpotBugs (mvn spotbugs:check)"
-        assert tools["dependency_check"] == (
-            "OWASP dependency-check (mvn dependency-check:check)"
-        )
+        assert tools["dependency_check"] == ("osv-scanner (CycloneDX SBOM)")
 
     def test_java_tools_do_not_double_list_across_categories(self) -> None:
         """No Java tool is claimed by two metric categories.
@@ -314,12 +314,12 @@ class TestLanguageTools:
         (mull) is a periodic gate like pitest/muter.
         """
         tools = LANGUAGE_TOOLS["cpp"]
-        assert tools["coverage"] == "lcov (cmake -DENABLE_COVERAGE=ON + ctest)"
+        assert tools["coverage"] == "gcovr (cmake -DENABLE_COVERAGE=ON + ctest)"
         assert tools["mutation"] == "mull"
         assert tools["complexity"] == "lizard (CCN)"
         assert tools["documentation"] == "doxygen"
         assert tools["security"] == "cppcheck + flawfinder"
-        assert tools["dependency_check"] == "conan audit"
+        assert tools["dependency_check"] == "osv-scanner (Conan lockfile)"
 
     def test_cpp_tools_do_not_double_list_across_categories(self) -> None:
         """No C/C++ tool is claimed by two metric categories.
@@ -330,7 +330,7 @@ class TestLanguageTools:
         """
         tools = LANGUAGE_TOOLS["cpp"]
         names_per_category = {
-            "coverage": {"lcov"},
+            "coverage": {"gcovr"},
             "complexity": {"lizard"},
             "security": {"cppcheck", "flawfinder"},
             "documentation": {"doxygen"},
@@ -350,7 +350,7 @@ class TestLanguageTools:
         assert tools["complexity"] == "detekt (CyclomaticComplexMethod)"
         assert tools["documentation"] == "dokka"
         assert tools["security"] == "detekt (potential-bugs) + gitleaks"
-        assert tools["dependency_check"] == "OWASP dependency-check"
+        assert tools["dependency_check"] == "osv-scanner (Gradle lockfile)"
 
     def test_swift_tools(self) -> None:
         """Test Swift tool mappings (#352)."""
@@ -932,7 +932,7 @@ class TestMetricsConfigGeneration:
         assert metrics["cyclomatic_complexity"]["threshold"] == 10
 
     def test_generate_metrics_config_cpp_tools(self) -> None:
-        """C/C++ metric config reports lcov coverage and lizard (#362)."""
+        """C/C++ metric config reports gcovr coverage and lizard (#362)."""
         config = MetricsGenerationConfig(
             language="cpp",
             project_name="watch-app",
@@ -945,7 +945,7 @@ class TestMetricsConfigGeneration:
         assert metrics_config["language"] == "cpp"
         assert (
             metrics["code_coverage"]["tool"]
-            == "lcov (cmake -DENABLE_COVERAGE=ON + ctest)"
+            == "gcovr (cmake -DENABLE_COVERAGE=ON + ctest)"
         )
         assert metrics["cyclomatic_complexity"]["tool"] == "lizard (CCN)"
         assert metrics["code_coverage"]["threshold"] == 90

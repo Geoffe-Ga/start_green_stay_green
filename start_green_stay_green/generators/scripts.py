@@ -581,6 +581,7 @@ class ScriptsGenerator:
         # Companion detekt config — written at the project root, not
         # added to the scripts dict (it isn't an executable).
         self._write_companion_config("detekt.yml", self._DETEKT_CONFIG_TEMPLATE)
+        self._write_companion_config(".editorconfig", self._KTLINT_EDITORCONFIG)
 
         return scripts
 
@@ -633,7 +634,7 @@ class ScriptsGenerator:
         pre-commit PMD hook, and the pom's PMD plugin all share one
         ruleset. Unlike prior languages, most of the heavy tooling
         already lives in the #366 pom (Surefire, JaCoCo with the >=90%
-        bound, Checkstyle, PMD, SpotBugs, dependency-check), so these
+        bound, Spotless, Checkstyle, PMD, SpotBugs, CycloneDX), so these
         scripts mostly invoke the Maven goals the pom pins rather than
         standalone binaries.
 
@@ -4220,8 +4221,8 @@ Run all quality checks in sequence.
 Runs:
   1. Format check (ktlint)
   2. Static analysis + complexity <=10 (detekt)
-  3. Tests + coverage >=90% (./gradlew test + Kover)
-  4. Security (OWASP dependency-check)
+  3. Debug APK build, tests + coverage >=90% (Robolectric + Kover)
+  4. Security (osv-scanner CVE scan)
 
 OPTIONS:
     --verbose   Show detailed output
@@ -4262,7 +4263,7 @@ run_check() {
     # "${@}" is safe under set -u even when no extra args remain
     # (unlike a named local array, which needs the
     # ${args[@]+"${args[@]}"} guard the python template uses).
-    if "$SCRIPT_DIR/$script" "${@}" $VERBOSE_FLAG; then
+    if "$SCRIPT_DIR/$script" "${@}" ${VERBOSE_FLAG:+"$VERBOSE_FLAG"}; then
         PASSED_CHECKS+=("$check_name")
         echo "✓ $check_name passed"
     else
@@ -4272,7 +4273,7 @@ run_check() {
     echo ""
 }
 
-run_check "Format" "format.sh"
+run_check "Format" "format.sh" --check
 run_check "Linting" "lint.sh"
 run_check "Tests" "test.sh" --coverage
 run_check "Security" "security.sh"
@@ -4289,11 +4290,28 @@ else
 fi
 """
 
+    # Every Kotlin script starts Gradle the same way.
+    _GRADLE_LOOKUP = """\
+# Use the Gradle wrapper once you have made one (`gradle wrapper`), and
+# the installed Gradle until then.
+if [ -x ./gradlew ]; then
+    GRADLE=./gradlew
+elif command -v gradle &> /dev/null; then
+    GRADLE=gradle
+else
+    echo "✗ gradle not found" >&2
+    echo "  Install with: brew install gradle (macOS)" >&2
+    echo "             or: https://gradle.org/install/" >&2
+    exit 1
+fi
+"""
+
     def _kotlin_format_script(self) -> str:
         """Generate Kotlin format.sh script."""
-        return """#!/usr/bin/env bash
-# scripts/format.sh - Format Kotlin code
-# Usage: ./scripts/format.sh [--fix] [--check] [--verbose] [--help]
+        return (
+            """#!/usr/bin/env bash
+# scripts/format.sh - Check Kotlin formatting (--fix to write it)
+# Usage: ./scripts/format.sh [--check] [--fix] [--verbose] [--help]
 
 set -euo pipefail
 
@@ -4301,7 +4319,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
 FIX=false
-CHECK=false
 VERBOSE=false
 
 while [[ $# -gt 0 ]]; do
@@ -4311,7 +4328,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --check)
-            CHECK=true
+            FIX=false
             shift
             ;;
         --verbose)
@@ -4322,11 +4339,13 @@ while [[ $# -gt 0 ]]; do
             cat << EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Format Kotlin code using ktlint (install: brew install ktlint).
+Check Kotlin formatting with ktlint. The root build.gradle.kts pins the
+version and Gradle downloads it, so there is nothing to install and the
+pre-commit hook and CI use the same one.
 
 OPTIONS:
-    --fix       Apply formatting (default, writes in place)
-    --check     Check only, fail if formatting needed
+    --check     Check only, fail if formatting needed (default)
+    --fix       Write the formatting in place
     --verbose   Show detailed output
     --help      Display this help message
 
@@ -4349,39 +4368,41 @@ if $VERBOSE; then
     set -x
 fi
 
+"""
+            + self._GRADLE_LOOKUP
+            + """\
+
 echo "=== Formatting (ktlint) ==="
 
-if $CHECK; then
-    ktlint || { echo "✗ Format check failed" >&2; exit 1; }
-    echo "✓ Code formatting check passed"
-else
-    # --format fixes what it can and still fails on the rest.
-    ktlint --format || { echo "✗ Formatting failed" >&2; exit 1; }
+if $FIX; then
+    # ktlint fixes what it can and still fails on the rest.
+    "$GRADLE" -q ktlintFormat || { echo "✗ Formatting failed" >&2; exit 1; }
     echo "✓ Code formatted successfully"
+else
+    "$GRADLE" -q ktlintCheck || \\
+        { echo "✗ Format check failed - run ./scripts/format.sh --fix" >&2; exit 1; }
+    echo "✓ Code formatting check passed"
 fi
 exit 0
 """
+        )
 
     def _kotlin_lint_script(self) -> str:
         """Generate Kotlin lint.sh script."""
-        return """#!/usr/bin/env bash
+        return (
+            """#!/usr/bin/env bash
 # scripts/lint.sh - Run static analysis with detekt
-# Usage: ./scripts/lint.sh [--fix] [--verbose] [--help]
+# Usage: ./scripts/lint.sh [--verbose] [--help]
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
-FIX=false
 VERBOSE=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --fix)
-            FIX=true
-            shift
-            ;;
         --verbose)
             VERBOSE=true
             shift
@@ -4390,14 +4411,14 @@ while [[ $# -gt 0 ]]; do
             cat << EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Run static analysis using detekt (install: brew install detekt).
+Run static analysis with detekt. The root build.gradle.kts pins the
+version and Gradle downloads it, so there is nothing to install.
 
 Reads detekt.yml at the project root on top of detekt's default config.
 detekt.yml enforces CyclomaticComplexMethod <= 10 and keeps the
 potential-bugs ruleset active.
 
 OPTIONS:
-    --fix       Auto-correct formatting issues where possible
     --verbose   Show detailed output
     --help      Display this help message
 
@@ -4420,23 +4441,23 @@ if $VERBOSE; then
     set -x
 fi
 
+"""
+            + self._GRADLE_LOOKUP
+            + """\
+
 echo "=== Static Analysis (detekt) ==="
 
-DETEKT_ARGS=(--config detekt.yml --build-upon-default-config)
-DETEKT_ARGS+=(--excludes '**/build/**')
-if $FIX; then
-    DETEKT_ARGS+=(--auto-correct)
-fi
-
-detekt "${DETEKT_ARGS[@]}" || { echo "✗ Linting failed" >&2; exit 1; }
+"$GRADLE" -q detekt || { echo "✗ Linting failed" >&2; exit 1; }
 
 echo "✓ Linting checks passed"
 exit 0
 """
+        )
 
     def _kotlin_test_script(self) -> str:
         """Generate Kotlin test.sh script."""
-        return """#!/usr/bin/env bash
+        return (
+            """#!/usr/bin/env bash
 # scripts/test.sh - Run Kotlin tests via Gradle
 # Usage: ./scripts/test.sh [--coverage] [--verbose] [--help]
 
@@ -4462,11 +4483,12 @@ while [[ $# -gt 0 ]]; do
             cat << EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Run JVM unit tests (JUnit via ./gradlew test).
+Run the unit tests on the JVM. Robolectric runs the Compose UI test, so
+no emulator is needed.
 
 OPTIONS:
-    --coverage  Enforce >=90% line coverage via Kover
-                (the bound lives in app/build.gradle.kts: kover block)
+    --coverage  Also build the debug APK and enforce >=90% line coverage
+                via Kover (the bound lives in app/build.gradle.kts)
     --verbose   Show detailed output
     --help      Display this help message
 
@@ -4489,34 +4511,30 @@ if $VERBOSE; then
     set -x
 fi
 
-# The Gradle wrapper jar is a binary artifact the generator never
-# writes; materialise it once from a local Gradle install (this is the
-# first step in the README's Installation section).
-if [ ! -x ./gradlew ]; then
-    echo "✗ ./gradlew not found - run 'gradle wrapper' once to create it" >&2
-    exit 1
-fi
+"""
+            + self._GRADLE_LOOKUP
+            + """\
 
-echo "=== Running Tests (./gradlew) ==="
+echo "=== Running Tests (Gradle) ==="
 
 if $COVERAGE; then
-    # koverVerifyDebug runs the debug unit tests and fails when line
-    # coverage drops below the minBound(90) configured in
-    # app/build.gradle.kts; koverXmlReportDebug emits the report the
-    # metrics dashboard reads.
-    ./gradlew koverXmlReportDebug koverVerifyDebug || \\
-        { echo "✗ Tests or coverage gate failed" >&2; exit 1; }
+    # One invocation, one task graph: the APK build, the report and the
+    # gate share a single compile and a single test run.
+    "$GRADLE" assembleDebug koverXmlReportDebug koverVerifyDebug || \\
+        { echo "✗ Build, tests or coverage gate failed" >&2; exit 1; }
 else
-    ./gradlew test || { echo "✗ Tests failed" >&2; exit 1; }
+    "$GRADLE" testDebugUnitTest || { echo "✗ Tests failed" >&2; exit 1; }
 fi
 
 echo "✓ Tests passed"
 exit 0
 """
+        )
 
     def _kotlin_security_script(self) -> str:
         """Generate Kotlin security.sh script."""
-        return """#!/usr/bin/env bash
+        return (
+            """#!/usr/bin/env bash
 # scripts/security.sh - Security checks for Kotlin
 # Usage: ./scripts/security.sh [--verbose] [--help]
 
@@ -4542,16 +4560,18 @@ Run security checks.
 Division of labor:
   - Secret scanning (gitleaks + detect-secrets) runs in pre-commit.
   - detekt's potential-bugs rules run in lint.sh.
-  - This script adds OWASP dependency-check CVE scanning of the
-    dependency tree (install: brew install dependency-check).
+  - This script scans the app's resolved dependencies, test ones
+    included, for known CVEs with osv-scanner. It needs network access
+    but no API key. Gradle's own plugins are not part of the app and are
+    not scanned.
 
 OPTIONS:
     --verbose   Show detailed output
     --help      Display this help message
 
 EXIT CODES:
-    0           No issues found (or dependency-check not installed)
-    1           Vulnerable dependencies detected (CVSS >= 7)
+    0           No vulnerable dependencies
+    1           Vulnerable dependencies, or a scan that could not run
 EOF
             exit 0
             ;;
@@ -4568,28 +4588,30 @@ if $VERBOSE; then
     set -x
 fi
 
-echo "=== Security (OWASP dependency-check) ==="
+"""
+            + self._GRADLE_LOOKUP
+            + """\
 
-# Pragmatic default: a missing dependency-check binary warns instead of
-# failing so a fresh clone passes check-all.sh out of the box. Tighten by
-# replacing the warning block with `exit 1` once dependency-check is
-# installed everywhere (including CI).
-if ! command -v dependency-check &> /dev/null; then
-    echo "⚠ dependency-check not found - skipping dependency CVE scan" >&2
-    echo "⚠ Install with: brew install dependency-check" >&2
-    exit 0
+if ! command -v osv-scanner &> /dev/null; then
+    echo "✗ osv-scanner not found - the CVE scan needs it" >&2
+    echo "  Install with: brew install osv-scanner" >&2
+    echo "  or download it: https://github.com/google/osv-scanner/releases" >&2
+    exit 1
 fi
 
-dependency-check \\
-    --project "$(basename "$PROJECT_ROOT")" \\
-    --scan . \\
-    --out build/reports/dependency-check \\
-    --failOnCVSS 7 || \\
-    { echo "✗ dependency-check found vulnerable dependencies" >&2; exit 1; }
+echo "=== Security (osv-scanner) ==="
+
+# Resolving every configuration records its versions, transitive ones
+# included, in app/build/gradle.lockfile (see app/build.gradle.kts).
+"$GRADLE" -q :app:dependencies --write-locks > /dev/null || \\
+    { echo "✗ Could not resolve the dependencies" >&2; exit 1; }
+osv-scanner scan source --lockfile app/build/gradle.lockfile || \\
+    { echo "✗ osv-scanner found vulnerable dependencies or could not run" >&2; exit 1; }
 
 echo "✓ Security checks passed"
 exit 0
 """
+        )
 
     # detekt companion configuration template. Shared by lint.sh and the
     # pre-commit detekt hook, applied on top of detekt's default config
@@ -4598,8 +4620,16 @@ exit 0
     # clippy (Rust), and SwiftLint (Swift). detekt has no dedicated
     # security ruleset, so the security posture is documented explicitly:
     # potential-bugs rules here, secret scanning in pre-commit (gitleaks +
-    # detect-secrets), dependency CVE scanning in security.sh (OWASP
-    # dependency-check).
+    # detect-secrets), dependency CVE scanning in security.sh
+    # (osv-scanner).
+    _KTLINT_EDITORCONFIG = """\
+root = true
+
+[*.{kt,kts}]
+# Compose's own convention: composables are named like classes.
+ktlint_function_naming_ignore_when_annotated_with = Composable
+"""
+
     _DETEKT_CONFIG_TEMPLATE = """\
 # detekt configuration generated by Start Green Stay Green.
 #
@@ -4615,13 +4645,18 @@ exit 0
 # Security posture (documented, not implied): detekt has no dedicated
 # security ruleset. The potential-bugs rules below catch crash-prone and
 # incorrect constructs; secret scanning is handled by the gitleaks and
-# detect-secrets pre-commit hooks, and dependency CVE scanning by OWASP
-# dependency-check (scripts/security.sh).
+# detect-secrets pre-commit hooks, and dependency CVE scanning by
+# osv-scanner (scripts/security.sh).
 
 build:
   # Fail on any reported issue (detekt's default); kept explicit so the
   # gate is visible at a glance.
   maxIssues: 0
+
+naming:
+  FunctionNaming:
+    # Compose's own convention: composables are named like classes.
+    ignoreAnnotated: ["Composable"]
 
 complexity:
   CyclomaticComplexMethod:
@@ -4663,8 +4698,8 @@ Run all quality checks in sequence.
 Runs:
   1. Format check (clang-format)
   2. Static analysis + complexity <=10 (clang-tidy + cppcheck + lizard)
-  3. Tests + coverage >=90% (ctest + lcov)
-  4. Security (flawfinder; secret scanning runs in pre-commit)
+  3. Tests + coverage >=90% (ctest + gcovr)
+  4. Security (flawfinder + osv-scanner CVE scan)
 
 OPTIONS:
     --verbose   Show detailed output
@@ -4705,7 +4740,7 @@ run_check() {
     # "${@}" is safe under set -u even when no extra args remain
     # (unlike a named local array, which needs the
     # ${args[@]+"${args[@]}"} guard the python template uses).
-    if "$SCRIPT_DIR/$script" "${@}" $VERBOSE_FLAG; then
+    if "$SCRIPT_DIR/$script" "${@}" ${VERBOSE_FLAG:+"$VERBOSE_FLAG"}; then
         PASSED_CHECKS+=("$check_name")
         echo "✓ $check_name passed"
     else
@@ -4715,7 +4750,7 @@ run_check() {
     echo ""
 }
 
-run_check "Format" "format.sh"
+run_check "Format" "format.sh" --check
 run_check "Linting" "lint.sh"
 run_check "Tests" "test.sh" --coverage
 run_check "Security" "security.sh"
@@ -4735,10 +4770,8 @@ fi
     def _cpp_format_script(self) -> str:
         """Generate C/C++ format.sh script."""
         return """#!/usr/bin/env bash
-# scripts/format.sh - Format C/C++ code
-# Usage: ./scripts/format.sh [--fix] [--check] [--verbose] [--help]
-# Default (no flags) writes formatting in place, same as --fix; use
-# --check for a non-mutating verification pass.
+# scripts/format.sh - Check C/C++ formatting (--fix to write it)
+# Usage: ./scripts/format.sh [--check] [--fix] [--verbose] [--help]
 
 set -euo pipefail
 
@@ -4746,7 +4779,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
 FIX=false
-CHECK=false
 VERBOSE=false
 
 while [[ $# -gt 0 ]]; do
@@ -4756,7 +4788,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --check)
-            CHECK=true
+            FIX=false
             shift
             ;;
         --verbose)
@@ -4767,15 +4799,15 @@ while [[ $# -gt 0 ]]; do
             cat << EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Format C/C++ code using clang-format
-(install: brew install clang-format / apt-get install clang-format).
+Check C/C++ formatting with clang-format
+(install: pipx install clang-format==18.1.8, the pre-commit hook's version).
 
 Reads the .clang-format config at the project root — the same file the
 pre-commit clang-format hook uses.
 
 OPTIONS:
-    --fix       Apply formatting (default, writes in place)
-    --check     Check only, fail if formatting needed
+    --check     Check only, fail if formatting needed (default)
+    --fix       Write the formatting in place
     --verbose   Show detailed output
     --help      Display this help message
 
@@ -4800,8 +4832,7 @@ fi
 
 if ! command -v clang-format &> /dev/null; then
     echo "✗ clang-format not found" >&2
-    echo "  Install with: brew install clang-format (macOS)" >&2
-    echo "             or: apt-get install clang-format (Debian/Ubuntu)" >&2
+    echo "  Install with: pipx install clang-format==18.1.8" >&2
     exit 1
 fi
 
@@ -4809,13 +4840,12 @@ echo "=== Formatting (clang-format) ==="
 
 # find -exec ... + propagates a non-zero exit status when any
 # clang-format invocation fails, so violations fail the script.
-# Fixing is the default; an explicit --fix overrides --check.
-if $CHECK && ! $FIX; then
+if ! $FIX; then
     find src inc tests -type f \\
         \\( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.cxx' \\
            -o -name '*.h' -o -name '*.hh' -o -name '*.hpp' \\) \\
         -exec clang-format --dry-run --Werror {} + || \\
-        { echo "✗ Format check failed" >&2; exit 1; }
+        { echo "✗ Format check failed - run ./scripts/format.sh --fix" >&2; exit 1; }
     echo "✓ Code formatting check passed"
 else
     find src inc tests -type f \\
@@ -4869,11 +4899,11 @@ Run static analysis:
   - cppcheck: warning/performance/portability analysis (style and
     readability stay with clang-tidy so findings are not duplicated).
   - lizard: fails when any function's cyclomatic complexity exceeds
-    $MAX_CCN (install: pip install lizard).
+    $MAX_CCN (install: pipx install lizard==1.23.0).
 
 Install: brew install llvm cppcheck (macOS)
          apt-get install clang-tidy cppcheck (Debian/Ubuntu)
-         pip install lizard
+         pipx install lizard==1.23.0
 
 OPTIONS:
     --fix       Apply clang-tidy's auto-fixes where possible
@@ -4902,8 +4932,9 @@ fi
 for tool in clang-tidy cppcheck lizard; do
     if ! command -v "$tool" &> /dev/null; then
         echo "✗ $tool not found" >&2
-        echo "  Install with: brew install llvm cppcheck && pip install lizard" >&2
-        echo "  (Debian/Ubuntu: apt-get install clang-tidy cppcheck)" >&2
+        echo "  Install with: brew install llvm cppcheck (macOS)" >&2
+        echo "             or: apt-get install clang-tidy cppcheck (Debian/Ubuntu)" >&2
+        echo "           then: pipx install lizard==1.23.0" >&2
         exit 1
     fi
 done
@@ -4911,6 +4942,7 @@ done
 if [ ! -f build/compile_commands.json ]; then
     echo "✗ build/compile_commands.json not found - clang-tidy needs it" >&2
     echo "  Configure the build first (CMAKE_EXPORT_COMPILE_COMMANDS is ON):" >&2
+    echo "    conan profile detect --exist-ok" >&2
     echo "    conan install . --output-folder=build --build=missing" >&2
     echo "    cmake -B build -S . \\\\" >&2
     echo "        -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake" >&2
@@ -4928,8 +4960,24 @@ TIDY_ARGS=(-p build)
 if $FIX; then
     TIDY_ARGS+=(-fix)
 fi
-find src tests -name '*.cpp' -print0 | \\
-    xargs -0 clang-tidy "${TIDY_ARGS[@]}" || \\
+# Analyze what the CMake build compiles. A source outside it has no
+# compile command, so clang-tidy could not find its headers: here that is
+# src/main.cpp, which needs the Tizen SDK. Skips are named, never silent,
+# and cppcheck and lizard below still cover those files.
+TIDY_FILES=()
+while IFS= read -r source; do
+    if grep -qF "\\"$PROJECT_ROOT/$source\\"" build/compile_commands.json; then
+        TIDY_FILES+=("$source")
+    else
+        echo "  skipping $source (not part of the CMake build)"
+    fi
+done < <(find src tests -name '*.cpp' | sort)
+if [ ${#TIDY_FILES[@]} -eq 0 ]; then
+    echo "✗ no source in build/compile_commands.json matches this checkout" >&2
+    echo "  Delete build/ and configure again" >&2
+    exit 1
+fi
+clang-tidy "${TIDY_ARGS[@]}" "${TIDY_FILES[@]}" || \\
     { echo "✗ clang-tidy found issues" >&2; exit 1; }
 
 echo "--- cppcheck ---"
@@ -4989,10 +5037,8 @@ both the test build and the coverage denominator (see CMakeLists.txt).
 
 OPTIONS:
     --coverage  Rebuild with -DENABLE_COVERAGE=ON and enforce
-                >=${THRESHOLD}% line coverage via gcov/lcov
-                (install: brew install lcov / apt-get install lcov;
-                with clang toolchains point lcov at llvm-cov:
-                lcov --gcov-tool 'llvm-cov gcov' ...)
+                >=${THRESHOLD}% line coverage with gcovr
+                (install: pipx install gcovr==8.9)
     --verbose   Show detailed output
     --help      Display this help message
 
@@ -5017,6 +5063,7 @@ fi
 
 if [ ! -f build/CMakeCache.txt ]; then
     echo "✗ build/ is not configured - run the setup steps first:" >&2
+    echo "    conan profile detect --exist-ok" >&2
     echo "    conan install . --output-folder=build --build=missing" >&2
     echo "    cmake -B build -S . \\\\" >&2
     echo "        -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake \\\\" >&2
@@ -5025,42 +5072,44 @@ if [ ! -f build/CMakeCache.txt ]; then
 fi
 
 if $COVERAGE; then
-    if ! command -v lcov &> /dev/null; then
-        echo "✗ lcov not found - the coverage gate needs it" >&2
-        echo "  Install with: brew install lcov (macOS)" >&2
-        echo "             or: apt-get install lcov (Debian/Ubuntu)" >&2
+    if ! command -v gcovr &> /dev/null; then
+        echo "✗ gcovr not found - the coverage gate needs it" >&2
+        echo "  Install with: pipx install gcovr==8.9" >&2
         exit 1
     fi
     # Reconfigure with gcov instrumentation (cached settings, including
     # the Conan toolchain file, are preserved by the existing build dir).
     cmake -B build -S . -DENABLE_COVERAGE=ON > /dev/null || \\
         { echo "✗ CMake coverage configure failed" >&2; exit 1; }
-    cmake --build build || { echo "✗ Build failed" >&2; exit 1; }
 fi
 
+# Always build: ctest alone would run whatever binary was there before.
+cmake --build build || { echo "✗ Build failed" >&2; exit 1; }
+
 echo "=== Running Tests (ctest) ==="
+
+if $COVERAGE; then
+    # Counters add up across runs, so clear any left from an earlier one.
+    find build -name '*.gcda' -delete
+fi
 
 ctest --test-dir build --output-on-failure || \\
     { echo "✗ Tests failed" >&2; exit 1; }
 
 if $COVERAGE; then
-    # Capture coverage and keep only first-party sources: the Catch2/
-    # system headers and the tests themselves are not the measured code.
-    lcov --capture --directory build --output-file build/coverage.info \\
-        > /dev/null || { echo "✗ lcov capture failed" >&2; exit 1; }
-    lcov --extract build/coverage.info "*/src/*" "*/inc/*" \\
-        --output-file build/coverage.info > /dev/null || \\
-        { echo "✗ lcov extract failed" >&2; exit 1; }
-
-    COVERAGE_PCT="$(lcov --summary build/coverage.info 2>&1 | \\
-        awk '/lines/ { gsub(/%/, "", $2); print $2; exit }')"
-    if [ -z "$COVERAGE_PCT" ]; then
-        echo "✗ Could not parse lcov summary" >&2
-        exit 1
+    # Only first-party sources count: not the tests, not Catch2.
+    GCOVR_ARGS=(--root . --filter src/ --filter inc/)
+    # Clang writes its own coverage format, which llvm-cov reads.
+    if grep -qsE 'COMPILER_ID "(Apple)?Clang"' \\
+        build/CMakeFiles/*/CMakeCXXCompiler.cmake; then
+        if command -v xcrun &> /dev/null; then
+            GCOVR_ARGS+=(--gcov-executable "xcrun llvm-cov gcov")
+        else
+            GCOVR_ARGS+=(--gcov-executable "llvm-cov gcov")
+        fi
     fi
-    echo "Line coverage: ${COVERAGE_PCT}% (threshold: ${THRESHOLD}%)"
-    awk -v pct="$COVERAGE_PCT" -v thr="$THRESHOLD" \\
-        'BEGIN { exit (pct + 0 >= thr) ? 0 : 1 }' || \\
+    gcovr "${GCOVR_ARGS[@]}" --lcov build/coverage.info --txt - \\
+        --fail-under-line "$THRESHOLD" build || \\
         { echo "✗ Coverage below ${THRESHOLD}%" >&2; exit 1; }
 fi
 
@@ -5098,15 +5147,20 @@ Division of labor:
   - cppcheck and clang-tidy's clang-analyzer-*/cert-*/bugprone-*
     checks run in lint.sh.
   - This script adds flawfinder's CWE-mapped dangerous-API scan
-    (install: pip install flawfinder).
+    (install: pipx install flawfinder==2.0.20) and scans the Conan
+    dependencies for known CVEs with osv-scanner. The CVE scan needs
+    network access but no API key.
+  - The full Clang Static Analyzer (scan-build) is not run: it has to
+    wrap a whole build, so add it to CI if you want it.
 
 OPTIONS:
     --verbose   Show detailed output
     --help      Display this help message
 
 EXIT CODES:
-    0           No issues found (or flawfinder not installed; see below)
-    1           Risky constructs at or above the failure level detected
+    0           No issues found
+    1           Risky constructs, vulnerable dependencies, or a scan
+                that could not run
 EOF
             exit 0
             ;;
@@ -5123,24 +5177,31 @@ if $VERBOSE; then
     set -x
 fi
 
-echo "=== Security (flawfinder) ==="
+for tool in flawfinder conan osv-scanner; do
+    if ! command -v "$tool" &> /dev/null; then
+        echo "✗ $tool not found" >&2
+        echo "  Install with: pipx install flawfinder==2.0.20 conan==2.29.0" >&2
+        echo "           and: brew install osv-scanner, or download it from" >&2
+        echo "                https://github.com/google/osv-scanner/releases" >&2
+        exit 1
+    fi
+done
 
-# Pragmatic default: a missing flawfinder warns instead of failing so a
-# fresh clone passes check-all.sh out of the box. Tighten by replacing
-# the warning block with 'exit 1' once flawfinder is installed
-# everywhere (including CI). The full Clang Static Analyzer (scan-build)
-# is a further tighten-me: it needs a wrapped compilation, so wire it
-# into CI rather than this fast local gate.
-if ! command -v flawfinder &> /dev/null; then
-    echo "⚠ flawfinder not found - skipping dangerous-API scan" >&2
-    echo "⚠ Install with: pip install flawfinder" >&2
-    exit 0
-fi
+echo "=== Security (flawfinder + osv-scanner) ==="
 
+echo "--- flawfinder (dangerous APIs) ---"
 # --error-level=4 fails on high-risk hits while still reporting lower
 # levels; tighten the level downwards as findings are triaged.
 flawfinder --error-level=4 --minlevel=1 src inc tests || \\
     { echo "✗ flawfinder found risky constructs" >&2; exit 1; }
+
+echo "--- osv-scanner (dependency CVE scan) ---"
+# Conan resolves the dependency list, transitive packages included.
+mkdir -p build
+conan lock create . --lockfile-out build/conan.lock > /dev/null || \\
+    { echo "✗ Could not resolve the Conan dependencies" >&2; exit 1; }
+osv-scanner scan source --lockfile build/conan.lock || \\
+    { echo "✗ osv-scanner found vulnerable dependencies or could not run" >&2; exit 1; }
 
 echo "✓ Security checks passed"
 exit 0
@@ -5174,10 +5235,10 @@ Usage: $(basename "$0") [OPTIONS]
 Run all quality checks in sequence.
 
 Runs:
-  1. Format check (google-java-format)
+  1. Format check (google-java-format via Spotless)
   2. Static analysis + complexity <=10 (Checkstyle + PMD via Maven)
   3. Tests + coverage >=90% (mvn test + JaCoCo)
-  4. Security (SpotBugs + OWASP dependency-check via Maven)
+  4. Security (SpotBugs + osv-scanner CVE scan)
 
 OPTIONS:
     --verbose   Show detailed output
@@ -5218,7 +5279,7 @@ run_check() {
     # "${@}" is safe under set -u even when no extra args remain
     # (unlike a named local array, which needs the
     # ${args[@]+"${args[@]}"} guard the python template uses).
-    if "$SCRIPT_DIR/$script" "${@}" $VERBOSE_FLAG; then
+    if "$SCRIPT_DIR/$script" "${@}" ${VERBOSE_FLAG:+"$VERBOSE_FLAG"}; then
         PASSED_CHECKS+=("$check_name")
         echo "✓ $check_name passed"
     else
@@ -5228,7 +5289,7 @@ run_check() {
     echo ""
 }
 
-run_check "Format" "format.sh"
+run_check "Format" "format.sh" --check
 run_check "Linting" "lint.sh"
 run_check "Tests" "test.sh" --coverage
 run_check "Security" "security.sh"
@@ -5248,10 +5309,8 @@ fi
     def _java_format_script(self) -> str:
         """Generate Java format.sh script."""
         return """#!/usr/bin/env bash
-# scripts/format.sh - Format Java code
-# Usage: ./scripts/format.sh [--fix] [--check] [--verbose] [--help]
-# Default (no flags) writes formatting in place, same as --fix; use
-# --check for a non-mutating verification pass.
+# scripts/format.sh - Check Java formatting (--fix to write it)
+# Usage: ./scripts/format.sh [--check] [--fix] [--verbose] [--help]
 
 set -euo pipefail
 
@@ -5259,7 +5318,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
 FIX=false
-CHECK=false
 VERBOSE=false
 
 while [[ $# -gt 0 ]]; do
@@ -5269,7 +5327,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --check)
-            CHECK=true
+            FIX=false
             shift
             ;;
         --verbose)
@@ -5280,16 +5338,16 @@ while [[ $# -gt 0 ]]; do
             cat << EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Format Java code using google-java-format — the same binary the
-pre-commit hook invokes, so the two can never disagree.
+Check Java formatting with google-java-format, run by the Spotless Maven
+plugin. pom.xml pins the version, so there is nothing to install and the
+pre-commit hook and CI use the same one.
 
-Covers the Maven sources (src/) and the Android app module (app/);
-google-java-format takes no config file, so Google style is the single,
-unconfigurable standard (Checkstyle's google_checks accepts it).
+Covers the Maven sources (src/), the Android app module (app/) and the
+architecture test template (plans/).
 
 OPTIONS:
-    --fix       Apply formatting (default, writes in place)
-    --check     Check only, fail if formatting needed
+    --check     Check only, fail if formatting needed (default)
+    --fix       Write the formatting in place
     --verbose   Show detailed output
     --help      Display this help message
 
@@ -5312,30 +5370,22 @@ if $VERBOSE; then
     set -x
 fi
 
-if ! command -v google-java-format &> /dev/null; then
-    echo "✗ google-java-format not found" >&2
-    echo "  Install with: brew install google-java-format (macOS)" >&2
-    echo "  or wrap the all-deps release jar from" >&2
-    echo "  https://github.com/google/google-java-format/releases" >&2
-    echo "  in a 'google-java-format' launcher on your PATH" >&2
+if ! command -v mvn &> /dev/null; then
+    echo "✗ mvn not found - the formatter runs via Maven" >&2
+    echo "  Install with: brew install maven (macOS)" >&2
+    echo "             or: apt-get install maven (Debian/Ubuntu)" >&2
     exit 1
 fi
 
-echo "=== Formatting (google-java-format) ==="
+echo "=== Formatting (google-java-format via Spotless) ==="
 
-# find -exec ... + propagates a non-zero exit status when any
-# google-java-format invocation fails, so violations fail the script.
-# Fixing is the default; an explicit --fix overrides --check.
-if $CHECK && ! $FIX; then
-    find src app -type f -name '*.java' \\
-        -exec google-java-format --dry-run --set-exit-if-changed {} + || \\
-        { echo "✗ Format check failed" >&2; exit 1; }
-    echo "✓ Code formatting check passed"
-else
-    find src app -type f -name '*.java' \\
-        -exec google-java-format --replace {} + || \\
-        { echo "✗ Formatting failed" >&2; exit 1; }
+if $FIX; then
+    mvn -q spotless:apply || { echo "✗ Formatting failed" >&2; exit 1; }
     echo "✓ Code formatted successfully"
+else
+    mvn -q spotless:check || \\
+        { echo "✗ Format check failed - run ./scripts/format.sh --fix" >&2; exit 1; }
+    echo "✓ Code formatting check passed"
 fi
 exit 0
 """
@@ -5536,22 +5586,18 @@ Run security checks.
 Division of labor:
   - Secret scanning (gitleaks + detect-secrets) runs in pre-commit.
   - Checkstyle and PMD source analysis run in lint.sh.
-  - This script runs SpotBugs (static bytecode analysis) and OWASP
-    dependency-check CVE scanning, both via the Maven plugins pinned
-    in pom.xml — no extra installs.
-
-dependency-check needs an NVD API key (free:
-https://nvd.nist.gov/developers/request-an-api-key); without one the
-NVD download is throttled to impracticality, so the scan is skipped
-with a warning until NVD_API_KEY is exported.
+  - This script runs SpotBugs (static bytecode analysis) and scans the
+    resolved dependencies, test scope included, for known CVEs with
+    osv-scanner. The scan needs network access but no API key.
 
 OPTIONS:
     --verbose   Show detailed output
     --help      Display this help message
 
 EXIT CODES:
-    0           No issues found (or dependency-check skipped; see above)
-    1           SpotBugs findings or vulnerable dependencies (CVSS >= 7)
+    0           No issues found
+    1           SpotBugs findings, vulnerable dependencies, or a scan
+                that could not run
 EOF
             exit 0
             ;;
@@ -5575,7 +5621,14 @@ if ! command -v mvn &> /dev/null; then
     exit 1
 fi
 
-echo "=== Security (SpotBugs + OWASP dependency-check) ==="
+if ! command -v osv-scanner &> /dev/null; then
+    echo "✗ osv-scanner not found - the CVE scan needs it" >&2
+    echo "  Install with: brew install osv-scanner" >&2
+    echo "  or download it: https://github.com/google/osv-scanner/releases" >&2
+    exit 1
+fi
+
+echo "=== Security (SpotBugs + osv-scanner) ==="
 
 echo "--- SpotBugs (static bytecode analysis) ---"
 # spotbugs:check silently skips when target/classes is empty, so the
@@ -5583,20 +5636,13 @@ echo "--- SpotBugs (static bytecode analysis) ---"
 mvn -q compile spotbugs:check || \\
     { echo "✗ SpotBugs found issues" >&2; exit 1; }
 
-echo "--- OWASP dependency-check (CVE scan) ---"
-# Pragmatic default: a missing NVD API key warns instead of failing so
-# a fresh clone passes check-all.sh out of the box (the CVSS>=7 failure
-# bound lives in pom.xml). Tighten by replacing the warning block with
-# 'exit 1' once NVD_API_KEY is exported everywhere (including CI).
-if [ -z "${NVD_API_KEY:-}" ]; then
-    echo "⚠ NVD_API_KEY not set - skipping dependency CVE scan" >&2
-    echo "⚠ Request a free key:" >&2
-    echo "⚠   https://nvd.nist.gov/developers/request-an-api-key" >&2
-    echo "⚠ then export NVD_API_KEY before rerunning" >&2
-else
-    mvn -q -DnvdApiKey="$NVD_API_KEY" dependency-check:check || \\
-        { echo "✗ dependency-check found vulnerable dependencies" >&2; exit 1; }
-fi
+echo "--- osv-scanner (dependency CVE scan) ---"
+# Maven resolves the dependency list, so transitive and test-scoped
+# packages are scanned at the versions the build really uses.
+mvn -q cyclonedx:makeBom || \\
+    { echo "✗ Could not write target/bom.json" >&2; exit 1; }
+osv-scanner scan source --lockfile target/bom.json || \\
+    { echo "✗ osv-scanner found vulnerable dependencies or could not run" >&2; exit 1; }
 
 echo "✓ Security checks passed"
 exit 0
@@ -5723,7 +5769,7 @@ run_check() {
     # "${@}" is safe under set -u even when no extra args remain
     # (unlike a named local array, which needs the
     # ${args[@]+"${args[@]}"} guard the python template uses).
-    if "$SCRIPT_DIR/$script" "${@}" $VERBOSE_FLAG; then
+    if "$SCRIPT_DIR/$script" "${@}" ${VERBOSE_FLAG:+"$VERBOSE_FLAG"}; then
         PASSED_CHECKS+=("$check_name")
         echo "✓ $check_name passed"
     else
@@ -5733,7 +5779,7 @@ run_check() {
     echo ""
 }
 
-run_check "Format" "format.sh"
+run_check "Format" "format.sh" --check
 run_check "Linting" "lint.sh"
 run_check "Tests" "test.sh" --coverage
 run_check "Security" "security.sh"
@@ -5753,10 +5799,8 @@ fi
     def _csharp_format_script(self) -> str:
         """Generate C# format.sh script."""
         return """#!/usr/bin/env bash
-# scripts/format.sh - Format C# code
-# Usage: ./scripts/format.sh [--fix] [--check] [--verbose] [--help]
-# Default (no flags) writes formatting in place, same as --fix; use
-# --check for a non-mutating verification pass.
+# scripts/format.sh - Check C# formatting (--fix to write it)
+# Usage: ./scripts/format.sh [--check] [--fix] [--verbose] [--help]
 
 set -euo pipefail
 
@@ -5764,7 +5808,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
 FIX=false
-CHECK=false
 VERBOSE=false
 
 while [[ $# -gt 0 ]]; do
@@ -5774,7 +5817,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --check)
-            CHECK=true
+            FIX=false
             shift
             ;;
         --verbose)
@@ -5790,10 +5833,8 @@ hook invokes, so the two can never disagree. It ships inside the
 .NET SDK and reads .editorconfig, so the style standard has one home.
 
 OPTIONS:
-    --fix       Apply formatting (default, writes in place)
-    --check     Check only, fail if formatting needed
-                (--verify-no-changes exits non-zero on unformatted
-                code; a bare 'dotnet format' exits 0 either way)
+    --check     Check only, fail if formatting needed (default)
+    --fix       Write the formatting in place
     --verbose   Show detailed output
     --help      Display this help message
 
@@ -5819,21 +5860,19 @@ fi
 if ! command -v dotnet &> /dev/null; then
     echo "✗ dotnet not found" >&2
     echo "  Install with: brew install dotnet-sdk (macOS)" >&2
-    echo "             or: apt-get install dotnet-sdk-8.0 (Debian/Ubuntu)" >&2
+    echo "             or: apt-get install dotnet-sdk-10.0 (Debian/Ubuntu)" >&2
     exit 1
 fi
 
 echo "=== Formatting (dotnet format) ==="
 
-# Fixing is the default; an explicit --fix overrides --check.
-if $CHECK && ! $FIX; then
-    dotnet format --verify-no-changes || \\
-        { echo "✗ Format check failed" >&2; exit 1; }
-    echo "✓ Code formatting check passed"
-else
-    dotnet format || \\
-        { echo "✗ Formatting failed" >&2; exit 1; }
+if $FIX; then
+    dotnet format || { echo "✗ Formatting failed" >&2; exit 1; }
     echo "✓ Code formatted successfully"
+else
+    dotnet format --verify-no-changes || \\
+        { echo "✗ Format check failed - run ./scripts/format.sh --fix" >&2; exit 1; }
+    echo "✓ Code formatting check passed"
 fi
 exit 0
 """
@@ -5874,7 +5913,7 @@ TreatWarningsAsErrors) and this script restates none of it:
     covers dependency CVEs instead, so the two never double-report)
 
 Install: brew install dotnet-sdk (macOS) /
-         apt-get install dotnet-sdk-8.0 (Debian/Ubuntu)
+         apt-get install dotnet-sdk-10.0 (Debian/Ubuntu)
 
 OPTIONS:
     --verbose   Show detailed output
@@ -5902,7 +5941,7 @@ fi
 if ! command -v dotnet &> /dev/null; then
     echo "✗ dotnet not found - the analyzers run inside dotnet build" >&2
     echo "  Install with: brew install dotnet-sdk (macOS)" >&2
-    echo "             or: apt-get install dotnet-sdk-8.0 (Debian/Ubuntu)" >&2
+    echo "             or: apt-get install dotnet-sdk-10.0 (Debian/Ubuntu)" >&2
     exit 1
 fi
 
@@ -5979,7 +6018,7 @@ fi
 if ! command -v dotnet &> /dev/null; then
     echo "✗ dotnet not found - the test suite runs via the dotnet CLI" >&2
     echo "  Install with: brew install dotnet-sdk (macOS)" >&2
-    echo "             or: apt-get install dotnet-sdk-8.0 (Debian/Ubuntu)" >&2
+    echo "             or: apt-get install dotnet-sdk-10.0 (Debian/Ubuntu)" >&2
     exit 1
 fi
 
@@ -6027,21 +6066,17 @@ Division of labor:
     analyzer declared in the csproj: it runs inside every
     'dotnet build' (scripts/lint.sh, the pre-commit hook, CI), so this
     script does not rebuild just to re-run it.
-  - This script owns dependency CVE scanning via
-    'dotnet list package --vulnerable'.
-
-The vulnerable-package listing needs a package restore and queries the
-NuGet vulnerability database over the network; when it cannot run
-(offline, no restore) the scan is skipped with a warning rather than
-failing a fresh clone.
+  - This script owns dependency CVE scanning, transitive packages
+    included, via 'dotnet list package --vulnerable'. It needs network
+    access and fails if the scan cannot run.
 
 OPTIONS:
     --verbose   Show detailed output
     --help      Display this help message
 
 EXIT CODES:
-    0           No issues found (or the CVE scan skipped; see above)
-    1           Vulnerable NuGet packages reported
+    0           No vulnerable packages
+    1           Vulnerable packages, or a scan that could not run
 EOF
             exit 0
             ;;
@@ -6061,32 +6096,31 @@ fi
 if ! command -v dotnet &> /dev/null; then
     echo "✗ dotnet not found - the security checks run via the dotnet CLI" >&2
     echo "  Install with: brew install dotnet-sdk (macOS)" >&2
-    echo "             or: apt-get install dotnet-sdk-8.0 (Debian/Ubuntu)" >&2
+    echo "             or: apt-get install dotnet-sdk-10.0 (Debian/Ubuntu)" >&2
     exit 1
 fi
 
 echo "=== Security (vulnerable NuGet packages) ==="
 
-# The exit code of 'dotnet list package --vulnerable' stayed 0 even
-# with findings across several SDK lines (dotnet/sdk#25091), so the
-# gate greps the report line instead of trusting the exit code — the
-# grep is SDK-version-proof.
-#
-# Pragmatic default: when the listing itself cannot run (offline, no
-# restore yet), warn and skip so a fresh clone passes check-all.sh out
-# of the box. Tighten by replacing the warning block with 'exit 1'
-# once network access is guaranteed everywhere (including CI).
-if VULN_REPORT=$(dotnet list package --vulnerable 2>&1); then
-    if echo "$VULN_REPORT" | grep -q "has the following vulnerable packages"; then
-        echo "$VULN_REPORT"
-        echo "✗ Vulnerable NuGet packages found" >&2
-        exit 1
-    fi
-    echo "✓ No vulnerable NuGet packages reported"
-else
-    echo "⚠ Could not run the vulnerable-package scan" >&2
-    echo "⚠ (it needs 'dotnet restore' and network access to the" >&2
-    echo "⚠ NuGet vulnerability database) - skipping" >&2
+# 'dotnet list package --vulnerable' exits 0 even with findings on several
+# SDK lines (dotnet/sdk#25091), so the gate reads the report instead. The
+# report is localized, so pin its language or the match would miss.
+export DOTNET_CLI_UI_LANGUAGE=en
+dotnet restore || { echo "✗ dotnet restore failed" >&2; exit 1; }
+VULN_REPORT="$(dotnet list package --vulnerable --include-transitive 2>&1)" || {
+    echo "$VULN_REPORT" >&2
+    echo "✗ Could not run the vulnerable-package scan" >&2
+    exit 1
+}
+echo "$VULN_REPORT"
+if grep -q "has the following vulnerable packages" <<< "$VULN_REPORT"; then
+    echo "✗ Vulnerable NuGet packages found" >&2
+    exit 1
+fi
+# Only a clean report prints this line; anything else is not a pass.
+if ! grep -q "has no vulnerable packages" <<< "$VULN_REPORT"; then
+    echo "✗ The vulnerable-package scan gave no verdict" >&2
+    exit 1
 fi
 
 echo "✓ Security checks passed"

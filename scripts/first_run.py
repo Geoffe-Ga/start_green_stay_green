@@ -61,12 +61,15 @@ GATE_COMMANDS: Final = (
     "pre-commit run --all-files --show-diff-on-failure",
 )
 
-# Commands that only put tools in place. They can't pass or fail a check.
+# A step with this name downloads and unpacks tools, in as many commands as
+# that takes. Other steps may only use the installers listed below it.
+INSTALL_STEP: Final = "Install "
 INSTALL_PREFIXES: Final = (
     "apt-get ",
     "brew ",
     "bundle install",
     "cargo install ",
+    "cmake -B ",
     "conan ",
     "dotnet restore",
     "go install ",
@@ -317,6 +320,7 @@ def check_gates(jobs: list[Job]) -> None:
         command
         for job in jobs
         for step in job.steps
+        if not step.get("name", "").startswith(INSTALL_STEP)
         for command in commands(step.get("run", ""))
     ]
     gates = {command for command in ran if not command.startswith(INSTALL_PREFIXES)}

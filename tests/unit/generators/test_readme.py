@@ -1,11 +1,13 @@
 """Unit tests for README Generator."""
 
 from pathlib import Path
+import re
 import tempfile
 
 import pytest
 
 from start_green_stay_green.generators.base import SUPPORTED_LANGUAGES
+from start_green_stay_green.generators.ci import CIGenerator
 from start_green_stay_green.generators.readme import ReadmeConfig
 from start_green_stay_green.generators.readme import ReadmeGenerator
 
@@ -15,11 +17,11 @@ EXPECTED_COMMANDS: dict[str, list[str]] = {
     "typescript": ["npm ci", "npm test"],
     "go": ["go build", "go test"],
     "rust": ["cargo build", "cargo test"],
-    "java": ["mvn test", "mvn jacoco:check"],
+    "java": ["mvn test", "mvn clean verify"],
     "csharp": ["dotnet build", "dotnet test"],
     "ruby": ["bundle install", "rspec"],
     "swift": ["swift build", "swift test"],
-    "kotlin": ["./gradlew build", "./gradlew test"],
+    "kotlin": ["gradle assembleDebug", "gradle testDebugUnitTest"],
     "cpp": ["cmake --build build", "ctest --test-dir build"],
 }
 
@@ -483,8 +485,8 @@ class TestKotlinReadme:
         """Kotlin README documents Gradle build and test commands."""
         with tempfile.TemporaryDirectory() as tmpdir:
             content = self._readme_content(tmpdir)
-            assert "./gradlew build" in content
-            assert "./gradlew test" in content
+            assert "gradle assembleDebug" in content
+            assert "gradle testDebugUnitTest" in content
             assert "settings.gradle.kts" in content
 
     def test_kotlin_readme_documents_missing_gradle_wrapper(self) -> None:
@@ -517,13 +519,13 @@ class TestKotlinReadme:
         Inverted from the #356/#357 scaffolds, which truthfully deferred
         CI under a 'Planned / coming soon' section. #358 generates
         .github/workflows/ci.yml, so the README must document it as real
-        (ubuntu runners, JDK 17/21 matrix) and drop the planned section.
+        (ubuntu runners, the same check-all.sh) and drop the planned section.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             content = self._readme_content(tmpdir)
             assert "Planned / coming soon" not in content
             assert ".github/workflows/ci.yml" in content
-            assert "JDK 17 and 21" in content
+            assert "GitHub Actions (.github/workflows/ci.yml) running" in content
             assert "ubuntu" in content
 
     def test_kotlin_readme_instructs_pre_commit_install(self) -> None:
@@ -540,7 +542,8 @@ class TestKotlinReadme:
         """README documents installing the brew-distributed quality tools."""
         with tempfile.TemporaryDirectory() as tmpdir:
             content = self._readme_content(tmpdir)
-            assert "brew install ktlint detekt" in content
+            assert "brew install gradle osv-scanner" in content
+            assert "Gradle downloads ktlint and detekt itself" in content
 
     def test_kotlin_readme_documents_check_all_gate(self) -> None:
         """README points at the generated quality-gate entry point."""
@@ -592,7 +595,9 @@ class TestJavaReadme:
         with tempfile.TemporaryDirectory() as tmpdir:
             content = self._readme_content(tmpdir)
             assert "mvn test" in content
-            assert "mvn jacoco:check" in content
+            assert "mvn clean verify" in content
+            assert "mvn spotless:check" in content
+            assert "brew install osv-scanner" in content
             assert "mvn checkstyle:check" in content
             assert "mvn pmd:check" in content
             # The honest SpotBugs invocation compiles first:
@@ -630,7 +635,7 @@ class TestJavaReadme:
         """README surfaces the com.example application ID."""
         with tempfile.TemporaryDirectory() as tmpdir:
             content = self._readme_content(tmpdir)
-            assert "com.example.test_project" in content
+            assert "com.example.testproject" in content
 
 
 class TestCsharpReadme:
@@ -837,14 +842,14 @@ class TestCppReadme:
         Inverted from the #361/#362 scaffolds, which truthfully deferred
         CI under a 'Planned / coming soon' section. #363 generates
         .github/workflows/ci.yml, so the README must document it as real
-        (ubuntu runners, gcc/clang compiler matrix) and drop the planned
+        (ubuntu runners, the same check-all.sh) and drop the planned
         section (#365).
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             content = self._readme_content(tmpdir)
             assert "Planned / coming soon" not in content
             assert ".github/workflows/ci.yml" in content
-            assert "gcc and clang" in content
+            assert "GitHub Actions (`.github/workflows/ci.yml`) running" in content
             assert "ubuntu" in content
 
     def test_cpp_readme_only_checkmarks_generated_features(self) -> None:
@@ -883,14 +888,18 @@ class TestCppReadme:
     def test_cpp_readme_documents_quality_tool_installs(self) -> None:
         """README documents installing the quality toolchain.
 
-        clang-format/llvm/cppcheck/lcov come from brew or apt; lizard and
-        flawfinder are pip-installable — both install paths must appear.
+        LLVM and cppcheck come from brew or apt; the pinned Python tools
+        come from pipx, at the versions CI installs.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             content = self._readme_content(tmpdir)
-            assert "brew install clang-format llvm cppcheck lcov" in content
-            assert "apt-get install clang-format clang-tidy cppcheck lcov" in content
-            assert "pip install lizard flawfinder" in content
+            assert "brew install cmake llvm cppcheck osv-scanner pipx" in content
+            assert "apt-get install cmake clang-tidy cppcheck pipx" in content
+            ci = CIGenerator(language="cpp").generate_workflow_from_template().content
+            for tool in ("clang-format", "conan", "flawfinder", "gcovr", "lizard"):
+                (version,) = re.findall(rf"pipx install {tool}==([\d.]+)", content)
+                name = f"{tool.upper().replace('-', '_')}_VERSION"
+                assert f'{name}: "{version}"' in ci
 
     def test_cpp_readme_documents_check_all_gate(self) -> None:
         """README points at the generated quality-gate entry point."""

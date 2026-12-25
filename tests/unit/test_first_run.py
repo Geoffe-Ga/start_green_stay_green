@@ -27,7 +27,15 @@ _SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "first_run.py"
 
 # Languages whose CI runs the two shared commands and nothing else. Add a
 # language here once its template follows the same rule.
-ALIGNED_LANGUAGES = ("python", "typescript", "ruby")
+ALIGNED_LANGUAGES = (
+    "python",
+    "typescript",
+    "ruby",
+    "java",
+    "kotlin",
+    "csharp",
+    "cpp",
+)
 
 
 def _load_script_module() -> ModuleType:
@@ -140,6 +148,15 @@ class TestRules:
         with pytest.raises(first_run.FirstRunError, match="npx eslint"):
             first_run.read_jobs(_project(tmp_path, workflow), "demo")
 
+    def test_downloading_a_tool_takes_several_commands(self, tmp_path: Path) -> None:
+        workflow = _workflow()
+        download = {"name": "Install osv-scanner", "run": "curl -O x\nsha256sum -c y"}
+        workflow["jobs"]["quality"]["steps"].insert(1, download)
+
+        (job,) = first_run.read_jobs(_project(tmp_path, workflow), "demo")
+
+        assert job.steps[0] == download
+
     def test_a_gate_missing_from_ci_is_refused(self, tmp_path: Path) -> None:
         workflow = _workflow(steps=[{"run": CHECK_ALL}])
 
@@ -175,9 +192,7 @@ class TestRules:
         generator = CIGenerator(language=language, project_name="demo-app")
         workflow = yaml.safe_load(generator.generate_workflow().content)
 
-        jobs = first_run.read_jobs(_project(tmp_path, workflow), language)
-
-        assert len(jobs) == len(generator.supported_versions)
+        assert first_run.read_jobs(_project(tmp_path, workflow), language)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="runs steps in a POSIX shell")

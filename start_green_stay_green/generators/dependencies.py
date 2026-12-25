@@ -19,6 +19,8 @@ from start_green_stay_green.utils.cpp import CMAKE_MINIMUM_VERSION
 from start_green_stay_green.utils.cpp import CPP_STANDARD
 from start_green_stay_green.utils.cpp import cpp_identifier
 from start_green_stay_green.utils.csharp import COVERLET_MSBUILD_VERSION
+from start_green_stay_green.utils.csharp import DOTNET_SDK_VERSION
+from start_green_stay_green.utils.csharp import DOTNET_VERSION
 from start_green_stay_green.utils.csharp import NETARCHTEST_RULES_VERSION
 from start_green_stay_green.utils.csharp import SECURITY_CODE_SCAN_VERSION
 from start_green_stay_green.utils.csharp import TEST_SDK_VERSION
@@ -26,23 +28,33 @@ from start_green_stay_green.utils.csharp import XUNIT_RUNNER_VERSION
 from start_green_stay_green.utils.csharp import XUNIT_VERSION
 from start_green_stay_green.utils.java import ARCHUNIT_VERSION
 from start_green_stay_green.utils.java import CHECKSTYLE_PLUGIN_VERSION
-from start_green_stay_green.utils.java import DEPENDENCY_CHECK_PLUGIN_VERSION
+from start_green_stay_green.utils.java import CHECKSTYLE_VERSION
+from start_green_stay_green.utils.java import CYCLONEDX_PLUGIN_VERSION
+from start_green_stay_green.utils.java import GOOGLE_JAVA_FORMAT_VERSION
 from start_green_stay_green.utils.java import JACOCO_VERSION
 from start_green_stay_green.utils.java import JAVA_RELEASE
 from start_green_stay_green.utils.java import JUNIT4_VERSION
 from start_green_stay_green.utils.java import MAVEN_COMPILER_PLUGIN_VERSION
 from start_green_stay_green.utils.java import PMD_PLUGIN_VERSION
 from start_green_stay_green.utils.java import SPOTBUGS_PLUGIN_VERSION
+from start_green_stay_green.utils.java import SPOTLESS_PLUGIN_VERSION
 from start_green_stay_green.utils.java import SUREFIRE_VERSION
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.kotlin import ACTIVITY_COMPOSE_VERSION
 from start_green_stay_green.utils.kotlin import AGP_VERSION
+from start_green_stay_green.utils.kotlin import COMPILE_SDK
+from start_green_stay_green.utils.kotlin import COMPILE_SDK_MINOR
 from start_green_stay_green.utils.kotlin import COMPOSE_BOM_VERSION
+from start_green_stay_green.utils.kotlin import DETEKT_VERSION
 from start_green_stay_green.utils.kotlin import GRADLE_WRAPPER_VERSION
 from start_green_stay_green.utils.kotlin import JUNIT_VERSION
 from start_green_stay_green.utils.kotlin import KONSIST_VERSION
 from start_green_stay_green.utils.kotlin import KOTLIN_VERSION
 from start_green_stay_green.utils.kotlin import KOVER_VERSION
+from start_green_stay_green.utils.kotlin import KTLINT_VERSION
+from start_green_stay_green.utils.kotlin import LINT_TOOL_FIXES
+from start_green_stay_green.utils.kotlin import ROBOLECTRIC_VERSION
+from start_green_stay_green.utils.kotlin import TARGET_SDK
 from start_green_stay_green.utils.kotlin import WEAR_COMPOSE_VERSION
 from start_green_stay_green.utils.manifests import MANIFEST_PROJECT_NAME
 from start_green_stay_green.utils.manifests import read_manifest
@@ -548,19 +560,19 @@ nursery = "warn"
             the JaCoCo agent/report executions with a >=90% line-coverage
             rule (configured at plugin level so the CI's standalone
             ``mvn jacoco:check`` invocation picks it up too), the
-            Checkstyle (google_checks), PMD (stock rules plus the
-            pmd-ruleset.xml complexity companion), SpotBugs, and OWASP
-            dependency-check plugins matching the generated CI workflow
-            and quality scripts' ``mvn`` commands, and the test-scoped
+            Spotless (google-java-format), Checkstyle (google_checks),
+            PMD (stock rules plus the pmd-ruleset.xml complexity
+            companion), SpotBugs, and CycloneDX plugins the quality
+            scripts run, and the test-scoped
             ArchUnit dependency backing the architecture test template
             (#367).
         """
         return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!--
   Maven build for the PURE-LOGIC half of this project: src/main/java
-  and src/test/java only. It backs every mvn command in the generated
-  CI workflow (.github/workflows/ci.yml): test, jacoco:report,
-  jacoco:check, checkstyle:check, pmd:check, spotbugs:check.
+  and src/test/java only. Every quality tool scripts/check-all.sh runs
+  is pinned here, so a laptop, the pre-commit hooks and CI use the same
+  versions.
 
   THE TWO BUILDS: the Wear OS app module under app/ needs the Android
   SDK and the androidx.wear AAR, which plain Maven cannot consume (the
@@ -624,9 +636,8 @@ Wear OS app</description>
                 <version>{SUREFIRE_VERSION}</version>
             </plugin>
             <!-- Coverage gate: the plugin-level rules configuration is
-                 the single home of the >=90% bound, applied both to the
-                 lifecycle-bound check execution and to the CI's
-                 standalone `mvn jacoco:check` invocation. -->
+                 the single home of the >=90% bound; `mvn verify`
+                 enforces it. -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
@@ -666,13 +677,44 @@ Wear OS app</description>
                     </execution>
                 </executions>
             </plugin>
+            <!-- Formatting gate: google-java-format, pinned. Checked by
+                 `mvn spotless:check`, fixed by `mvn spotless:apply`. -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>{SPOTLESS_PLUGIN_VERSION}</version>
+                <configuration>
+                    <java>
+                        <includes>
+                            <include>src/**/*.java</include>
+                            <include>app/src/**/*.java</include>
+                            <include>plans/**/*.java</include>
+                        </includes>
+                        <googleJavaFormat>
+                            <version>{GOOGLE_JAVA_FORMAT_VERSION}</version>
+                        </googleJavaFormat>
+                    </java>
+                </configuration>
+            </plugin>
+            <!-- google_checks reports everything as a warning, and the
+                 goal only fails on errors by default, so the severity
+                 has to be lowered for this to be a gate at all. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
                 <version>{CHECKSTYLE_PLUGIN_VERSION}</version>
                 <configuration>
                     <configLocation>google_checks.xml</configLocation>
+                    <violationSeverity>warning</violationSeverity>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
                 </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.puppycrawl.tools</groupId>
+                        <artifactId>checkstyle</artifactId>
+                        <version>{CHECKSTYLE_VERSION}</version>
+                    </dependency>
+                </dependencies>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -680,10 +722,9 @@ Wear OS app</description>
                 <version>{PMD_PLUGIN_VERSION}</version>
                 <configuration>
                     <rulesets>
-                        <!-- PMD 7's category path for the curated
-                             baseline rules (the pre-7 rulesets/java/*
-                             paths no longer resolve). -->
-                        <ruleset>category/java/quickstart.xml</ruleset>
+                        <!-- PMD's bundled baseline rules. The leading
+                             slash is the path inside the pmd-java jar. -->
+                        <ruleset>/rulesets/java/quickstart.xml</ruleset>
                         <!-- Companion at the project root (written by the
                              scripts generator): the SINGLE home of the
                              cyclomatic-complexity <= 10 gate, shared by
@@ -693,7 +734,7 @@ Wear OS app</description>
                     </rulesets>
                 </configuration>
             </plugin>
-            <!-- Declared so the CI's `mvn spotbugs:check` resolves: the
+            <!-- Declared so `mvn spotbugs:check` resolves: the
                  com.github.spotbugs plugin group is not in Maven's
                  default plugin-prefix search path. NOTE: spotbugs:check
                  silently skips without compiled classes - run
@@ -704,17 +745,17 @@ Wear OS app</description>
                 <artifactId>spotbugs-maven-plugin</artifactId>
                 <version>{SPOTBUGS_PLUGIN_VERSION}</version>
             </plugin>
-            <!-- Declared so `mvn dependency-check:check` resolves (the
-                 org.owasp group is also outside Maven's default
-                 plugin-prefix search path). The CVSS >= 7 failure bound
-                 lives here; scripts/security.sh invokes the goal and
-                 documents the NVD_API_KEY requirement. -->
+            <!-- Writes target/bom.json, the resolved dependency list
+                 (test scope included) that scripts/security.sh scans
+                 with osv-scanner. -->
             <plugin>
-                <groupId>org.owasp</groupId>
-                <artifactId>dependency-check-maven</artifactId>
-                <version>{DEPENDENCY_CHECK_PLUGIN_VERSION}</version>
+                <groupId>org.cyclonedx</groupId>
+                <artifactId>cyclonedx-maven-plugin</artifactId>
+                <version>{CYCLONEDX_PLUGIN_VERSION}</version>
                 <configuration>
-                    <failBuildOnCVSS>7</failBuildOnCVSS>
+                    <includeTestScope>true</includeTestScope>
+                    <outputFormat>json</outputFormat>
+                    <skipNotDeployed>false</skipNotDeployed>
                 </configuration>
             </plugin>
         </plugins>
@@ -746,6 +787,19 @@ Wear OS app</description>
             self._csharp_csproj(),
         )
 
+        # Same SDK line on every machine: a runner or laptop with a newer
+        # major installed would otherwise apply that major's analyzers.
+        files["global.json"] = self._write_file(
+            "global.json",
+            f"""{{
+  "sdk": {{
+    "version": "{DOTNET_SDK_VERSION}",
+    "rollForward": "latestFeature"
+  }}
+}}
+""",
+        )
+
         return files
 
     def _csharp_csproj(self) -> str:
@@ -767,9 +821,14 @@ Wear OS app</description>
   -->
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net{DOTNET_VERSION}</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <!-- The app has its own Main. Without this the test SDK generates a
+         second one into the same assembly and the build stops with
+         CS0017 (more than one entry point). -->
+    <GenerateProgramFile>false</GenerateProgramFile>
 
     <!-- Roslyn analyzer gate (#370): the SDK analyzers run in every
          build and TreatWarningsAsErrors makes each `dotnet build`
@@ -788,7 +847,20 @@ Wear OS app</description>
     <Threshold>90</Threshold>
     <ThresholdType>line</ThresholdType>
     <ThresholdStat>total</ThresholdStat>
+    <!-- App and tests share one assembly, which Coverlet skips by default
+         as "the test assembly", leaving nothing measured. Include it, and
+         leave out the tests themselves so only app code counts. -->
+    <IncludeTestAssembly>true</IncludeTestAssembly>
+    <ExcludeByFile>**/tests/**/*.cs</ExcludeByFile>
+    <CoverletOutputFormat>opencover</CoverletOutputFormat>
+    <CoverletOutput>TestResults/</CoverletOutput>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- plans/ holds a template to copy into tests/. Compiling it in place
+         too would define its classes twice once it is copied. -->
+    <Compile Remove="plans/**" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Threshold home for the CA1502 cyclomatic-complexity ceiling
@@ -979,19 +1051,59 @@ include(":app")
         """Generate the root ``build.gradle.kts``.
 
         Returns:
-            Root build script pinning the Android Gradle Plugin, the
-            Kotlin Android plugin, the Compose compiler plugin (which
-            must match the Kotlin version), and the Kover coverage
-            plugin for all modules.
+            Root build script pinning the Android Gradle Plugin (which
+            compiles Kotlin itself since AGP 9), the Compose compiler
+            plugin (whose version sets the Kotlin version), the Kover
+            coverage plugin, and the ktlint and detekt tasks.
         """
-        return f"""// Root Gradle build: pins plugin versions for all modules.
-// The Compose compiler plugin version must match the Kotlin version.
+        return f"""// Root Gradle build: pins plugin and tool versions for all modules.
 plugins {{
     id("com.android.application") version "{AGP_VERSION}" apply false
-    id("org.jetbrains.kotlin.android") version "{KOTLIN_VERSION}" apply false
+    // AGP compiles Kotlin itself; this plugin's version sets which Kotlin.
     id("org.jetbrains.kotlin.plugin.compose") version "{KOTLIN_VERSION}" apply false
     // Kover: Kotlin-native code coverage (run: scripts/test.sh --coverage).
     id("org.jetbrains.kotlinx.kover") version "{KOVER_VERSION}" apply false
+}}
+
+// ktlint and detekt come from Maven Central at pinned versions, so there
+// is nothing to install and CI runs exactly what you run.
+val ktlint: Configuration by configurations.creating
+val detekt: Configuration by configurations.creating
+
+dependencies {{
+    ktlint("com.pinterest.ktlint:ktlint-cli:{KTLINT_VERSION}") {{
+        attributes {{
+            attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+        }}
+    }}
+    detekt("io.gitlab.arturbosch.detekt:detekt-cli:{DETEKT_VERSION}")
+}}
+
+val ktlintGlobs = listOf("**/*.kt", "**/*.kts", "!**/build/**")
+
+tasks.register<JavaExec>("ktlintCheck") {{
+    description = "Checks Kotlin formatting."
+    group = "verification"
+    classpath = ktlint
+    mainClass = "com.pinterest.ktlint.Main"
+    args(ktlintGlobs)
+}}
+
+tasks.register<JavaExec>("ktlintFormat") {{
+    description = "Fixes Kotlin formatting."
+    group = "formatting"
+    classpath = ktlint
+    mainClass = "com.pinterest.ktlint.Main"
+    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+    args(listOf("--format") + ktlintGlobs)
+}}
+
+tasks.register<JavaExec>("detekt") {{
+    description = "Runs static analysis, complexity gate included."
+    group = "verification"
+    classpath = detekt
+    mainClass = "io.gitlab.arturbosch.detekt.cli.Main"
+    args("--input", "app/src", "--config", "detekt.yml", "--build-upon-default-config")
 }}
 """
 
@@ -1016,30 +1128,32 @@ kotlin.code.style=official
             Android application module configured for Wear OS: minSdk 30
             (Wear OS 3, the Galaxy Watch 4+ baseline), Compose enabled,
             Jetpack Compose for Wear OS dependencies, a JUnit
-            ``testImplementation`` so ``./gradlew test`` runs the
+            ``testImplementation`` so ``testDebugUnitTest`` runs the
             generated unit-test scaffold, the Kover coverage gate
             (>=90% on the debug variant, run by ``scripts/test.sh
             --coverage``), and the Konsist dependency backing the
             generated architecture test (#357).
         """
         namespace = android_package(self.config.package_name)
+        lint_fixes = "\n".join(f'        "{fix}",' for fix in LINT_TOOL_FIXES)
         return f"""// Android application module for the Wear OS app.
 plugins {{
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlinx.kover")
 }}
 
 android {{
     namespace = "{namespace}"
-    compileSdk = 35
+    compileSdk {{
+        version = release({COMPILE_SDK}) {{ minorApiLevel = {COMPILE_SDK_MINOR} }}
+    }}
 
     defaultConfig {{
         applicationId = "{namespace}"
         // Wear OS 3 (Galaxy Watch 4+) baseline.
         minSdk = 30
-        targetSdk = 35
+        targetSdk = {TARGET_SDK}
         versionCode = 1
         versionName = "0.1.0"
     }}
@@ -1052,10 +1166,28 @@ android {{
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }}
+
+    testOptions {{
+        // Robolectric needs the merged resources to start the activity.
+        unitTests.isIncludeAndroidResources = true
+    }}
 }}
 
-kotlin {{
-    jvmToolchain(17)
+// Records the versions every configuration resolves to, for the CVE scan
+// in scripts/security.sh. Lenient: a record, not a pin that could fail a
+// build after a dependency bump.
+dependencyLocking {{
+    lockAllConfigurations()
+    lockMode = LockMode.LENIENT
+    lockFile = layout.buildDirectory.file("gradle.lockfile")
+}}
+
+// Android lint's own classpath asks for versions with known CVEs. These
+// are build tools and never ship in the app.
+configurations.matching {{ it.name == "androidLintTool" }}.configureEach {{
+    resolutionStrategy.force(
+{lint_fixes}
+    )
 }}
 
 // Coverage gate: scripts/test.sh --coverage runs koverVerifyDebug, which
@@ -1081,8 +1213,13 @@ dependencies {{
     implementation("androidx.wear.compose:compose-material:{WEAR_COMPOSE_VERSION}")
     implementation("androidx.wear.compose:compose-foundation:{WEAR_COMPOSE_VERSION}")
 
-    // JUnit scaffold for the unit tests (run: ./gradlew test).
+    // JUnit scaffold for the unit tests (run: scripts/test.sh). Robolectric
+    // runs the Compose UI test on the JVM, with no emulator.
     testImplementation("junit:junit:{JUNIT_VERSION}")
+    testImplementation("org.robolectric:robolectric:{ROBOLECTRIC_VERSION}")
+    testImplementation(platform("androidx.compose:compose-bom:{COMPOSE_BOM_VERSION}"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 
     // Konsist backs the generated architecture test: copy
     // plans/architecture/ArchitectureTest.kt into app/src/test/kotlin/

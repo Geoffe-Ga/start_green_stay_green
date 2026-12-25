@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Maven build for the PURE-LOGIC half of this project: src/main/java
-  and src/test/java only. It backs every mvn command in the generated
-  CI workflow (.github/workflows/ci.yml): test, jacoco:report,
-  jacoco:check, checkstyle:check, pmd:check, spotbugs:check.
+  and src/test/java only. Every quality tool scripts/check-all.sh runs
+  is pinned here, so a laptop, the pre-commit hooks and CI use the same
+  versions.
 
   THE TWO BUILDS: the Wear OS app module under app/ needs the Android
   SDK and the androidx.wear AAR, which plain Maven cannot consume (the
@@ -48,7 +48,7 @@
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit</artifactId>
-            <version>1.4.1</version>
+            <version>1.5.1</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -58,21 +58,20 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.13.0</version>
+                <version>3.16.0</version>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>3.5.2</version>
+                <version>3.7.0</version>
             </plugin>
             <!-- Coverage gate: the plugin-level rules configuration is
-                 the single home of the >=90% bound, applied both to the
-                 lifecycle-bound check execution and to the CI's
-                 standalone `mvn jacoco:check` invocation. -->
+                 the single home of the >=90% bound; `mvn verify`
+                 enforces it. -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.12</version>
+                <version>0.8.16</version>
                 <configuration>
                     <rules>
                         <rule>
@@ -108,24 +107,54 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- Formatting gate: google-java-format, pinned. Checked by
+                 `mvn spotless:check`, fixed by `mvn spotless:apply`. -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>3.12.0</version>
+                <configuration>
+                    <java>
+                        <includes>
+                            <include>src/**/*.java</include>
+                            <include>app/src/**/*.java</include>
+                            <include>plans/**/*.java</include>
+                        </includes>
+                        <googleJavaFormat>
+                            <version>2.0.0</version>
+                        </googleJavaFormat>
+                    </java>
+                </configuration>
+            </plugin>
+            <!-- google_checks reports everything as a warning, and the
+                 goal only fails on errors by default, so the severity
+                 has to be lowered for this to be a gate at all. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
                 <version>3.6.0</version>
                 <configuration>
                     <configLocation>google_checks.xml</configLocation>
+                    <violationSeverity>warning</violationSeverity>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
                 </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>com.puppycrawl.tools</groupId>
+                        <artifactId>checkstyle</artifactId>
+                        <version>14.5.0</version>
+                    </dependency>
+                </dependencies>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-pmd-plugin</artifactId>
-                <version>3.26.0</version>
+                <version>3.28.0</version>
                 <configuration>
                     <rulesets>
-                        <!-- PMD 7's category path for the curated
-                             baseline rules (the pre-7 rulesets/java/*
-                             paths no longer resolve). -->
-                        <ruleset>category/java/quickstart.xml</ruleset>
+                        <!-- PMD's bundled baseline rules. The leading
+                             slash is the path inside the pmd-java jar. -->
+                        <ruleset>/rulesets/java/quickstart.xml</ruleset>
                         <!-- Companion at the project root (written by the
                              scripts generator): the SINGLE home of the
                              cyclomatic-complexity <= 10 gate, shared by
@@ -135,7 +164,7 @@
                     </rulesets>
                 </configuration>
             </plugin>
-            <!-- Declared so the CI's `mvn spotbugs:check` resolves: the
+            <!-- Declared so `mvn spotbugs:check` resolves: the
                  com.github.spotbugs plugin group is not in Maven's
                  default plugin-prefix search path. NOTE: spotbugs:check
                  silently skips without compiled classes - run
@@ -144,19 +173,19 @@
             <plugin>
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
-                <version>4.8.6.6</version>
+                <version>4.10.5.0</version>
             </plugin>
-            <!-- Declared so `mvn dependency-check:check` resolves (the
-                 org.owasp group is also outside Maven's default
-                 plugin-prefix search path). The CVSS >= 7 failure bound
-                 lives here; scripts/security.sh invokes the goal and
-                 documents the NVD_API_KEY requirement. -->
+            <!-- Writes target/bom.json, the resolved dependency list
+                 (test scope included) that scripts/security.sh scans
+                 with osv-scanner. -->
             <plugin>
-                <groupId>org.owasp</groupId>
-                <artifactId>dependency-check-maven</artifactId>
-                <version>12.1.3</version>
+                <groupId>org.cyclonedx</groupId>
+                <artifactId>cyclonedx-maven-plugin</artifactId>
+                <version>2.9.3</version>
                 <configuration>
-                    <failBuildOnCVSS>7</failBuildOnCVSS>
+                    <includeTestScope>true</includeTestScope>
+                    <outputFormat>json</outputFormat>
+                    <skipNotDeployed>false</skipNotDeployed>
                 </configuration>
             </plugin>
         </plugins>
