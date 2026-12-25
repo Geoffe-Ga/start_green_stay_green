@@ -189,6 +189,13 @@ runner, so a local run and CI agree. Local prerequisites: a Mac with
 Xcode 16 or later (swift-format ships with it) and
 `brew install swiftlint osv-scanner periphery`.
 
+Both of its CI jobs need GitHub's Mac machines: SwiftUI, `xcodebuild` and
+the watch simulator exist nowhere else. A push of a new project uses about
+5 Mac minutes. That's free in a public repository. In a private one, a Mac
+minute takes about ten times as much from the plan's monthly allowance as a
+Linux minute ($0.062 against $0.006 in December 2026; see
+[GitHub's prices](https://docs.github.com/en/billing/reference/actions-runner-pricing)).
+
 **Kotlin Toolchain**:
 
 A `--language kotlin` project is a Gradle (Kotlin DSL) Wear OS app
