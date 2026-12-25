@@ -20,6 +20,11 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ### Fixed
 
+- **Every command in a new TypeScript project's README works.** `npm start`,
+  `npm run lint:fix` and `npm run test:watch` were named there but missing
+  from `package.json`. The README now also starts with
+  `./scripts/check-all.sh`, the one command CI runs
+  (Geoffe-Ga/app-goblin#74).
 - **No project claims a license it has no file for.** Every generated
   README, and the Python, TypeScript and Rust manifests, said MIT with no
   LICENSE file. Now `green init --license mit` or `apache-2.0` writes the
