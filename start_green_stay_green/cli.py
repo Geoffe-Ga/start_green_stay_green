@@ -78,6 +78,7 @@ from start_green_stay_green.generators.dependencies import DependencyConfig
 from start_green_stay_green.generators.github_actions import (
     GitHubActionsReviewGenerator,
 )
+from start_green_stay_green.generators.gitignore import render_gitignore
 from start_green_stay_green.generators.metrics import (
     LANGUAGE_TOOLS as METRICS_LANGUAGE_TOOLS,
 )
@@ -116,6 +117,7 @@ from start_green_stay_green.utils.enhance_state import load_state
 from start_green_stay_green.utils.enhance_state import save_state
 from start_green_stay_green.utils.file_writer import FileWriter
 from start_green_stay_green.utils.fs import is_windows
+from start_green_stay_green.utils.naming import package_identifier
 from start_green_stay_green.utils.timing import TimingReport
 from start_green_stay_green.utils.timing import set_active_report
 from start_green_stay_green.utils.timing import step_timer
@@ -1029,7 +1031,7 @@ def _generate_structure_step(
         config = StructureConfig(
             project_name=project_name,
             language=language,
-            package_name=project_name.replace("-", "_"),
+            package_name=package_identifier(project_name),
         )
         generator = StructureGenerator(project_path, config, file_writer=file_writer)
         generator.generate()
@@ -1047,7 +1049,7 @@ def _generate_dependencies_step(
         config = DependencyConfig(
             project_name=project_name,
             language=language,
-            package_name=project_name.replace("-", "_"),
+            package_name=package_identifier(project_name),
         )
         generator = DependenciesGenerator(project_path, config, file_writer=file_writer)
         generator.generate()
@@ -1065,7 +1067,7 @@ def _generate_tests_step(
         config = TestsConfig(
             project_name=project_name,
             language=language,
-            package_name=project_name.replace("-", "_"),
+            package_name=package_identifier(project_name),
         )
         generator = TestsGenerator(project_path, config, file_writer=file_writer)
         generator.generate()
@@ -1083,7 +1085,7 @@ def _generate_readme_step(
         config = ReadmeConfig(
             project_name=project_name,
             language=language,
-            package_name=project_name.replace("-", "_"),
+            package_name=package_identifier(project_name),
         )
         generator = ReadmeGenerator(project_path, config, file_writer=file_writer)
         generator.generate()
@@ -1182,7 +1184,7 @@ def _generate_scripts_step(
     with step_timer("scripts"), console.status(f"Generating {language} scripts..."):
         scripts_config = ScriptConfig(
             language=language,
-            package_name=project_name.replace("-", "_"),
+            package_name=package_identifier(project_name),
         )
         scripts_generator = ScriptsGenerator(
             output_dir=scripts_dir,
@@ -1192,6 +1194,32 @@ def _generate_scripts_step(
         )
         scripts_generator.generate()
     console.print(f"[green]✓[/green] Generated {language} scripts")
+
+
+def _scripts_location(project_path: Path, language: str) -> str:
+    """Return where this language's gate scripts were written.
+
+    Args:
+        project_path: Project root directory.
+        language: Programming language of the scripts.
+
+    Returns:
+        ``scripts/<language>`` when the project holds more than one
+        language's scripts, otherwise ``scripts``.
+    """
+    nested = f"scripts/{language}"
+    if (project_path / nested / "check-all.sh").exists():
+        return nested
+    return "scripts"
+
+
+def _generate_gitignore_step(
+    project_path: Path,
+    languages: tuple[str, ...],
+    file_writer: FileWriter,
+) -> None:
+    """Generate ``.gitignore``, keeping one that already exists."""
+    file_writer.write_file(project_path / ".gitignore", render_gitignore(languages))
 
 
 def _generate_precommit_step(
@@ -1217,7 +1245,9 @@ def _generate_precommit_step(
         precommit_config = GenerationConfig(
             project_name=project_name,
             language=language,
-            language_config={},
+            language_config={
+                "scripts_dir": _scripts_location(project_path, language),
+            },
         )
         precommit_generator = PreCommitGenerator(orchestrator=None)
         precommit_result = precommit_generator.generate(precommit_config)
@@ -1343,6 +1373,21 @@ def _generate_ralph_loop_step(
     console.print("[green]✓[/green] Generated Ralph fleet loop (opt-in)")
 
 
+def _write_workflow(
+    project_path: Path,
+    name: str,
+    content: str,
+    file_writer: FileWriter | None,
+) -> None:
+    """Write one GitHub Actions workflow, keeping an existing file if asked to."""
+    workflows_dir = project_path / ".github" / "workflows"
+    workflows_dir.mkdir(parents=True, exist_ok=True)
+    if file_writer is not None:
+        file_writer.write_file(workflows_dir / name, content)
+    else:
+        (workflows_dir / name).write_text(content, encoding="utf-8")
+
+
 def _generate_ci_step(
     project_path: Path,
     project_name: str,
@@ -1352,7 +1397,8 @@ def _generate_ci_step(
 ) -> None:
     """Generate the CI pipeline.
 
-    Always runs the deterministic template path so a project is never
+    Also writes the weekly mutation-test workflow for a language that has
+    one. Always runs the deterministic template path so a project is never
     missing CI just because the user has no API key.
     ``pass2.orchestrator`` is only used to opt into the legacy AI-tuned
     path for backward compatibility; ``pass2`` as a whole may be
@@ -1382,14 +1428,14 @@ def _generate_ci_step(
             language,
             project_name=project_name,
         )
-        workflow = ci_generator.generate_workflow(windows_ci=pass2.windows_ci)
-        workflows_dir = project_path / ".github" / "workflows"
-        workflows_dir.mkdir(parents=True, exist_ok=True)
-        ci_file = workflows_dir / "ci.yml"
-        if file_writer is not None:
-            file_writer.write_file(ci_file, workflow.content)
-        else:
-            ci_file.write_text(workflow.content, encoding="utf-8")
+        scripts_dir = _scripts_location(project_path, language)
+        workflow = ci_generator.generate_workflow(
+            windows_ci=pass2.windows_ci, scripts_dir=scripts_dir
+        )
+        _write_workflow(project_path, "ci.yml", workflow.content, file_writer)
+        mutation = ci_generator.generate_mutation_workflow(scripts_dir=scripts_dir)
+        if mutation is not None:
+            _write_workflow(project_path, "mutation.yml", mutation, file_writer)
     console.print("[green]✓[/green] Generated CI pipeline")
 
 
@@ -1407,15 +1453,12 @@ def _generate_review_step(
     with step_timer("review"), console.status("Generating GitHub Actions review..."):
         review_generator = GitHubActionsReviewGenerator()
         review_result = review_generator.generate()
-        workflows_dir = project_path / ".github" / "workflows"
-        workflows_dir.mkdir(parents=True, exist_ok=True)
-        workflow_file = workflows_dir / "code-review.yml"
-        if file_writer is not None:
-            file_writer.write_file(workflow_file, review_result["workflow_content"])
-        else:
-            workflow_file.write_text(
-                review_result["workflow_content"], encoding="utf-8"
-            )
+        _write_workflow(
+            project_path,
+            "code-review.yml",
+            review_result["workflow_content"],
+            file_writer,
+        )
     console.print("[green]✓[/green] Generated GitHub Actions review")
 
 
@@ -1712,7 +1755,7 @@ def _write_initial_metrics_json(
         },
     }
     (docs_dir / "metrics.json").write_text(
-        json.dumps(initial_metrics, indent=2),
+        json.dumps(initial_metrics, indent=2) + "\n",
         encoding="utf-8",
     )
 
@@ -1971,6 +2014,7 @@ def _generate_project_files(
             _generate_precommit_step(project_path, project_name, language, file_writer)
 
         # Shared steps (run once, using primary language)
+        _generate_gitignore_step(project_path, languages, file_writer)
         _generate_readme_step(project_path, project_name, primary_language, file_writer)
         _generate_skills_step(project_path, file_writer)
         _generate_ralph_loop_step(
@@ -2014,7 +2058,7 @@ def _generate_project_files(
 # "python" is intentionally absent: its venv activation line depends on the
 # user's shell, so its steps are built dynamically in _get_setup_instructions.
 _LANG_SETUP_STEPS: dict[str, list[str]] = {
-    "typescript": ["npm install"],
+    "typescript": ["npm ci"],
     "go": ["go mod download"],
     "rust": ["cargo build"],
     "swift": ["swift package resolve", "swift build"],
@@ -2042,7 +2086,7 @@ _LANG_SETUP_STEPS: dict[str, list[str]] = {
     # quality policy (#370), so the single command verifies the scaffold.
     "csharp": ["dotnet test"],
     # bundle install provisions the pinned quality gems (rspec,
-    # rubocop, simplecov, bundler-audit, packwerk) and `bundle exec
+    # rubocop, simplecov, bundler-audit) and `bundle exec
     # rspec` verifies the scaffold (#373) — the csharp #371 lesson:
     # never leave a supported language on the unknown-language default
     # path.
@@ -2108,7 +2152,7 @@ def _quote_path_for_shell(os_name: str, path: Path) -> str:
     return shlex.quote(str(path))
 
 
-def _check_all_command(os_name: str) -> str:
+def _check_all_command(os_name: str, scripts_dir: str = "scripts") -> str:
     """Return the command that runs a generated project's check-all gate.
 
     On POSIX the generated ``scripts/check-all.sh`` carries the
@@ -2122,14 +2166,31 @@ def _check_all_command(os_name: str) -> str:
 
     Args:
         os_name: Platform identifier, typically ``os.name``.
+        scripts_dir: Folder holding the script. Multi-language projects
+            keep one set per language in ``scripts/<language>``.
 
     Returns:
         The shell command that runs all quality checks in the
         generated project.
     """
     if os_name == "nt":
-        return "bash scripts/check-all.sh"
-    return "./scripts/check-all.sh"
+        return f"bash {scripts_dir}/check-all.sh"
+    return f"./{scripts_dir}/check-all.sh"
+
+
+def _check_all_commands(languages: Sequence[str], os_name: str) -> list[str]:
+    """Return every check-all command a project needs.
+
+    Args:
+        languages: The project's languages, without duplicates.
+        os_name: Platform identifier, typically ``os.name``.
+
+    Returns:
+        One command, or one per language when there are several.
+    """
+    if len(languages) > 1:
+        return [_check_all_command(os_name, f"scripts/{lang}") for lang in languages]
+    return [_check_all_command(os_name)]
 
 
 def _get_setup_instructions(
@@ -2142,8 +2203,9 @@ def _get_setup_instructions(
     """Return language-specific setup commands for a generated project.
 
     For multi-language projects, language-specific steps are concatenated
-    in the order the languages appear. Shared steps (cd, pre-commit
-    install, check-all) are not duplicated. Every shell-sensitive line
+    in the order the languages appear, with one check-all per language.
+    ``git init`` comes before ``pre-commit install``, which fails outside
+    a repository. Every shell-sensitive line
     is platform-aware via one canonical helper each: cd quoting
     (:func:`_quote_path_for_shell`), venv activation
     (:func:`_venv_activation_command`), and the check-all invocation
@@ -2167,10 +2229,9 @@ def _get_setup_instructions(
         Ordered list of shell commands to set up and verify the project.
     """
     cd = f"cd {_quote_path_for_shell(os_name, project_path)}"
-    common_tail = ["pre-commit install", _check_all_command(os_name)]
-
+    unique = list(dict.fromkeys(languages))
     middle: list[str] = []
-    for lang in dict.fromkeys(languages):
+    for lang in unique:
         if lang == "python":
             middle.extend(
                 [
@@ -2182,7 +2243,8 @@ def _get_setup_instructions(
         else:
             middle.extend(_LANG_SETUP_STEPS.get(lang, []))
 
-    return [cd, *middle, *common_tail]
+    checks = _check_all_commands(unique, os_name)
+    return [cd, *middle, "git init", "pre-commit install", *checks]
 
 
 def _print_setup_instructions(languages: Sequence[str], project_path: Path) -> None:

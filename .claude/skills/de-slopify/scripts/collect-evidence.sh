@@ -67,7 +67,7 @@ if [[ -n "${DESLOP_PY_DIRS:-}" ]]; then
   for d in $DESLOP_PY_DIRS; do [[ -d "$d" ]] && PY_DIRS+=("$d"); done
 elif [[ -d backend/src ]]; then
   PY_DIRS=(backend/src)
-elif [[ -d src ]] && find src -name '*.py' -print -quit 2>/dev/null | grep -q .; then
+elif [[ -d src && -n "$(find src -name '*.py' -print -quit 2>/dev/null)" ]]; then
   PY_DIRS=(src)
 else
   for d in */; do
@@ -83,8 +83,9 @@ if [[ -n "${DESLOP_TS_DIRS:-}" ]]; then
   for d in $DESLOP_TS_DIRS; do [[ -d "$d" ]] && TS_DIRS+=("$d"); done
 else
   for d in frontend/src client/src src; do
-    if [[ -d "$d" ]] && find "$d" \( -name '*.ts' -o -name '*.tsx' \) \
-         -not -path '*/node_modules/*' -print -quit 2>/dev/null | grep -q .; then
+    [[ -d "$d" ]] || continue
+    if [[ -n "$(find "$d" \( -name '*.ts' -o -name '*.tsx' \) \
+         -not -path '*/node_modules/*' -print -quit 2>/dev/null)" ]]; then
       TS_DIRS=("$d"); break
     fi
   done

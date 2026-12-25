@@ -221,6 +221,7 @@ class TestPerShellGoldenInstructions:
             "python -m venv .venv",
             "source .venv/bin/activate",
             self.PIP_INSTALL,
+            "git init",
             "pre-commit install",
             "./scripts/check-all.sh",
         ]
@@ -238,6 +239,7 @@ class TestPerShellGoldenInstructions:
             "python -m venv .venv",
             "source .venv/bin/activate.fish",
             self.PIP_INSTALL,
+            "git init",
             "pre-commit install",
             "./scripts/check-all.sh",
         ]
@@ -255,6 +257,7 @@ class TestPerShellGoldenInstructions:
             "python -m venv .venv",
             "source .venv/bin/activate.csh",
             self.PIP_INSTALL,
+            "git init",
             "pre-commit install",
             "./scripts/check-all.sh",
         ]
@@ -272,6 +275,7 @@ class TestPerShellGoldenInstructions:
             "python -m venv .venv",
             ".venv\\Scripts\\activate",
             self.PIP_INSTALL,
+            "git init",
             "pre-commit install",
             "bash scripts/check-all.sh",
         ]
@@ -289,6 +293,7 @@ class TestPerShellGoldenInstructions:
             "python -m venv .venv",
             ".venv\\Scripts\\Activate.ps1",
             self.PIP_INSTALL,
+            "git init",
             "pre-commit install",
             "bash scripts/check-all.sh",
         ]
@@ -303,7 +308,8 @@ class TestPerShellGoldenInstructions:
         )
         assert instructions == [
             'cd "C:\\Users\\dev\\ts-proj"',
-            "npm install",
+            "npm ci",
+            "git init",
             "pre-commit install",
             "bash scripts/check-all.sh",
         ]
@@ -365,7 +371,7 @@ class TestGetSetupInstructions:
         instructions = _get_setup_instructions(
             ("typescript",), Path("/home/user/ts-proj"), **POSIX_BASH
         )
-        assert "npm install" in instructions
+        assert "npm ci" in instructions
 
     def test_typescript_no_venv(self) -> None:
         """TypeScript should not include Python venv steps."""
@@ -534,9 +540,9 @@ class TestGetSetupInstructions:
             ("python", "typescript"), Path("/home/user/fullstack"), **POSIX_BASH
         )
         assert "python -m venv .venv" in instructions
-        assert "npm install" in instructions
+        assert "npm ci" in instructions
         assert "pre-commit install" in instructions
-        assert instructions[-1] == "./scripts/check-all.sh"
+        assert instructions[-1] == "./scripts/typescript/check-all.sh"
 
     def test_multi_language_preserves_order(self) -> None:
         """Language-specific steps should appear in the order of the languages tuple."""
@@ -545,7 +551,7 @@ class TestGetSetupInstructions:
         )
         # Python venv must come before npm install
         venv_idx = instructions.index("python -m venv .venv")
-        npm_idx = instructions.index("npm install")
+        npm_idx = instructions.index("npm ci")
         assert venv_idx < npm_idx
 
     def test_multi_language_rust_then_go(self) -> None:
@@ -557,13 +563,22 @@ class TestGetSetupInstructions:
         go_idx = instructions.index("go mod download")
         assert cargo_idx < go_idx
 
-    def test_multi_language_common_tail_not_duplicated(self) -> None:
-        """pre-commit install and check-all should appear only once."""
+    def test_multi_language_names_every_check_all(self) -> None:
+        """Each language's own check-all is listed; shared steps run once.
+
+        With several languages the gates live in scripts/<language>/, and
+        ./scripts/check-all.sh doesn't exist (#671).
+        """
         instructions = _get_setup_instructions(
             ("python", "typescript", "go"), Path("/home/user/proj"), **POSIX_BASH
         )
         assert instructions.count("pre-commit install") == 1
-        assert instructions.count("./scripts/check-all.sh") == 1
+        assert instructions.count("git init") == 1
+        assert instructions[-3:] == [
+            "./scripts/python/check-all.sh",
+            "./scripts/typescript/check-all.sh",
+            "./scripts/go/check-all.sh",
+        ]
 
     def test_multi_language_cd_not_duplicated(self) -> None:
         """cd command should appear only once."""
@@ -600,10 +615,10 @@ class TestGetSetupInstructions:
             Path("/home/user/proj"),
             **POSIX_BASH,
         )
-        npm_idx = instructions.index("npm install")
+        npm_idx = instructions.index("npm ci")
         venv_idx = instructions.index("python -m venv .venv")
         assert npm_idx < venv_idx
-        assert instructions.count("npm install") == 1
+        assert instructions.count("npm ci") == 1
 
     def test_empty_languages_tuple_has_sensible_default(self) -> None:
         """Empty languages tuple should still produce valid instructions."""

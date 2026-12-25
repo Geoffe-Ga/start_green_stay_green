@@ -80,13 +80,10 @@ class TestGateDocsTable:
             (
                 "python",
                 "lint.sh",
-                (
-                    "ruff check . && pylint __PACKAGE__/ tests/"
-                    " && vulture __PACKAGE__/ --min-confidence 80"
-                ),
+                "ruff check . && pylint __PACKAGE__/ tests/ && vulture",
             ),
             ("python", "mutation.sh", "mutmut run"),
-            ("typescript", "test.sh", "npx jest"),
+            ("typescript", "test.sh", "npx jest --coverage"),
             ("typescript", "lint.sh", "npx eslint ."),
             ("typescript", "mutation.sh", "npx stryker run"),
             ("go", "test.sh", "go test -cover ./..."),

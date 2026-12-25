@@ -1,4 +1,4 @@
-"""Tests for the Ruby naming helper, gem pins, and Gemfile source (#373).
+"""Tests for the Ruby naming helper and Gemfile source (#373).
 
 The :func:`ruby_module_name` helper is the single source of truth for
 the CamelCase module name shared by the structure and tests
@@ -9,6 +9,8 @@ Gemfile, shared by the structure and dependencies generators.
 """
 
 from __future__ import annotations
+
+import re
 
 import pytest
 
@@ -47,43 +49,6 @@ class TestRubyModuleName:
         assert ruby.ruby_module_name("my.app!name") == "MyAppName"
 
 
-class TestGemVersionPins:
-    """The pinned gem constraints exist and follow version shapes."""
-
-    @pytest.mark.parametrize(
-        "constant",
-        [
-            "RAKE_VERSION",
-            "RSPEC_VERSION",
-            "SIMPLECOV_VERSION",
-            "RUBOCOP_VERSION",
-            "BUNDLER_AUDIT_VERSION",
-            "PACKWERK_VERSION",
-        ],
-    )
-    def test_pin_is_a_dotted_version_string(self, constant: str) -> None:
-        """Every pin is a non-empty dotted version string."""
-        value = getattr(ruby, constant)
-        assert isinstance(value, str)
-        parts = value.split(".")
-        assert len(parts) >= 2
-        assert all(part.isdigit() for part in parts)
-
-    def test_rubocop_pin_is_current_stable_line(self) -> None:
-        """RuboCop pins the live-verified stable line (2026-06: 1.87.0)."""
-        # Patch precision keeps the Gemfile in lockstep with the
-        # pre-commit hook rev (which pins an exact tag).
-        assert ruby.RUBOCOP_VERSION == "1.87.0"
-
-    def test_rspec_pin_is_current_stable_line(self) -> None:
-        """RSpec pins the live-verified stable line (2026-06: 3.13.2)."""
-        assert ruby.RSPEC_VERSION == "3.13"
-
-    def test_packwerk_pin_is_current_stable_line(self) -> None:
-        """Packwerk pins the live-verified stable line (2026-06: 3.3.0)."""
-        assert ruby.PACKWERK_VERSION == "3.3"
-
-
 class TestRubyGemfile:
     """Tests for the canonical Gemfile content."""
 
@@ -94,20 +59,12 @@ class TestRubyGemfile:
         assert 'source "https://rubygems.org"' in content
 
     @pytest.mark.parametrize(
-        ("gem_name", "version"),
-        [
-            ("rake", ruby.RAKE_VERSION),
-            ("rspec", ruby.RSPEC_VERSION),
-            ("simplecov", ruby.SIMPLECOV_VERSION),
-            ("rubocop", ruby.RUBOCOP_VERSION),
-            ("bundler-audit", ruby.BUNDLER_AUDIT_VERSION),
-            ("packwerk", ruby.PACKWERK_VERSION),
-        ],
+        "gem_name", ["rake", "rspec", "simplecov", "rubocop", "bundler-audit"]
     )
-    def test_gemfile_pins_quality_toolchain(self, gem_name: str, version: str) -> None:
-        """Every quality gem is declared with its pessimistic pin."""
+    def test_gemfile_pins_quality_toolchain(self, gem_name: str) -> None:
+        """Every quality gem is pinned exactly, so every machine matches."""
         content = ruby.ruby_gemfile()
-        assert f'gem "{gem_name}", "~> {version}"' in content
+        assert re.search(rf'gem "{gem_name}", "\d+\.\d+\.\d+"', content)
 
     def test_gemfile_excludes_rails_only_brakeman(self) -> None:
         """Brakeman is Rails-specific and must not break the scaffold.

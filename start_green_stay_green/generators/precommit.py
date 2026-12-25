@@ -16,6 +16,7 @@ from typing import cast
 import yaml
 
 from start_green_stay_green.generators.base import BaseGenerator
+from start_green_stay_green.utils.naming import package_identifier
 
 if TYPE_CHECKING:
     from start_green_stay_green.ai.orchestrator import AIOrchestrator
@@ -37,6 +38,113 @@ class GenerationConfig:
     language_config: dict[str, Any]
 
 
+# Shared hook repositories. Every language uses the same revisions, so each
+# one is pinned exactly once here instead of in all ten configurations.
+PRE_COMMIT_HOOKS_REV = "v6.0.0"
+SHELLCHECK_REV = "v0.12.0.1"
+DETECT_SECRETS_VERSION = "1.5.0"
+GITLEAKS_REV = "v8.30.1"
+
+# ``no-commit-to-branch`` lives in the commit-msg stage and Python's
+# conventional-commit check does too. A plain ``pre-commit install`` only
+# installs the pre-commit hook type, so without this list neither would run.
+INSTALLED_HOOK_TYPES: tuple[str, ...] = ("pre-commit", "commit-msg")
+
+
+def _hygiene_repo(*extra_ids: str) -> dict[str, Any]:
+    """Build the pre-commit-hooks entry shared by every language.
+
+    Args:
+        *extra_ids: Hook ids only this language needs (e.g. ``check-xml``).
+
+    Returns:
+        Repository entry for ``.pre-commit-config.yaml``.
+    """
+    return {
+        "repo": "https://github.com/pre-commit/pre-commit-hooks",
+        "rev": PRE_COMMIT_HOOKS_REV,
+        "hooks": [
+            {"id": "trailing-whitespace"},
+            {"id": "end-of-file-fixer"},
+            {"id": "check-yaml"},
+            {"id": "check-json"},
+            *({"id": hook_id} for hook_id in extra_ids),
+            {"id": "check-added-large-files", "args": ["--maxkb=500"]},
+            {"id": "check-case-conflict"},
+            {"id": "check-merge-conflict"},
+            {"id": "check-symlinks"},
+            {"id": "detect-private-key"},
+            {"id": "fix-byte-order-marker"},
+            {"id": "mixed-line-ending", "args": ["--fix=lf"]},
+            # Blocks a real `git commit` on main. In the default stage it
+            # also failed every `pre-commit run --all-files` on main, which
+            # is where a fresh project (and its first CI run) starts.
+            {
+                "id": "no-commit-to-branch",
+                "args": ["--branch", "main"],
+                "stages": ["commit-msg"],
+            },
+        ],
+    }
+
+
+def _shellcheck_repo() -> dict[str, Any]:
+    """Build the shellcheck entry covering the generated scripts."""
+    return {
+        "repo": "https://github.com/shellcheck-py/shellcheck-py",
+        "rev": SHELLCHECK_REV,
+        "hooks": [{"id": "shellcheck"}],
+    }
+
+
+def _detect_secrets_repo() -> dict[str, Any]:
+    """Build the detect-secrets entry, matching ``.secrets.baseline``."""
+    return {
+        "repo": "https://github.com/Yelp/detect-secrets",
+        "rev": f"v{DETECT_SECRETS_VERSION}",
+        "hooks": [
+            {
+                "id": "detect-secrets",
+                "args": ["--baseline", ".secrets.baseline"],
+            },
+        ],
+    }
+
+
+def _gitleaks_repo() -> dict[str, Any]:
+    """Build the gitleaks entry."""
+    return {
+        "repo": "https://github.com/gitleaks/gitleaks",
+        "rev": GITLEAKS_REV,
+        "hooks": [{"id": "gitleaks"}],
+    }
+
+
+def _script_hook(hook_id: str, name: str, entry: str, file_type: str) -> dict[str, Any]:
+    """Build a local hook that runs one of the project's own gate scripts.
+
+    check-all.sh, CI, and pre-commit all run the same script with the tool
+    version the project's manifest pins, so the three cannot disagree.
+
+    Args:
+        hook_id: Hook identifier.
+        name: Display name.
+        entry: Command to run from the project root.
+        file_type: ``identify`` tag deciding whether the hook runs.
+
+    Returns:
+        Hook entry for a ``repo: local`` block.
+    """
+    return {
+        "id": hook_id,
+        "name": name,
+        "entry": entry,
+        "language": "system",
+        "types_or": [file_type],
+        "pass_filenames": False,  # nosec B105  # Boolean config, not password
+    }
+
+
 # Runs one task of a generated Gradle project, through the wrapper once the
 # project has one. pre-commit runs hooks without a shell, hence bash -c.
 _GRADLE_HOOK_ENTRY = (
@@ -47,84 +155,49 @@ _GRADLE_HOOK_ENTRY = (
 LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
     "python": {
         "hooks": [
+            _hygiene_repo(
+                "check-toml",
+                "check-ast",
+                "debug-statements",
+                "check-docstring-first",
+            ),
+            # The gates run through scripts/ so the versions pinned in
+            # requirements-dev.txt are the only ones. Ruff's F, UP, TRY,
+            # FURB and S rules replace the separate autoflake, pyupgrade,
+            # tryceratops, refurb and bandit hooks, whose isolated
+            # environments resolved their own dependencies on every machine.
             {
-                "repo": "https://github.com/pre-commit/pre-commit-hooks",
-                "rev": "v4.5.0",
+                "repo": "local",
                 "hooks": [
-                    {"id": "trailing-whitespace"},
-                    {"id": "end-of-file-fixer"},
-                    {"id": "check-yaml"},
-                    {"id": "check-toml"},
-                    {"id": "check-json"},
-                    {"id": "check-added-large-files", "args": ["--maxkb=500"]},
-                    {"id": "check-case-conflict"},
-                    {"id": "check-merge-conflict"},
-                    {"id": "check-symlinks"},
-                    {"id": "check-ast"},
-                    {"id": "debug-statements"},
-                    {"id": "check-docstring-first"},
-                    {"id": "detect-private-key"},
-                    {"id": "fix-byte-order-marker"},
-                    {"id": "mixed-line-ending", "args": ["--fix=lf"]},
-                    {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
-                ],
-            },
-            {
-                "repo": "https://github.com/astral-sh/ruff-pre-commit",
-                "rev": "v0.17.8",
-                "hooks": [
-                    {"id": "ruff", "args": ["--fix"]},
-                    {"id": "ruff-format"},
-                ],
-            },
-            {
-                "repo": "https://github.com/psf/black",
-                "rev": "26.12.0",
-                "hooks": [
-                    {"id": "black"},
-                ],
-            },
-            {
-                "repo": "https://github.com/PyCQA/isort",
-                "rev": "9.0.2",
-                "hooks": [
-                    {"id": "isort"},
-                ],
-            },
-            {
-                "repo": "https://github.com/pre-commit/mirrors-mypy",
-                "rev": "v2.5.0",
-                "hooks": [
-                    {
-                        "id": "mypy",
-                        "args": ["--strict"],
-                        # The hook has its own environment, and tests
-                        # import pytest.
-                        "additional_dependencies": ["pytest>=7.4.0"],
-                    },
-                ],
-            },
-            {
-                "repo": "https://github.com/PyCQA/bandit",
-                "rev": "1.9.4",
-                "hooks": [
-                    {
-                        "id": "bandit",
-                        "args": ["-c", "pyproject.toml"],
-                        "additional_dependencies": ["bandit[toml]"],
-                    },
-                ],
-            },
-            {
-                "repo": "https://github.com/pypa/pip-audit",
-                "rev": "v2.10.1",
-                "hooks": [
-                    {"id": "pip-audit"},
+                    _script_hook(
+                        "format",
+                        "Format (isort + Black)",
+                        "./scripts/format.sh --fix",
+                        "python",
+                    ),
+                    _script_hook(
+                        "lint",
+                        "Lint (Ruff + Pylint + Vulture)",
+                        "./scripts/lint.sh --fix",
+                        "python",
+                    ),
+                    _script_hook(
+                        "typecheck",
+                        "Type check (mypy)",
+                        "./scripts/typecheck.sh",
+                        "python",
+                    ),
+                    _script_hook(
+                        "complexity",
+                        "Complexity (Radon + Xenon)",
+                        "./scripts/complexity.sh",
+                        "python",
+                    ),
                 ],
             },
             {
                 "repo": "https://github.com/compilerla/conventional-pre-commit",
-                "rev": "v3.0.0",
+                "rev": "v4.5.0",
                 "hooks": [
                     {
                         "id": "conventional-pre-commit",
@@ -132,145 +205,45 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     },
                 ],
             },
-            {
-                "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.12.0.1",
-                "hooks": [
-                    {"id": "shellcheck"},
-                ],
-            },
-            {
-                "repo": "https://github.com/asottile/pyupgrade",
-                "rev": "v3.21.2",
-                "hooks": [
-                    {"id": "pyupgrade", "args": ["--py311-plus"]},
-                ],
-            },
-            {
-                "repo": "https://github.com/PyCQA/autoflake",
-                "rev": "v2.2.1",
-                "hooks": [
-                    {
-                        "id": "autoflake",
-                        "args": [
-                            "--in-place",
-                            "--remove-all-unused-imports",
-                            "--remove-unused-variables",
-                            "--remove-duplicate-keys",
-                            "--ignore-init-module-imports",
-                        ],
-                    },
-                ],
-            },
-            {
-                "repo": "https://github.com/guilatrova/tryceratops",
-                "rev": "v2.3.2",
-                "hooks": [
-                    {"id": "tryceratops"},
-                ],
-            },
-            {
-                "repo": "https://github.com/dosisod/refurb",
-                "rev": "v2.3.1",
-                "hooks": [
-                    {"id": "refurb"},
-                ],
-            },
-            {
-                "repo": "https://github.com/jendrikseipp/vulture",
-                "rev": "v2.16",
-                "hooks": [
-                    {
-                        "id": "vulture",
-                        "args": ["{package_name}/", "--min-confidence", "80"],
-                    },
-                ],
-            },
-            {
-                "repo": "https://github.com/Yelp/detect-secrets",
-                "rev": "v1.4.0",
-                "hooks": [
-                    {
-                        "id": "detect-secrets",
-                        "args": ["--baseline", ".secrets.baseline"],
-                    },
-                ],
-            },
+            _shellcheck_repo(),
+            _detect_secrets_repo(),
         ],
-        "default_language_version": {
-            "python": "python3",
-        },
+        "default_language_version": {},
     },
     "typescript": {
         "hooks": [
+            _hygiene_repo(),
             {
-                "repo": "https://github.com/pre-commit/pre-commit-hooks",
-                "rev": "v4.5.0",
+                "repo": "local",
                 "hooks": [
-                    {"id": "trailing-whitespace"},
-                    {"id": "end-of-file-fixer"},
-                    {"id": "check-yaml"},
-                    {"id": "check-json"},
-                    {"id": "check-added-large-files", "args": ["--maxkb=500"]},
-                    {"id": "check-case-conflict"},
-                    {"id": "check-merge-conflict"},
-                    {"id": "check-symlinks"},
-                    {"id": "detect-private-key"},
-                    {"id": "fix-byte-order-marker"},
-                    {"id": "mixed-line-ending", "args": ["--fix=lf"]},
-                    {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
+                    _script_hook(
+                        "format",
+                        "Format (Prettier)",
+                        "./scripts/format.sh --fix",
+                        "text",
+                    ),
+                    _script_hook(
+                        "lint",
+                        "Lint (ESLint)",
+                        "./scripts/lint.sh --fix",
+                        "text",
+                    ),
+                    _script_hook(
+                        "typecheck",
+                        "Type check (tsc)",
+                        "./scripts/typecheck.sh",
+                        "text",
+                    ),
                 ],
             },
-            {
-                "repo": "https://github.com/pre-commit/mirrors-prettier",
-                "rev": "v4.0.0-alpha.8",
-                "hooks": [
-                    {
-                        "id": "prettier",
-                        "types_or": ["typescript", "tsx", "javascript", "json"],
-                    },
-                ],
-            },
-            {
-                "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.9.0.6",
-                "hooks": [
-                    {"id": "shellcheck"},
-                ],
-            },
-            {
-                "repo": "https://github.com/Yelp/detect-secrets",
-                "rev": "v1.4.0",
-                "hooks": [
-                    {
-                        "id": "detect-secrets",
-                        "args": ["--baseline", ".secrets.baseline"],
-                    },
-                ],
-            },
+            _shellcheck_repo(),
+            _detect_secrets_repo(),
         ],
         "default_language_version": {},
     },
     "go": {
         "hooks": [
-            {
-                "repo": "https://github.com/pre-commit/pre-commit-hooks",
-                "rev": "v4.5.0",
-                "hooks": [
-                    {"id": "trailing-whitespace"},
-                    {"id": "end-of-file-fixer"},
-                    {"id": "check-yaml"},
-                    {"id": "check-json"},
-                    {"id": "check-added-large-files", "args": ["--maxkb=500"]},
-                    {"id": "check-case-conflict"},
-                    {"id": "check-merge-conflict"},
-                    {"id": "check-symlinks"},
-                    {"id": "detect-private-key"},
-                    {"id": "fix-byte-order-marker"},
-                    {"id": "mixed-line-ending", "args": ["--fix=lf"]},
-                    {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
-                ],
-            },
+            _hygiene_repo(),
             {
                 "repo": "https://github.com/golangci/golangci-lint",
                 "rev": "v1.55.2",
@@ -278,47 +251,14 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     {"id": "golangci-lint"},
                 ],
             },
-            {
-                "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.9.0.6",
-                "hooks": [
-                    {"id": "shellcheck"},
-                ],
-            },
-            {
-                "repo": "https://github.com/Yelp/detect-secrets",
-                "rev": "v1.4.0",
-                "hooks": [
-                    {
-                        "id": "detect-secrets",
-                        "args": ["--baseline", ".secrets.baseline"],
-                    },
-                ],
-            },
+            _shellcheck_repo(),
+            _detect_secrets_repo(),
         ],
         "default_language_version": {},
     },
     "rust": {
         "hooks": [
-            {
-                "repo": "https://github.com/pre-commit/pre-commit-hooks",
-                "rev": "v4.5.0",
-                "hooks": [
-                    {"id": "trailing-whitespace"},
-                    {"id": "end-of-file-fixer"},
-                    {"id": "check-yaml"},
-                    {"id": "check-toml"},
-                    {"id": "check-json"},
-                    {"id": "check-added-large-files", "args": ["--maxkb=500"]},
-                    {"id": "check-case-conflict"},
-                    {"id": "check-merge-conflict"},
-                    {"id": "check-symlinks"},
-                    {"id": "detect-private-key"},
-                    {"id": "fix-byte-order-marker"},
-                    {"id": "mixed-line-ending", "args": ["--fix=lf"]},
-                    {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
-                ],
-            },
+            _hygiene_repo("check-toml"),
             {
                 "repo": "https://github.com/doublify/pre-commit-rust",
                 "rev": "v1.0",
@@ -341,46 +281,14 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     },
                 ],
             },
-            {
-                "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.9.0.6",
-                "hooks": [
-                    {"id": "shellcheck"},
-                ],
-            },
-            {
-                "repo": "https://github.com/Yelp/detect-secrets",
-                "rev": "v1.4.0",
-                "hooks": [
-                    {
-                        "id": "detect-secrets",
-                        "args": ["--baseline", ".secrets.baseline"],
-                    },
-                ],
-            },
+            _shellcheck_repo(),
+            _detect_secrets_repo(),
         ],
         "default_language_version": {},
     },
     "swift": {
         "hooks": [
-            {
-                "repo": "https://github.com/pre-commit/pre-commit-hooks",
-                "rev": "v4.5.0",
-                "hooks": [
-                    {"id": "trailing-whitespace"},
-                    {"id": "end-of-file-fixer"},
-                    {"id": "check-yaml"},
-                    {"id": "check-json"},
-                    {"id": "check-added-large-files", "args": ["--maxkb=500"]},
-                    {"id": "check-case-conflict"},
-                    {"id": "check-merge-conflict"},
-                    {"id": "check-symlinks"},
-                    {"id": "detect-private-key"},
-                    {"id": "fix-byte-order-marker"},
-                    {"id": "mixed-line-ending", "args": ["--fix=lf"]},
-                    {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
-                ],
-            },
+            _hygiene_repo(),
             # swift-format and SwiftLint run as `repo: local` system hooks
             # (mirroring how the Rust hooks invoke the cargo toolchain):
             # apple/swift-format ships no .pre-commit-hooks.yaml, and
@@ -410,53 +318,15 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     },
                 ],
             },
-            {
-                "repo": "https://github.com/gitleaks/gitleaks",
-                "rev": "v8.18.4",
-                "hooks": [
-                    {"id": "gitleaks"},
-                ],
-            },
-            {
-                "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.9.0.6",
-                "hooks": [
-                    {"id": "shellcheck"},
-                ],
-            },
-            {
-                "repo": "https://github.com/Yelp/detect-secrets",
-                "rev": "v1.4.0",
-                "hooks": [
-                    {
-                        "id": "detect-secrets",
-                        "args": ["--baseline", ".secrets.baseline"],
-                    },
-                ],
-            },
+            _gitleaks_repo(),
+            _shellcheck_repo(),
+            _detect_secrets_repo(),
         ],
         "default_language_version": {},
     },
     "kotlin": {
         "hooks": [
-            {
-                "repo": "https://github.com/pre-commit/pre-commit-hooks",
-                "rev": "v4.5.0",
-                "hooks": [
-                    {"id": "trailing-whitespace"},
-                    {"id": "end-of-file-fixer"},
-                    {"id": "check-yaml"},
-                    {"id": "check-json"},
-                    {"id": "check-added-large-files", "args": ["--maxkb=500"]},
-                    {"id": "check-case-conflict"},
-                    {"id": "check-merge-conflict"},
-                    {"id": "check-symlinks"},
-                    {"id": "detect-private-key"},
-                    {"id": "fix-byte-order-marker"},
-                    {"id": "mixed-line-ending", "args": ["--fix=lf"]},
-                    {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
-                ],
-            },
+            _hygiene_repo(),
             # ktlint and detekt run as Gradle tasks: the root
             # build.gradle.kts pins both, so the hooks, the scripts and CI
             # use one version and there is nothing to install. The wrapper
@@ -486,57 +356,18 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     },
                 ],
             },
-            {
-                "repo": "https://github.com/gitleaks/gitleaks",
-                "rev": "v8.18.4",
-                "hooks": [
-                    {"id": "gitleaks"},
-                ],
-            },
-            {
-                "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.9.0.6",
-                "hooks": [
-                    {"id": "shellcheck"},
-                ],
-            },
-            {
-                "repo": "https://github.com/Yelp/detect-secrets",
-                "rev": "v1.4.0",
-                "hooks": [
-                    {
-                        "id": "detect-secrets",
-                        "args": ["--baseline", ".secrets.baseline"],
-                    },
-                ],
-            },
+            _gitleaks_repo(),
+            _shellcheck_repo(),
+            _detect_secrets_repo(),
         ],
         "default_language_version": {},
     },
     "java": {
         "hooks": [
-            {
-                "repo": "https://github.com/pre-commit/pre-commit-hooks",
-                "rev": "v4.5.0",
-                "hooks": [
-                    {"id": "trailing-whitespace"},
-                    {"id": "end-of-file-fixer"},
-                    {"id": "check-yaml"},
-                    {"id": "check-json"},
-                    # AndroidManifest.xml and the res/layout XML are the
-                    # scaffold's Android surface, so XML well-formedness
-                    # is gated here (the tizen-manifest.xml precedent).
-                    {"id": "check-xml"},
-                    {"id": "check-added-large-files", "args": ["--maxkb=500"]},
-                    {"id": "check-case-conflict"},
-                    {"id": "check-merge-conflict"},
-                    {"id": "check-symlinks"},
-                    {"id": "detect-private-key"},
-                    {"id": "fix-byte-order-marker"},
-                    {"id": "mixed-line-ending", "args": ["--fix=lf"]},
-                    {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
-                ],
-            },
+            # AndroidManifest.xml and the res/layout XML are the
+            # scaffold's Android surface, so XML well-formedness
+            # is gated here (the tizen-manifest.xml precedent).
+            _hygiene_repo("check-xml"),
             # Every Java hook is a Maven goal the pom pins and configures
             # (google-java-format via Spotless, Checkstyle, PMD with the
             # pmd-ruleset.xml CCN companion, SpotBugs). Maven goals are
@@ -591,58 +422,19 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     },
                 ],
             },
-            {
-                "repo": "https://github.com/gitleaks/gitleaks",
-                "rev": "v8.18.4",
-                "hooks": [
-                    {"id": "gitleaks"},
-                ],
-            },
-            {
-                "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.9.0.6",
-                "hooks": [
-                    {"id": "shellcheck"},
-                ],
-            },
-            {
-                "repo": "https://github.com/Yelp/detect-secrets",
-                "rev": "v1.4.0",
-                "hooks": [
-                    {
-                        "id": "detect-secrets",
-                        "args": ["--baseline", ".secrets.baseline"],
-                    },
-                ],
-            },
+            _gitleaks_repo(),
+            _shellcheck_repo(),
+            _detect_secrets_repo(),
         ],
         "default_language_version": {},
     },
     "csharp": {
         "hooks": [
-            {
-                "repo": "https://github.com/pre-commit/pre-commit-hooks",
-                "rev": "v4.5.0",
-                "hooks": [
-                    {"id": "trailing-whitespace"},
-                    {"id": "end-of-file-fixer"},
-                    {"id": "check-yaml"},
-                    {"id": "check-json"},
-                    # identify tags .csproj files as xml, so the stock
-                    # check-xml hook gates the manifest's
-                    # well-formedness (the AndroidManifest.xml /
-                    # tizen-manifest.xml precedent).
-                    {"id": "check-xml"},
-                    {"id": "check-added-large-files", "args": ["--maxkb=500"]},
-                    {"id": "check-case-conflict"},
-                    {"id": "check-merge-conflict"},
-                    {"id": "check-symlinks"},
-                    {"id": "detect-private-key"},
-                    {"id": "fix-byte-order-marker"},
-                    {"id": "mixed-line-ending", "args": ["--fix=lf"]},
-                    {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
-                ],
-            },
+            # identify tags .csproj files as xml, so the stock
+            # check-xml hook gates the manifest's
+            # well-formedness (the AndroidManifest.xml /
+            # tizen-manifest.xml precedent).
+            _hygiene_repo("check-xml"),
             # Both C# hooks run the dotnet CLI as `repo: local` system
             # hooks (the Swift/Kotlin/Java precedent: no official
             # pre-commit mirror exists for the .NET toolchain). Install
@@ -689,135 +481,42 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     },
                 ],
             },
-            {
-                "repo": "https://github.com/gitleaks/gitleaks",
-                "rev": "v8.18.4",
-                "hooks": [
-                    {"id": "gitleaks"},
-                ],
-            },
-            {
-                "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.9.0.6",
-                "hooks": [
-                    {"id": "shellcheck"},
-                ],
-            },
-            {
-                "repo": "https://github.com/Yelp/detect-secrets",
-                "rev": "v1.4.0",
-                "hooks": [
-                    {
-                        "id": "detect-secrets",
-                        "args": ["--baseline", ".secrets.baseline"],
-                    },
-                ],
-            },
+            _gitleaks_repo(),
+            _shellcheck_repo(),
+            _detect_secrets_repo(),
         ],
         "default_language_version": {},
     },
     "ruby": {
         "hooks": [
+            _hygiene_repo(),
+            # One RuboCop run covers format (Layout), lint (Lint/Style),
+            # complexity (Metrics) and the Security cops, all configured in
+            # .rubocop.yml. It runs through scripts/lint.sh so the version
+            # in Gemfile.lock is the only one. The hook checks without
+            # rewriting; scripts/format.sh --fix applies corrections.
             {
-                "repo": "https://github.com/pre-commit/pre-commit-hooks",
-                "rev": "v4.5.0",
+                "repo": "local",
                 "hooks": [
-                    {"id": "trailing-whitespace"},
-                    {"id": "end-of-file-fixer"},
-                    {"id": "check-yaml"},
-                    {"id": "check-json"},
-                    {"id": "check-added-large-files", "args": ["--maxkb=500"]},
-                    {"id": "check-case-conflict"},
-                    {"id": "check-merge-conflict"},
-                    {"id": "check-symlinks"},
-                    {"id": "detect-private-key"},
-                    {"id": "fix-byte-order-marker"},
-                    {"id": "mixed-line-ending", "args": ["--fix=lf"]},
-                    {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
+                    _script_hook(
+                        "rubocop",
+                        "Lint and format check (RuboCop)",
+                        "./scripts/lint.sh",
+                        "ruby",
+                    ),
                 ],
             },
-            # RuboCop is the one official-hook language in the matrix:
-            # rubocop/rubocop ships a .pre-commit-hooks.yaml at its repo
-            # root (verified at the pinned tag), so no `repo: local`
-            # system hook is needed. `language: ruby` means pre-commit
-            # builds an isolated gem environment from the pinned tag —
-            # a Ruby runtime must be on PATH, but the RuboCop version
-            # can never drift from this rev.
-            #
-            # The manifest's DEFAULT args include --autocorrect, which
-            # rewrites correctable offenses and would let them through
-            # (the #430 formatter lesson: a fixing-mode hook can fail
-            # only via pre-commit's file-modified detection, and silently
-            # passes once files are clean-but-unchecked-in). Overriding
-            # args to --force-exclusion alone makes the hook check-mode:
-            # plain `rubocop` exits non-zero on ANY offense.
-            # scripts/format.sh keeps the --autocorrect fixing path.
-            #
-            # One hook covers format (Layout cops), lint (Lint/Style),
-            # complexity (Metrics/CyclomaticComplexity <=10), and the
-            # source-level Security cops — .rubocop.yml at the project
-            # root is the single home of that policy, shared with
-            # scripts/lint.sh and CI; no flag here restates any of it.
-            {
-                "repo": "https://github.com/rubocop/rubocop",
-                "rev": "v1.87.0",
-                "hooks": [
-                    {
-                        "id": "rubocop",
-                        "args": ["--force-exclusion"],
-                    },
-                ],
-            },
-            {
-                "repo": "https://github.com/gitleaks/gitleaks",
-                "rev": "v8.18.4",
-                "hooks": [
-                    {"id": "gitleaks"},
-                ],
-            },
-            {
-                "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.9.0.6",
-                "hooks": [
-                    {"id": "shellcheck"},
-                ],
-            },
-            {
-                "repo": "https://github.com/Yelp/detect-secrets",
-                "rev": "v1.4.0",
-                "hooks": [
-                    {
-                        "id": "detect-secrets",
-                        "args": ["--baseline", ".secrets.baseline"],
-                    },
-                ],
-            },
+            _gitleaks_repo(),
+            _shellcheck_repo(),
+            _detect_secrets_repo(),
         ],
         "default_language_version": {},
     },
     "cpp": {
         "hooks": [
-            {
-                "repo": "https://github.com/pre-commit/pre-commit-hooks",
-                "rev": "v4.5.0",
-                "hooks": [
-                    {"id": "trailing-whitespace"},
-                    {"id": "end-of-file-fixer"},
-                    {"id": "check-yaml"},
-                    {"id": "check-json"},
-                    # tizen-manifest.xml is the scaffold's central
-                    # manifest, so XML well-formedness is gated here.
-                    {"id": "check-xml"},
-                    {"id": "check-added-large-files", "args": ["--maxkb=500"]},
-                    {"id": "check-case-conflict"},
-                    {"id": "check-merge-conflict"},
-                    {"id": "check-symlinks"},
-                    {"id": "detect-private-key"},
-                    {"id": "fix-byte-order-marker"},
-                    {"id": "mixed-line-ending", "args": ["--fix=lf"]},
-                    {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
-                ],
-            },
+            # tizen-manifest.xml is the scaffold's central
+            # manifest, so XML well-formedness is gated here.
+            _hygiene_repo("check-xml"),
             # clang-format runs from its official pre-commit mirror
             # (pre-commit/mirrors-clang-format), which installs a pinned
             # clang-format wheel from PyPI — no local LLVM install needed
@@ -892,30 +591,9 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     },
                 ],
             },
-            {
-                "repo": "https://github.com/gitleaks/gitleaks",
-                "rev": "v8.18.4",
-                "hooks": [
-                    {"id": "gitleaks"},
-                ],
-            },
-            {
-                "repo": "https://github.com/shellcheck-py/shellcheck-py",
-                "rev": "v0.9.0.6",
-                "hooks": [
-                    {"id": "shellcheck"},
-                ],
-            },
-            {
-                "repo": "https://github.com/Yelp/detect-secrets",
-                "rev": "v1.4.0",
-                "hooks": [
-                    {
-                        "id": "detect-secrets",
-                        "args": ["--baseline", ".secrets.baseline"],
-                    },
-                ],
-            },
+            _gitleaks_repo(),
+            _shellcheck_repo(),
+            _detect_secrets_repo(),
         ],
         "default_language_version": {},
     },
@@ -945,6 +623,19 @@ def _substitute_package_name(
         for hook in repo.get("hooks", []):
             _substitute_hook_args(hook, package_name)
     return repos_copy
+
+
+def _relocate_script_hooks(repos: list[dict[str, Any]], scripts_dir: str) -> None:
+    """Point hooks that run a gate script at the project's scripts folder.
+
+    Args:
+        repos: Copied pre-commit ``repos`` entries (mutated in place).
+        scripts_dir: Folder holding the scripts, relative to the root.
+    """
+    for repo in repos:
+        for hook in repo.get("hooks", []):
+            if "entry" in hook:
+                hook["entry"] = hook["entry"].replace("./scripts/", f"./{scripts_dir}/")
 
 
 def _substitute_hook_args(hook: dict[str, Any], package_name: str) -> None:
@@ -1037,6 +728,7 @@ class PreCommitGenerator(BaseGenerator):
         language_config = LANGUAGE_CONFIGS[language]
         repos = _substitute_package_name(language_config["hooks"], package_name)
         return {
+            "default_install_hook_types": list(INSTALLED_HOOK_TYPES),
             "default_language_version": language_config["default_language_version"],
             "repos": repos,
             "ci": {
@@ -1104,8 +796,12 @@ class PreCommitGenerator(BaseGenerator):
                 raise TypeError(msg)
 
         self._validate_language_supported(config.language)
-        package_name = config.project_name.replace("-", "_")
+        package_name = package_identifier(config.project_name)
         config_dict = self._build_config_dict(config.language, package_name)
+        _relocate_script_hooks(
+            config_dict["repos"],
+            config.language_config.get("scripts_dir", "scripts"),
+        )
 
         # Convert to YAML
         yaml_content = yaml.dump(
@@ -1234,8 +930,9 @@ class PreCommitGenerator(BaseGenerator):
         return self._sum_hooks_in_repos(hooks_config)
 
 
-# The exact plugin/filter set ``detect-secrets scan`` (v1.4.0, matching the
-# ``rev:`` every LANGUAGE_CONFIGS entry pins) produces on a fresh repo with
+# The plugin/filter set ``detect-secrets scan`` (DETECT_SECRETS_VERSION, the
+# version every LANGUAGE_CONFIGS entry pins; the hook rewrites a baseline from
+# any other version and fails) produces on a fresh repo with
 # no findings. Every generated project's detect-secrets hook is pointed at
 # ``--baseline .secrets.baseline`` (see LANGUAGE_CONFIGS above), but nothing
 # ever wrote that file, so a project's first ``pre-commit run`` failed
@@ -1243,7 +940,7 @@ class PreCommitGenerator(BaseGenerator):
 # hook scans fresh and self-updates this file in place as it encounters
 # (and the user allowlists) real findings.
 _DETECT_SECRETS_BASELINE: dict[str, Any] = {
-    "version": "1.4.0",
+    "version": DETECT_SECRETS_VERSION,
     "plugins_used": [
         {"name": "ArtifactoryDetector"},
         {"name": "AWSKeyDetector"},
@@ -1253,19 +950,24 @@ _DETECT_SECRETS_BASELINE: dict[str, Any] = {
         {"name": "CloudantDetector"},
         {"name": "DiscordBotTokenDetector"},
         {"name": "GitHubTokenDetector"},
+        {"name": "GitLabTokenDetector"},
         {"name": "HexHighEntropyString", "limit": 3.0},
         {"name": "IbmCloudIamDetector"},
         {"name": "IbmCosHmacDetector"},
+        {"name": "IPPublicDetector"},
         {"name": "JwtTokenDetector"},
         {"name": "KeywordDetector", "keyword_exclude": ""},
         {"name": "MailchimpDetector"},
         {"name": "NpmDetector"},
+        {"name": "OpenAIDetector"},
         {"name": "PrivateKeyDetector"},
+        {"name": "PypiTokenDetector"},
         {"name": "SendGridDetector"},
         {"name": "SlackDetector"},
         {"name": "SoftlayerDetector"},
         {"name": "SquareOAuthDetector"},
         {"name": "StripeDetector"},
+        {"name": "TelegramBotTokenDetector"},
         {"name": "TwilioKeyDetector"},
     ],
     "filters_used": [

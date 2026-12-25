@@ -123,10 +123,7 @@ class TestRubyInitTree:
         [
             # The metrics dashboard is opt-in (--enable-live-dashboard).
             "docs/metrics.json",
-            # No lockfile or gemspec is generated (plain-Ruby scaffold;
-            # the lockfile materializes on the user's first
-            # `bundle install`).
-            "Gemfile.lock",
+            # No gemspec is generated (plain-Ruby scaffold).
             f"{_PROJECT_NAME}.gemspec",
         ],
     )
@@ -148,33 +145,19 @@ class TestRubyInitQualityTooling:
         parsed = yaml.safe_load(
             "\n".join(line for line in content.split("\n") if not line.startswith("#"))
         )
-        rubocop_repo = next(
-            repo
-            for repo in parsed["repos"]
-            if "rubocop/rubocop" in repo.get("repo", "")
-        )
+        rubocop_repo = next(repo for repo in parsed["repos"] if repo["repo"] == "local")
         hook_ids = {hook["id"] for hook in rubocop_repo["hooks"]}
         assert hook_ids == {"rubocop"}
 
     def test_precommit_rubocop_hook_is_check_mode(self, ruby_project: Path) -> None:
-        """The rubocop hook can actually fail on offenses.
-
-        The upstream manifest defaults to --autocorrect (fixing mode);
-        the generated hook must override args to plain check-mode so
-        offenses fail the commit (scripts/format.sh keeps the fixing
-        path).
-        """
+        """The rubocop hook runs the lint script, which never rewrites."""
         content = (ruby_project / ".pre-commit-config.yaml").read_text()
-        parsed = yaml.safe_load(
-            "\n".join(line for line in content.split("\n") if not line.startswith("#"))
-        )
-        rubocop_repo = next(
-            repo
-            for repo in parsed["repos"]
-            if "rubocop/rubocop" in repo.get("repo", "")
-        )
-        hook = next(h for h in rubocop_repo["hooks"] if h["id"] == "rubocop")
-        assert "--autocorrect" not in hook.get("args", [])
+        parsed = yaml.safe_load(content)
+        local = next(repo for repo in parsed["repos"] if repo["repo"] == "local")
+        hook = next(h for h in local["hooks"] if h["id"] == "rubocop")
+        assert hook["entry"] == "./scripts/lint.sh"
+        lint = (ruby_project / "scripts" / "lint.sh").read_text()
+        assert "--autocorrect" not in lint
 
     def test_rubocop_config_carries_the_complexity_bound(
         self, ruby_project: Path
@@ -215,22 +198,18 @@ class TestRubyInitManifest:
     def test_gemfile_pins_the_quality_toolchain(self, ruby_project: Path) -> None:
         """The Gemfile declares the pinned #373 quality gems."""
         content = (ruby_project / "Gemfile").read_text()
-        for gem_name in ("rspec", "simplecov", "rubocop", "bundler-audit", "packwerk"):
+        for gem_name in ("rspec", "simplecov", "rubocop", "bundler-audit"):
             assert f'gem "{gem_name}"' in content
 
-    def test_ci_workflow_parses_and_gates_via_spec_helper(
+    def test_ci_workflow_parses_and_runs_the_local_gates(
         self, ruby_project: Path
     ) -> None:
-        """ci.yml parses as YAML and never restates the coverage bound.
-
-        The >=90% number lives in spec/spec_helper.rb (single home), so
-        the CI coverage step only sets COVERAGE=true.
-        """
+        """ci.yml parses as YAML and runs what a developer runs."""
         content = (ruby_project / ".github" / "workflows" / "ci.yml").read_text()
         parsed = yaml.safe_load(content)
         assert parsed["name"] == "Ruby Quality Checks"
-        assert "COVERAGE=true bundle exec rspec" in content
-        assert "--minimum-coverage" not in content
+        assert "run: ./scripts/check-all.sh" in content
+        assert "pre-commit run --all-files" in content
 
     def test_ci_matrix_runs_only_maintained_rubies(self, ruby_project: Path) -> None:
         """The Ruby matrix has no EOL entries.
@@ -246,40 +225,13 @@ class TestRubyInitManifest:
         assert "3.2" not in matrix
         assert matrix, "matrix must not be empty"
 
-    def test_ci_runs_bundler_audit_not_brakeman(self, ruby_project: Path) -> None:
-        """CI gates on bundler-audit; Brakeman would error on plain Ruby.
-
-        brakeman exits with an error when pointed at a non-Rails
-        project, so a Brakeman step would be red on every push of the
-        generated scaffold.
-        """
-        content = (ruby_project / ".github" / "workflows" / "ci.yml").read_text()
-        assert "bundler-audit check" in content
-        assert "bundle exec brakeman" not in content
-
-    def test_ci_codecov_upload_cannot_fail_a_fresh_project(
+    def test_security_gate_is_bundler_audit_not_brakeman(
         self, ruby_project: Path
     ) -> None:
-        """The Codecov upload is best-effort in generated projects.
-
-        A fresh `green init` project ships no CODECOV_TOKEN secret, so
-        `fail_ci_if_error: true` would start the project red; the real
-        coverage gate is the spec_helper-backed SimpleCov run (#368
-        lesson). The action is pinned to >=v6 (the #435 note).
-        """
-        content = (ruby_project / ".github" / "workflows" / "ci.yml").read_text()
-        parsed = yaml.safe_load(content)
-        codecov_steps = [
-            step
-            for job in parsed["jobs"].values()
-            for step in job["steps"]
-            if "codecov" in step.get("uses", "")
-        ]
-        assert codecov_steps, "CI must still upload coverage to Codecov"
-        for step in codecov_steps:
-            assert step["with"]["fail_ci_if_error"] is False
-            action_version = int(step["uses"].rsplit("@v", maxsplit=1)[1])
-            assert action_version >= 6
+        """The security gate runs bundler-audit; Brakeman needs Rails."""
+        content = (ruby_project / "scripts" / "security.sh").read_text()
+        assert "bundler-audit check" in content
+        assert "bundle exec brakeman" not in content
 
 
 class TestRubyInitSources:

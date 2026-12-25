@@ -54,7 +54,7 @@ class MyGenerator(BaseGenerator):
 
 Generates `.pre-commit-config.yaml` configuration for pre-commit hooks.
 
-**Purpose**: Configure 32 quality hooks including formatting, linting, type checking, security scanning, and tests.
+**Purpose**: Configure quality hooks including formatting, linting, type checking, security scanning, and tests.
 
 **Example**:
 ```python
