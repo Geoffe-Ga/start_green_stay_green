@@ -18,6 +18,8 @@ REPOSITORY: Final = "Geoffe-Ga/start_green_stay_green"
 WORKFLOW: Final = "first-run.yml"
 PAGE_SIZE: Final = 100
 
+Entries = list[dict[str, Any]]
+
 
 @dataclass(frozen=True)
 class Job:
@@ -37,7 +39,7 @@ class Job:
         return self.name.split(" ", maxsplit=1)[0]
 
 
-def read_page(path: str) -> dict[str, Any]:
+def read_page(path: str) -> dict[str, Any] | Entries:
     """Ask GitHub's REST API for one page.
 
     Args:
@@ -52,25 +54,41 @@ def read_page(path: str) -> dict[str, Any]:
         capture_output=True,
         text=True,
     )
-    page: dict[str, Any] = json.loads(result.stdout)
+    page: dict[str, Any] | Entries = json.loads(result.stdout)
     return page
 
 
-def read_list(path: str, key: str) -> list[dict[str, Any]]:
+def entries_in(page: dict[str, Any] | Entries, key: str) -> Entries:
+    """Take the list out of an answer.
+
+    Args:
+        page: GitHub's answer. Some are a list already.
+        key: Where the others keep it.
+
+    Returns:
+        The list.
+    """
+    if isinstance(page, list):
+        return page
+    found: Entries = page[key]
+    return found
+
+
+def read_list(path: str, key: str = "") -> Entries:
     """Read a whole list, however many pages it takes.
 
     Args:
         path: Address below the repository, with its query if it has one.
-        key: Where each answer keeps the list.
+        key: Where each answer keeps the list, for one that isn't a list itself.
 
     Returns:
         Every entry.
     """
     joiner = "&" if "?" in path else "?"
-    entries: list[dict[str, Any]] = []
+    entries: Entries = []
     for number in itertools.count(1):
         address = f"repos/{REPOSITORY}/{path}{joiner}per_page={PAGE_SIZE}&page={number}"
-        page = read_page(address)[key]
+        page = entries_in(read_page(address), key)
         entries += page
         if len(page) < PAGE_SIZE:
             break
@@ -90,7 +108,7 @@ def read_jobs(run: int) -> list[Job]:
     return [Job(job["name"], job["conclusion"]) for job in jobs]
 
 
-def read_weekly_runs(most: int) -> list[dict[str, Any]]:
+def read_weekly_runs(most: int) -> Entries:
     """Read the latest weekly runs that finished on ``main``.
 
     Args:
@@ -101,5 +119,4 @@ def read_weekly_runs(most: int) -> list[dict[str, Any]]:
     """
     query = f"event=schedule&branch=main&status=completed&per_page={most}"
     path = f"repos/{REPOSITORY}/actions/workflows/{WORKFLOW}/runs?{query}"
-    runs: list[dict[str, Any]] = read_page(path)["workflow_runs"]
-    return runs
+    return entries_in(read_page(path), "workflow_runs")
