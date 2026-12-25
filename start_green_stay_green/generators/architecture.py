@@ -1062,6 +1062,7 @@ import com.tngtech.archunit.library.Architectures;
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition;
 import org.junit.Test;
 
+/** Checks the layer rules and package cycles described above. */
 public class ArchitectureTest {{
 
   private static final String BASE_PACKAGE = "{namespace}";
@@ -1075,16 +1076,22 @@ public class ArchitectureTest {{
     Architectures.layeredArchitecture()
         .consideringOnlyDependenciesInLayers()
         .withOptionalLayers(true)
-        .layer("Domain").definedBy(BASE_PACKAGE + ".domain..")
-        .layer("Application").definedBy(BASE_PACKAGE + ".application..")
-        .layer("Presentation").definedBy(BASE_PACKAGE + ".presentation..")
-        .layer("Infrastructure").definedBy(BASE_PACKAGE + ".infrastructure..")
-        .whereLayer("Presentation").mayNotBeAccessedByAnyLayer()
-        .whereLayer("Application").mayOnlyBeAccessedByLayers("Presentation")
-        .whereLayer("Infrastructure").mayNotBeAccessedByAnyLayer()
+        .layer("Domain")
+        .definedBy(BASE_PACKAGE + ".domain..")
+        .layer("Application")
+        .definedBy(BASE_PACKAGE + ".application..")
+        .layer("Presentation")
+        .definedBy(BASE_PACKAGE + ".presentation..")
+        .layer("Infrastructure")
+        .definedBy(BASE_PACKAGE + ".infrastructure..")
+        .whereLayer("Presentation")
+        .mayNotBeAccessedByAnyLayer()
+        .whereLayer("Application")
+        .mayOnlyBeAccessedByLayers("Presentation")
+        .whereLayer("Infrastructure")
+        .mayNotBeAccessedByAnyLayer()
         .whereLayer("Domain")
-        .mayOnlyBeAccessedByLayers(
-            "Application", "Presentation", "Infrastructure")
+        .mayOnlyBeAccessedByLayers("Application", "Presentation", "Infrastructure")
         .check(projectClasses());
   }}
 

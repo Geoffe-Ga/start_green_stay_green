@@ -7,6 +7,6 @@
 namespace wrist_pulse {
 
 // Returns the greeting assembled from the project name.
-std::string format_greeting(const std::string &project_name);
+std::string format_greeting(const std::string& project_name);
 
 }  // namespace wrist_pulse

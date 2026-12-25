@@ -103,15 +103,11 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
         "linters": ["ktlint", "detekt"],
         "formatters": ["ktlint"],
         # gitleaks covers secret scanning (shared with pre-commit) and
-        # OWASP dependency-check covers dependency CVE scanning
-        # (scripts/security.sh).
-        "security_tools": ["gitleaks", "dependency-check"],
-        # JDK LTS releases the CI matrix runs Gradle/AGP on. The Kotlin
-        # version (2.0.21) is pinned by the generated root
-        # build.gradle.kts — a project decision, not a CI input — and
-        # bytecode always targets 17 via jvmToolchain(17), so the JVM
-        # executing the build is the meaningful matrix axis.
-        "supported_versions": ["17", "21"],
+        # osv-scanner covers dependency CVE scanning (scripts/security.sh).
+        "security_tools": ["gitleaks", "osv-scanner"],
+        # The JDK that runs Gradle, AGP and detekt; bytecode always
+        # targets 17 (compileOptions in app/build.gradle.kts).
+        "supported_versions": ["21"],
         "package_manager": "gradle",
     },
     "cpp": {
@@ -125,16 +121,15 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
         # cppcheck and clang-tidy's clang-analyzer-*/cert-* checks serve
         # security duty too, but each is listed once (under linters) so
         # tool-install consumers don't double-install them. gitleaks
-        # covers secret scanning (shared with pre-commit) and flawfinder
-        # the CWE-mapped dangerous-API scan (scripts/security.sh).
-        "security_tools": ["gitleaks", "flawfinder"],
-        # Compilers, not language standards: the generated CMakeLists.txt
-        # pins CMAKE_CXX_STANDARD to 17 (utils.cpp.CPP_STANDARD — a
-        # project decision, not a CI input; a -DCMAKE_CXX_STANDARD cache
-        # entry would be shadowed by the project's plain set()), so the
-        # honest matrix axis is the toolchain building that pinned
-        # standard: both major compilers on the ubuntu runner image.
-        "supported_versions": ["gcc", "clang"],
+        # covers secret scanning (shared with pre-commit), flawfinder the
+        # CWE-mapped dangerous-API scan and osv-scanner dependency CVEs
+        # (scripts/security.sh).
+        "security_tools": ["gitleaks", "flawfinder", "osv-scanner"],
+        # The compiler CI builds with, not a language standard: the
+        # generated CMakeLists.txt pins C++17 (utils.cpp.CPP_STANDARD).
+        # The scripts also work with Clang, but a second compiler in CI
+        # could fail where the local check passed.
+        "supported_versions": ["gcc"],
         # CMake drives the build; Conan 2 provisions Catch2 and the
         # CMake toolchain file. The Tizen native SDK comes from Tizen
         # Studio, not from the package manager (see reference/ci/cpp.yml
@@ -145,8 +140,8 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
         "test_framework": "junit",
         "linters": ["checkstyle"],
         "formatters": ["google-java-format"],
-        "security_tools": ["spotbugs"],
-        "supported_versions": ["11", "17", "21"],
+        "security_tools": ["spotbugs", "osv-scanner"],
+        "supported_versions": ["21", "25"],
         "package_manager": "maven",
     },
     "csharp": {
@@ -154,7 +149,7 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
         "linters": ["roslyn"],
         "formatters": ["dotnet_format"],
         "security_tools": ["security_code_scan"],
-        "supported_versions": ["6.0", "8.0"],
+        "supported_versions": ["10.0"],
         "package_manager": "nuget",
     },
     "ruby": {

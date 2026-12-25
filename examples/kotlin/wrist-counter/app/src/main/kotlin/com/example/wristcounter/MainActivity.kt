@@ -1,4 +1,4 @@
-package com.example.wrist_counter
+package com.example.wristcounter
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,9 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
-
-/** Returns the greeting assembled from the project name. */
-fun greeting(projectName: String): String = "Hello from $projectName!"
 
 /** Wear OS entry point hosting the Compose UI. */
 class MainActivity : ComponentActivity() {

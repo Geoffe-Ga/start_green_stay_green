@@ -34,11 +34,11 @@ EXPECTED_ENTRY_POINTS: dict[str, str] = {
     "typescript": "src/index.ts",
     "go": "cmd/test_project/main.go",
     "rust": "src/main.rs",
-    "java": "app/src/main/java/com/example/test_project/MainActivity.java",
+    "java": "app/src/main/java/com/example/testproject/MainActivity.java",
     "csharp": "src/Program.cs",
     "ruby": "lib/test_project.rb",
     "swift": "Sources/test_project/TestProjectApp.swift",
-    "kotlin": "app/src/main/kotlin/com/example/test_project/MainActivity.kt",
+    "kotlin": "app/src/main/kotlin/com/example/testproject/MainActivity.kt",
     "cpp": "src/main.cpp",
 }
 
@@ -438,10 +438,10 @@ class TestMultiLanguageStructure:
             generator = StructureGenerator(Path(tmpdir), config)
             files = generator.generate()
 
-            key = "src/main/java/com/example/test_project/Greeting.java"
+            key = "src/main/java/com/example/testproject/Greeting.java"
             assert key in files
             content = files[key].read_text()
-            assert "package com.example.test_project;" in content
+            assert "package com.example.testproject;" in content
             assert 'return "Hello from " + projectName + "!";' in content
 
     def test_csharp_creates_program_cs(self) -> None:
@@ -735,10 +735,10 @@ class TestKotlinStructure:
             )
             files = StructureGenerator(Path(tmpdir), config).generate()
 
-            key = "app/src/main/kotlin/com/example/test_project/MainActivity.kt"
+            key = "app/src/main/kotlin/com/example/testproject/MainActivity.kt"
             assert key in files
             content = files[key].read_text()
-            assert "package com.example.test_project" in content
+            assert "package com.example.testproject" in content
             assert "import androidx.wear.compose.material.Text" in content
             assert "class MainActivity : ComponentActivity()" in content
             assert "setContent" in content
@@ -753,10 +753,11 @@ class TestKotlinStructure:
             )
             files = StructureGenerator(Path(tmpdir), config).generate()
 
-            key = "app/src/main/kotlin/com/example/test_project/MainActivity.kt"
+            key = "app/src/main/kotlin/com/example/testproject/Greeting.kt"
             content = files[key].read_text()
             assert 'fun greeting(projectName: String): String = "Hello from ' in content
-            assert 'greeting("test-project")' in content
+            screen = files[key.replace("Greeting.kt", "MainActivity.kt")].read_text()
+            assert 'greeting("test-project")' in screen
 
     def test_kotlin_does_not_write_gradle_manifests(self) -> None:
         """Gradle manifests belong to DependenciesGenerator, not structure."""
@@ -838,7 +839,7 @@ class TestJavaStructure:
             content = files["app/src/main/AndroidManifest.xml"].read_text()
             root = DefusedElementTree.fromstring(content)
             assert root.tag == "manifest"
-            assert root.get("package") == "com.example.wrist_timer"
+            assert root.get("package") == "com.example.wristtimer"
 
     def test_java_manifest_is_well_formed_xml(self) -> None:
         """The generated AndroidManifest.xml parses as XML."""
@@ -864,13 +865,14 @@ class TestJavaStructure:
             )
             files = StructureGenerator(Path(tmpdir), config).generate()
 
-            key = "app/src/main/java/com/example/test_project/MainActivity.java"
+            key = "app/src/main/java/com/example/testproject/MainActivity.java"
             assert key in files
             content = files[key].read_text()
-            assert "package com.example.test_project;" in content
+            assert "package com.example.testproject;" in content
             assert "public class MainActivity extends Activity" in content
             assert "setContentView(R.layout.activity_main);" in content
-            assert 'Greeting.greet("test-project")' in content
+            assert 'final String project = "test-project";' in content
+            assert "Greeting.greet(project)" in content
             assert "extends WearableActivity" not in content
 
     def test_java_main_activity_documents_two_builds_split(self) -> None:
@@ -883,7 +885,7 @@ class TestJavaStructure:
             )
             files = StructureGenerator(Path(tmpdir), config).generate()
 
-            key = "app/src/main/java/com/example/test_project/MainActivity.java"
+            key = "app/src/main/java/com/example/testproject/MainActivity.java"
             content = files[key].read_text()
             assert "Android Studio" in content
             assert "Maven" in content
@@ -917,7 +919,7 @@ class TestJavaStructure:
             files = StructureGenerator(Path(tmpdir), config).generate()
 
             content = files[
-                "src/main/java/com/example/test_project/Greeting.java"
+                "src/main/java/com/example/testproject/Greeting.java"
             ].read_text()
             assert "import android" not in content
             assert "public final class Greeting" in content
@@ -1048,7 +1050,9 @@ class TestCppStructure:
             files = self._generate(tmpdir)
 
             content = files["src/main.cpp"].read_text()
-            assert 'test_project::format_greeting("test-project")' in content
+            assert "using test_project::format_greeting;" in content
+            assert 'const std::string project = "test-project";' in content
+            assert "format_greeting(project)" in content
 
     def test_cpp_creates_resource_placeholder_notes(self) -> None:
         """res/ and shared/res/ carry notes instead of binary assets."""

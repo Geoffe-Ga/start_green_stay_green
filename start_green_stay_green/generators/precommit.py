@@ -37,6 +37,12 @@ class GenerationConfig:
     language_config: dict[str, Any]
 
 
+# Runs one task of a generated Gradle project, through the wrapper once the
+# project has one. pre-commit runs hooks without a shell, hence bash -c.
+_GRADLE_HOOK_ENTRY = (
+    "bash -c 'if [ -x ./gradlew ]; then ./gradlew -q {task}; else gradle -q {task}; fi'"
+)
+
 # Language-specific pre-commit hook configurations
 LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
     "python": {
@@ -451,35 +457,29 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
                 ],
             },
-            # ktlint and detekt run as `repo: local` system hooks
-            # (mirroring the Swift swift-format/SwiftLint hooks): neither
-            # pinterest/ktlint nor detekt/detekt ships an official
-            # .pre-commit-hooks.yaml manifest, so a remote hook repo would
-            # have to point at an unofficial mirror. Install both with:
-            # `brew install ktlint detekt`.
+            # ktlint and detekt run as Gradle tasks: the root
+            # build.gradle.kts pins both, so the hooks, the scripts and CI
+            # use one version and there is nothing to install. The wrapper
+            # is used once the project has one.
             {
                 "repo": "local",
                 "hooks": [
                     {
                         "id": "ktlint",
-                        "name": "ktlint",
-                        # --format fixes what it can and still fails on
-                        # the violations it cannot fix.
-                        "entry": "ktlint --format",
+                        "name": "ktlint (Gradle)",
+                        # Check mode; `scripts/format.sh --fix` writes.
+                        "entry": _GRADLE_HOOK_ENTRY.format(task="ktlintCheck"),
                         "language": "system",
                         "types": ["kotlin"],
+                        "pass_filenames": False,  # nosec B105  # Boolean config, not password
                     },
                     {
                         "id": "detekt",
-                        "name": "detekt",
+                        "name": "detekt (Gradle)",
                         # Reads the generated detekt.yml (complexity <=10
                         # gate + potential-bugs rules) on top of detekt's
                         # default config, the same file lint.sh uses.
-                        "entry": (
-                            "detekt --config detekt.yml "
-                            "--build-upon-default-config "
-                            "--excludes **/build/**"
-                        ),
+                        "entry": _GRADLE_HOOK_ENTRY.format(task="detekt"),
                         "language": "system",
                         "types": ["kotlin"],
                         "pass_filenames": False,  # nosec B105  # Boolean config, not password
@@ -537,37 +537,23 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                     {"id": "no-commit-to-branch", "args": ["--branch", "main"]},
                 ],
             },
-            # google-java-format runs as a `repo: local` system hook
-            # (the Swift/Kotlin precedent): unlike clang-format there is
-            # no official pre-commit mirror — the only hook repos are
-            # unofficial wrappers that download release jars at runtime.
-            # Install with: `brew install google-java-format` (macOS) or
-            # grab the all-deps release jar from
-            # https://github.com/google/google-java-format/releases and
-            # wrap it in a `google-java-format` launcher script.
-            #
-            # checkstyle/pmd/spotbugs invoke the Maven goals the #366 pom
-            # already pins and configures (google_checks, the
-            # pmd-ruleset.xml CCN companion, SpotBugs). Maven-goal hooks
-            # are slower than native binaries but zero-install and
-            # cannot version-drift from the build: pom.xml is the single
-            # source of tool truth, locally, in pre-commit, and in CI.
+            # Every Java hook is a Maven goal the pom pins and configures
+            # (google-java-format via Spotless, Checkstyle, PMD with the
+            # pmd-ruleset.xml CCN companion, SpotBugs). Maven goals are
+            # slower than native binaries but need no install and cannot
+            # version-drift from the build: pom.xml is the single source
+            # of tool truth, locally, in pre-commit, and in CI.
             {
                 "repo": "local",
                 "hooks": [
                     {
                         "id": "google-java-format",
-                        "name": "google-java-format",
-                        # Check-mode: --replace exits 0 whether or not it
-                        # changed files, so it can never fail a commit.
-                        # --dry-run --set-exit-if-changed fails the hook
-                        # on unformatted files; scripts/format.sh keeps
-                        # --replace for the fixing path.
-                        "entry": (
-                            "google-java-format --dry-run" " --set-exit-if-changed"
-                        ),
+                        "name": "google-java-format (mvn)",
+                        # Check mode; `scripts/format.sh --fix` writes.
+                        "entry": "mvn -q spotless:check",
                         "language": "system",
                         "types": ["java"],
+                        "pass_filenames": False,  # nosec B105  # Boolean config, not password
                     },
                     {
                         "id": "checkstyle",
@@ -660,8 +646,8 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
             # Both C# hooks run the dotnet CLI as `repo: local` system
             # hooks (the Swift/Kotlin/Java precedent: no official
             # pre-commit mirror exists for the .NET toolchain). Install
-            # the .NET 8 SDK with: `brew install dotnet-sdk` (macOS) or
-            # `apt-get install dotnet-sdk-8.0` (Debian/Ubuntu) — both
+            # the .NET 10 SDK with: `brew install dotnet-sdk` (macOS) or
+            # `apt-get install dotnet-sdk-10.0` (Debian/Ubuntu) — both
             # `dotnet format` and the Roslyn analyzers ship inside it,
             # so there is nothing else to install.
             #
@@ -880,6 +866,10 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                         "entry": "clang-tidy -p build",
                         "language": "system",
                         "types": ["c++"],
+                        # The one source outside the CMake build: it needs
+                        # the Tizen SDK headers, so it has no compile
+                        # command (lint.sh skips it for the same reason).
+                        "exclude": r"^src/main\.cpp$",
                     },
                     {
                         "id": "cppcheck",
@@ -890,10 +880,15 @@ LANGUAGE_CONFIGS: dict[str, dict[str, Any]] = {
                         "entry": (
                             "cppcheck --enable=warning,performance,portability "
                             "--error-exitcode=1 --inline-suppr "
-                            "--suppress=missingIncludeSystem"
+                            "--suppress=missingIncludeSystem "
+                            "-I inc src tests"
                         ),
                         "language": "system",
                         "types_or": ["c", "c++"],
+                        # The same command as lint.sh. Handed headers one
+                        # by one, cppcheck would parse .h files as C and
+                        # reject every C++ one.
+                        "pass_filenames": False,  # nosec B105  # Boolean config, not password
                     },
                 ],
             },

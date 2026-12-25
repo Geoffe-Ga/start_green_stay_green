@@ -4,7 +4,7 @@
      module (see the README section "The two builds"), so there is no
      build.gradle namespace to declare it in. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.example.wrist_tempo">
+    package="com.example.wristtempo">
 
     <!-- Wear device profile: this app installs only on watches. -->
     <uses-feature android:name="android.hardware.type.watch" />

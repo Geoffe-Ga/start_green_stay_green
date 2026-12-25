@@ -533,9 +533,9 @@ Project names must follow these rules:
 - **Go**: go test, golangci-lint, gofmt
 - **Rust**: cargo test, clippy, rustfmt
 - **Swift**: swift test (≥90% coverage via llvm-cov), SwiftLint, swift-format, Periphery
-- **Kotlin**: ./gradlew test (≥90% coverage via Kover), detekt, ktlint, OWASP dependency-check
-- **C/C++**: ctest (≥90% coverage via gcov/lcov), clang-format, clang-tidy + cppcheck, lizard, flawfinder
-- **Java**: mvn test (≥90% coverage via JaCoCo), google-java-format, Checkstyle + PMD, SpotBugs, OWASP dependency-check
+- **Kotlin**: JUnit + Robolectric via Gradle (≥90% coverage via Kover), detekt, ktlint, osv-scanner
+- **C/C++**: ctest (≥90% coverage via gcov/gcovr), clang-format, clang-tidy + cppcheck, lizard, flawfinder, osv-scanner
+- **Java**: mvn test (≥90% coverage via JaCoCo), google-java-format, Checkstyle + PMD, SpotBugs, osv-scanner
 - **C#**: dotnet test (≥90% coverage via Coverlet), dotnet format, Roslyn analyzers (CA1502 complexity ≤10), SecurityCodeScan + vulnerable-package scan
 - **Ruby**: bundle exec rspec (≥90% coverage via SimpleCov), RuboCop (format + lint + complexity ≤10 + Security cops in one `.rubocop.yml` policy home), bundler-audit
 
@@ -633,10 +633,9 @@ the full Swift toolchain table.
 ### Example 6: Kotlin (Wear OS) Project
 
 ```bash
-# Prerequisites: JDK 17+ and a local Gradle install (the Gradle wrapper
-# is NOT generated — binary artifacts are never scaffolded), plus the
-# quality toolchain for the generated pre-commit hooks:
-brew install gradle ktlint detekt   # or your platform's SDK manager
+# Prerequisites: JDK 21, the Android SDK, Gradle and the CVE scanner.
+# Gradle downloads ktlint and detekt itself:
+brew install gradle osv-scanner   # or your platform's packages
 
 green init \
   --project-name wrist-counter \
@@ -644,16 +643,14 @@ green init \
   --no-interactive
 
 cd wrist-counter
-gradle wrapper        # materialize gradlew once, locally
-./gradlew build
 pre-commit install
-./scripts/check-all.sh  # ktlint, detekt, ./gradlew test + ≥90% Kover coverage
+./scripts/check-all.sh  # ktlint, detekt, debug APK, tests + ≥90% Kover coverage, osv-scanner
 ```
 
-The generated CI pipeline runs on ubuntu runners with a JDK 17/21 test
-matrix, a quality job enforcing the Kover ≥90% coverage gate, and a
-Wear OS debug-APK build (CI provisions its own pinned Gradle, so it is
-green before you commit a wrapper). See [examples/kotlin/](https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/examples/kotlin/)
+The generated CI pipeline runs that same `./scripts/check-all.sh` and
+every pre-commit hook on ubuntu runners. The Gradle wrapper is not
+generated (binary artifacts are never scaffolded); once you run
+`gradle wrapper`, the scripts and hooks use it. See [examples/kotlin/](https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/examples/kotlin/)
 for real generated output and the
 [CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for
 the full Kotlin toolchain table.
@@ -662,12 +659,13 @@ the full Kotlin toolchain table.
 
 ```bash
 # Prerequisites: CMake ≥3.20, Conan 2, and a C11/C17 or C++17/C++20
-# compiler (the scaffold pins C++17), plus the quality toolchain for the
-# generated pre-commit hooks (clang-tidy ships in the keg-only llvm
-# formula on macOS; Debian/Ubuntu: apt-get install clang-format
-# clang-tidy cppcheck lcov):
-brew install clang-format llvm cppcheck lcov
-pip install lizard flawfinder
+# compiler (the scaffold pins C++17), plus the quality toolchain
+# (clang-tidy ships in the keg-only llvm formula on macOS;
+# Debian/Ubuntu: apt-get install clang-tidy cppcheck pipx):
+brew install cmake llvm cppcheck osv-scanner pipx
+pipx install clang-format==18.1.8 && pipx install conan==2.29.0
+pipx install flawfinder==2.0.20 && pipx install gcovr==8.9
+pipx install lizard==1.23.0
 
 green init \
   --project-name wrist-pulse \
@@ -675,6 +673,7 @@ green init \
   --no-interactive
 
 cd wrist-pulse
+conan profile detect --exist-ok
 conan install . --output-folder=build --build=missing
 cmake -B build -S . \
     -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake \
@@ -682,12 +681,11 @@ cmake -B build -S . \
 cmake --build build
 ctest --test-dir build
 pre-commit install
-./scripts/check-all.sh  # clang-format, clang-tidy + cppcheck + lizard, ctest + ≥90% lcov coverage, flawfinder
+./scripts/check-all.sh  # clang-format, clang-tidy + cppcheck + lizard, ctest + ≥90% gcovr coverage, flawfinder + osv-scanner
 ```
 
-The generated CI pipeline runs on ubuntu runners with a gcc/clang
-build-and-test matrix and a quality job that invokes the generated
-scripts themselves (≥90% lcov coverage gate included). The scaffold
+The generated CI pipeline runs that same `./scripts/check-all.sh` and
+every pre-commit hook on ubuntu runners. The scaffold
 deliberately splits into two builds: unit tests need only CMake + Conan,
 while packaging the installable `.tpk` watch app requires the Tizen
 Studio CLI (a manual install — see the generated README). See
@@ -698,10 +696,9 @@ the full C/C++ toolchain table.
 ### Example 8: Java (Wear OS legacy) Project
 
 ```bash
-# Prerequisites: JDK 17+ and Maven, plus google-java-format for the
-# generated pre-commit format hook (the linters are Maven plugins
-# pinned in the generated pom.xml - no extra installs):
-brew install google-java-format
+# Prerequisites: JDK 21+, Maven and the CVE scanner (the formatter and
+# linters are Maven plugins pinned in the generated pom.xml):
+brew install maven osv-scanner
 
 green init \
   --project-name wrist-tempo \
@@ -711,12 +708,11 @@ green init \
 cd wrist-tempo
 mvn test
 pre-commit install
-./scripts/check-all.sh  # google-java-format, Checkstyle + PMD (CCN ≤10), mvn test + ≥90% JaCoCo coverage, SpotBugs + OWASP dependency-check
+./scripts/check-all.sh  # google-java-format, Checkstyle + PMD (CCN ≤10), mvn test + ≥90% JaCoCo coverage, SpotBugs + osv-scanner
 ```
 
-The generated CI pipeline runs on ubuntu runners with a JDK 17/21
-(Temurin) quality matrix running the same Maven goals as the local
-build, including the pom-backed `mvn jacoco:check` ≥90% coverage gate.
+The generated CI pipeline runs that same `./scripts/check-all.sh` on
+JDK 21 and 25 (Temurin), and every pre-commit hook, on ubuntu runners.
 The scaffold deliberately splits into two builds: the pure logic and
 its JUnit 4 tests build with plain Maven on any host, while the watch
 APK requires Android tooling (Android Studio / Gradle — see the
@@ -728,9 +724,9 @@ the full Java toolchain table.
 ### Example 9: C# (.NET) Project
 
 ```bash
-# Prerequisites: the .NET 8 SDK - dotnet format, the Roslyn analyzers,
+# Prerequisites: the .NET 10 SDK - dotnet format, the Roslyn analyzers,
 # and NuGet all ship inside it, so nothing else to install
-# (Debian/Ubuntu: apt-get install dotnet-sdk-8.0):
+# (Debian/Ubuntu: apt-get install dotnet-sdk-10.0):
 brew install dotnet-sdk
 
 green init \
@@ -744,11 +740,10 @@ pre-commit install
 ./scripts/check-all.sh  # dotnet format, Roslyn analyzers as errors (CA1502 complexity ≤10), dotnet test + ≥90% Coverlet coverage, vulnerable NuGet package scan
 ```
 
-The generated CI pipeline runs on ubuntu runners with a .NET 8 SDK
-quality job (the generated csproj targets net8.0) running the same
-dotnet CLI gates as the local build — the csproj is the single home of
-the analyzer policy and the ≥90% Coverlet coverage bound, so the
-scripts, hooks, and CI cannot drift from it. See
+The generated CI pipeline runs that same `./scripts/check-all.sh` and
+every pre-commit hook on ubuntu runners, with the SDK version from the
+generated `global.json`. The csproj is the single home of the analyzer
+policy and the ≥90% Coverlet coverage bound. See
 [examples/csharp/](https://github.com/Geoffe-Ga/start_green_stay_green/tree/main/examples/csharp/) for real generated output and the
 [CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for
 the full C# toolchain table.

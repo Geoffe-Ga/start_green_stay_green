@@ -97,11 +97,11 @@ class TestGateDocsTable:
             ("rust", "mutation.sh", "cargo mutants"),
             ("swift", "test.sh", "swift test --enable-code-coverage"),
             ("swift", "lint.sh", "swiftlint lint --strict"),
-            ("kotlin", "test.sh", "./gradlew test"),
+            ("kotlin", "test.sh", "gradle testDebugUnitTest"),
             (
                 "kotlin",
                 "lint.sh",
-                "detekt --config detekt.yml --build-upon-default-config",
+                "gradle detekt",
             ),
             ("java", "test.sh", "mvn test"),
             ("java", "lint.sh", "mvn -q checkstyle:check && mvn -q pmd:check"),

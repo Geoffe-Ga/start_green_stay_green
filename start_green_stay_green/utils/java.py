@@ -27,30 +27,40 @@ import re
 # JUnit 4 (not 5) matches the Android ecosystem convention shared with
 # the Kotlin Wear OS scaffold (#356).
 JUNIT4_VERSION = "4.13.2"
-MAVEN_COMPILER_PLUGIN_VERSION = "3.13.0"
-SUREFIRE_VERSION = "3.5.2"
-JACOCO_VERSION = "0.8.12"
+MAVEN_COMPILER_PLUGIN_VERSION = "3.16.0"
+SUREFIRE_VERSION = "3.7.0"
+JACOCO_VERSION = "0.8.16"
 CHECKSTYLE_PLUGIN_VERSION = "3.6.0"
-PMD_PLUGIN_VERSION = "3.26.0"
-SPOTBUGS_PLUGIN_VERSION = "4.8.6.6"
+# The checkstyle engine the plugin runs; without the override the plugin
+# brings the years-old 9.3 it was built against.
+CHECKSTYLE_VERSION = "14.5.0"
+PMD_PLUGIN_VERSION = "3.28.0"
+SPOTBUGS_PLUGIN_VERSION = "4.10.5.0"
+# Spotless runs google-java-format from the pom, so formatting needs no
+# separate install and cannot differ between machines and CI.
+SPOTLESS_PLUGIN_VERSION = "3.12.0"
+GOOGLE_JAVA_FORMAT_VERSION = "2.0.0"
 # ArchUnit backs the generated architecture test (#367); test-scoped in
 # the pom so the plans/architecture template compiles once copied into
 # src/test/java (the Konsist manifest-touch precedent from #357).
-ARCHUNIT_VERSION = "1.4.1"
-# OWASP dependency-check Maven plugin (#367); declared in the pom so
-# `mvn dependency-check:check` resolves without the org.owasp group
-# being in Maven's default plugin-prefix search path.
-DEPENDENCY_CHECK_PLUGIN_VERSION = "12.1.3"
-# Java release the pure-logic build targets; within the generated CI
-# workflow's JDK matrix (reference/ci/java.yml runs 17 and 21).
+ARCHUNIT_VERSION = "1.5.1"
+# CycloneDX writes the resolved dependency list (target/bom.json) that
+# scripts/security.sh hands to osv-scanner.
+CYCLONEDX_PLUGIN_VERSION = "2.9.3"
+# Java release the pure-logic build targets. The build itself runs on
+# JDK 21 or newer, which the pinned formatter and linters need;
+# reference/ci/java.yml runs 21 and 25.
 JAVA_RELEASE = "17"
+JAVA_BUILD_JDK = "21"
 # androidx.wear (Wearable Support Library successor) for the legacy
 # Android Wear app module. Referenced in documentation only: the AAR is
 # consumed by the Android (Gradle) build, never by the pom.
 ANDROIDX_WEAR_VERSION = "1.3.0"
 
-# Characters invalid in a lowercase Java package segment.
-_INVALID_SEGMENT_CHARS = re.compile(r"[^a-z0-9_]")
+# Characters dropped from a package segment. javac accepts underscores,
+# but Checkstyle's google_checks, ktlint and detekt all reject them, so a
+# scaffold that kept them could never pass its own linters.
+_INVALID_SEGMENT_CHARS = re.compile(r"[^a-z0-9]")
 
 # Java language keywords (plus literals) that cannot be used as a package
 # segment.
@@ -119,9 +129,9 @@ def android_package(package_name: str) -> str:
     The result lives under the conventional ``com.example`` placeholder
     namespace (users typically change the application ID before
     publishing). The final segment is sanitized to a valid Java package
-    segment: lowercased, hyphens and other invalid characters replaced
-    with underscores, and prefixed with ``app_`` when it would start with
-    a digit or collide with a Java keyword. A name with no usable
+    segment: lowercased, everything but letters and digits dropped, and
+    prefixed with ``app`` when it would start with a digit or collide
+    with a Java keyword. A name with no usable
     characters falls back to ``app``.
 
     Args:
@@ -129,13 +139,13 @@ def android_package(package_name: str) -> str:
             ``wrist_timer`` or ``wrist-timer``).
 
     Returns:
-        A dotted Android package such as ``com.example.wrist_timer``.
+        A dotted Android package such as ``com.example.wristtimer``.
     """
-    segment = _INVALID_SEGMENT_CHARS.sub("_", package_name.lower().replace("-", "_"))
+    segment = _INVALID_SEGMENT_CHARS.sub("", package_name.lower())
     if not segment:
         segment = "app"
     elif segment[0].isdigit() or segment in _JAVA_KEYWORDS:
-        segment = f"app_{segment}"
+        segment = f"app{segment}"
     return f"com.example.{segment}"
 
 
@@ -147,7 +157,7 @@ def android_package_path(package_name: str) -> str:
 
     Returns:
         The slash-separated form of :func:`android_package`, e.g.
-        ``com/example/wrist_timer``, for building Java
+        ``com/example/wristtimer``, for building Java
         (``src/{main,test}/java/``, ``app/src/main/java/``) and Kotlin
         (``app/src/{main,test}/kotlin/``) source paths.
     """

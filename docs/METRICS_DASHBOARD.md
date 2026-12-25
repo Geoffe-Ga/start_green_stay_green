@@ -152,9 +152,9 @@ artifacts = generator.write_all(Path("output"))
 - **Go**: go test -cover, go-mutesting, gocyclo, godoc, gosec
 - **Rust**: cargo-tarpaulin, cargo-mutants, clippy, rustdoc, cargo-audit
 - **Swift**: swift test + llvm-cov, muter, swiftlint, swift-docc, periphery
-- **Kotlin**: kover (./gradlew koverVerifyDebug), pitest, detekt, dokka, OWASP dependency-check
-- **C/C++**: lcov (cmake -DENABLE_COVERAGE=ON + ctest), mull, lizard (CCN), doxygen, cppcheck + flawfinder, conan audit
-- **Java**: JaCoCo (mvn jacoco:check), pitest, PMD (CyclomaticComplexity, pmd-ruleset.xml), javadoc, SpotBugs + OWASP dependency-check
+- **Kotlin**: kover (./gradlew koverVerifyDebug), pitest, detekt, dokka, osv-scanner (Gradle lockfile)
+- **C/C++**: gcovr (cmake -DENABLE_COVERAGE=ON + ctest), mull, lizard (CCN), doxygen, cppcheck + flawfinder, osv-scanner (Conan lockfile)
+- **Java**: JaCoCo (mvn jacoco:check), pitest, PMD (CyclomaticComplexity, pmd-ruleset.xml), javadoc, SpotBugs, osv-scanner (CycloneDX SBOM)
 - **C#**: Coverlet (dotnet test /p:CollectCoverage=true), Stryker.NET (dotnet stryker), Roslyn CA1502 (CodeMetricsConfig.txt), DocFX, SecurityCodeScan + dotnet list package --vulnerable
 - **Ruby**: SimpleCov (COVERAGE=true bundle exec rspec), mutant (bundle exec mutant run), RuboCop Metrics/CyclomaticComplexity (.rubocop.yml), YARD, bundler-audit + bundle outdated
 

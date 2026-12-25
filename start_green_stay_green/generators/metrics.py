@@ -478,9 +478,9 @@ LANGUAGE_TOOLS: dict[str, dict[str, str]] = {
         "complexity": "detekt (CyclomaticComplexMethod)",
         "documentation": "dokka",
         "security": "detekt (potential-bugs) + gitleaks",
-        "dependency_check": "OWASP dependency-check",
+        "dependency_check": "osv-scanner (Gradle lockfile)",
     },
-    # C/C++ (#362): coverage is the gcov/lcov pipeline wired through the
+    # C/C++ (#362): coverage is the gcov/gcovr pipeline wired through the
     # generated CMakeLists.txt ENABLE_COVERAGE option and gated by
     # scripts/test.sh --coverage. Mutation testing (mull, the maintained
     # LLVM-based mutator) is a periodic gate like pitest/muter, not a
@@ -488,12 +488,12 @@ LANGUAGE_TOOLS: dict[str, dict[str, str]] = {
     # complexity is lizard's (clang-tidy does not duplicate the gate) and
     # security is cppcheck + flawfinder per the issue's tooling list.
     "cpp": {
-        "coverage": "lcov (cmake -DENABLE_COVERAGE=ON + ctest)",
+        "coverage": "gcovr (cmake -DENABLE_COVERAGE=ON + ctest)",
         "mutation": "mull",
         "complexity": "lizard (CCN)",
         "documentation": "doxygen",
         "security": "cppcheck + flawfinder",
-        "dependency_check": "conan audit",
+        "dependency_check": "osv-scanner (Conan lockfile)",
     },
     # Java (#367): every gate is a Maven goal backed by the #366 pom.
     # Coverage is the pom's JaCoCo plugin (the >=90% bound lives at
@@ -502,14 +502,14 @@ LANGUAGE_TOOLS: dict[str, dict[str, str]] = {
     # Checkstyle does not duplicate it. pitest is a periodic mutation
     # gate like mull/muter, not a per-commit hook. Each tool appears in
     # exactly one category: SpotBugs owns security (scripts/security.sh)
-    # and OWASP dependency-check owns dependency CVE scanning.
+    # and osv-scanner owns dependency CVE scanning.
     "java": {
         "coverage": "JaCoCo (mvn jacoco:check)",
         "mutation": "pitest",
         "complexity": "PMD (CyclomaticComplexity, pmd-ruleset.xml)",
         "documentation": "javadoc",
         "security": "SpotBugs (mvn spotbugs:check)",
-        "dependency_check": "OWASP dependency-check (mvn dependency-check:check)",
+        "dependency_check": "osv-scanner (CycloneDX SBOM)",
     },
     # C# (#370): coverage is Coverlet, activated by
     # /p:CollectCoverage=true with the >=90% bound living in the
@@ -527,7 +527,7 @@ LANGUAGE_TOOLS: dict[str, dict[str, str]] = {
         "complexity": "Roslyn CA1502 (CodeMetricsConfig.txt)",
         "documentation": "DocFX",
         "security": "SecurityCodeScan (Roslyn analyzer)",
-        "dependency_check": "dotnet list package --vulnerable",
+        "dependency_check": "dotnet list package --vulnerable --include-transitive",
     },
     # Ruby (#373): coverage is SimpleCov, activated by COVERAGE=true
     # with the >=90% bound living in spec/spec_helper.rb (the

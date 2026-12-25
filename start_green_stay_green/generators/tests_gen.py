@@ -18,6 +18,7 @@ from start_green_stay_green.utils.cpp import cpp_identifier
 from start_green_stay_green.utils.csharp import csharp_namespace
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
+from start_green_stay_green.utils.kotlin import ROBOLECTRIC_SDK
 from start_green_stay_green.utils.naming import pascal_case
 from start_green_stay_green.utils.ruby import ruby_module_name
 
@@ -407,27 +408,21 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-/**
- * Verifies the greeting assembly logic in {{@link Greeting}}.
- *
- * <p>Plain JVM JUnit 4 run by Maven Surefire ({{@code mvn test}}) -
- * no Android SDK, emulator, or Robolectric needed.</p>
- */
+/** Verifies the greeting assembly logic in {{@link Greeting}}. */
 public class GreetingTest {{
 
-    @Test
-    public void greetingIsAssembledFromProjectName() {{
-        // Greeting.greet() concatenates its argument, so this verifies
-        // real logic rather than comparing two identical literals.
-        assertEquals(
-                "Hello from {self.config.project_name}!",
-                Greeting.greet("{self.config.project_name}"));
-    }}
+  @Test
+  public void greetingIsAssembledFromProjectName() {{
+    // greet() concatenates its argument, so this checks real logic
+    // rather than comparing two identical literals.
+    final String project = "{self.config.project_name}";
+    assertEquals("Hello from " + project + "!", Greeting.greet(project));
+  }}
 
-    @Test
-    public void greetingReflectsAnArbitraryName() {{
-        assertEquals("Hello from wear!", Greeting.greet("wear"));
-    }}
+  @Test
+  public void greetingReflectsAnArbitraryName() {{
+    assertEquals("Hello from wear!", Greeting.greet("wear"));
+  }}
 }}
 """
 
@@ -481,10 +476,7 @@ namespace {namespace}.Tests
         {{
             // Test that Main method exists and can be called
             // This verifies the Hello World entry point compiles correctly
-            var exception = Record.Exception(() =>
-            {{
-                Program.Main(new string[] {{}});
-            }});
+            var exception = Record.Exception(() => Program.Main([]));
 
             Assert.Null(exception);
         }}
@@ -685,10 +677,11 @@ final class {type_name}Tests: XCTestCase {{
     def _generate_kotlin_tests(self) -> dict[str, Path]:
         """Generate the Kotlin JUnit unit-test scaffold (#356).
 
-        Creates ``app/src/test/kotlin/<package>/GreetingTest.kt``, a plain
-        JVM JUnit 4 test (no Robolectric/emulator needed) so
-        ``./gradlew test`` has something real to run when later coverage
-        gates (#357) arrive.
+        Creates two JVM tests under ``app/src/test/kotlin/<package>/``:
+        ``GreetingTest.kt`` for the pure logic and ``MainActivityTest.kt``,
+        which starts the real activity under Robolectric. Without the
+        second one most of the app is untested and the >=90% coverage
+        gate fails on a fresh project.
 
         Returns:
             Dictionary mapping file names to file paths
@@ -705,6 +698,12 @@ final class {type_name}Tests: XCTestCase {{
             self._kotlin_greeting_test(),
         )
 
+        ui_test_key = f"app/src/test/kotlin/{package_path}/MainActivityTest.kt"
+        files[ui_test_key] = self._write_file(
+            test_dir / "MainActivityTest.kt",
+            self._kotlin_main_activity_test(),
+        )
+
         return files
 
     def _kotlin_greeting_test(self) -> str:
@@ -712,7 +711,7 @@ final class {type_name}Tests: XCTestCase {{
 
         The generated test exercises real behavior rather than comparing
         two identical string literals: it calls the scaffold's top-level
-        ``greeting`` function (string interpolation in ``MainActivity.kt``)
+        ``greeting`` function (string interpolation in ``Greeting.kt``)
         with both the project name and an arbitrary name, so the equality
         assertions verify the interpolation logic.
 
@@ -725,19 +724,56 @@ final class {type_name}Tests: XCTestCase {{
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Verifies the greeting interpolation logic in MainActivity.kt. */
+/** Verifies the greeting interpolation logic in Greeting.kt. */
 class GreetingTest {{
     @Test
     fun greetingIsAssembledFromProjectName() {{
         // greeting() interpolates its argument, so this verifies real
         // logic rather than comparing two identical literals.
-        assertEquals("Hello from {self.config.project_name}!", \
-greeting("{self.config.project_name}"))
+        val project = "{self.config.project_name}"
+        assertEquals("Hello from " + project + "!", greeting(project))
     }}
 
     @Test
     fun greetingReflectsAnArbitraryName() {{
         assertEquals("Hello from wear!", greeting("wear"))
+    }}
+}}
+"""
+
+    def _kotlin_main_activity_test(self) -> str:
+        """Generate the Robolectric test for the activity and its composable.
+
+        Returns:
+            Content for a JUnit 4 test that starts ``MainActivity`` on a
+            simulated round watch and looks for the greeting on screen.
+        """
+        package = android_package(self.config.package_name)
+        return f"""package {package}
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Starts the real activity on a simulated round watch. */
+@RunWith(RobolectricTestRunner::class)
+@Config(
+    sdk = [{ROBOLECTRIC_SDK}],
+    qualifiers = "w227dp-h227dp-small-notlong-round-watch-xhdpi",
+)
+class MainActivityTest {{
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun showsTheGreeting() {{
+        val project = "{self.config.project_name}"
+        compose.onNodeWithText(greeting(project)).assertIsDisplayed()
     }}
 }}
 """
@@ -781,17 +817,20 @@ greeting("{self.config.project_name}"))
         return f"""// Catch2 tests for the pure greeting logic (src/greeting.cpp).
 // Builds with plain CMake + Conan — no Tizen Studio required.
 #include <catch2/catch_test_macros.hpp>
+#include <string>
 
 #include "greeting.h"
+
+using {namespace}::format_greeting;
 
 TEST_CASE("greeting is assembled from the project name", "[greeting]") {{
     // format_greeting() assembles its argument into the message, so this
     // verifies real logic rather than comparing two identical literals.
-    REQUIRE({namespace}::format_greeting("{self.config.project_name}") ==
-            "Hello from {self.config.project_name}!");
+    const std::string project = "{self.config.project_name}";
+    REQUIRE(format_greeting(project) == "Hello from " + project + "!");
 }}
 
 TEST_CASE("greeting reflects an arbitrary name", "[greeting]") {{
-    REQUIRE({namespace}::format_greeting("tizen") == "Hello from tizen!");
+    REQUIRE(format_greeting("tizen") == "Hello from tizen!");
 }}
 """

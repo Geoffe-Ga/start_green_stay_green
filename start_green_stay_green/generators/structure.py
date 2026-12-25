@@ -622,26 +622,23 @@ edition = "2021"
 /**
  * Assembles the greeting shown on the watch face.
  *
- * <p>Pure logic with no Android imports: the Maven build (pom.xml)
- * compiles and unit-tests this class on any host without the Android
- * SDK. The Wear OS app module under app/ consumes it too — see the
- * README section "The two builds".</p>
+ * <p>Pure logic with no Android imports, so Maven builds it without the Android SDK.
  */
 public final class Greeting {{
 
-    private Greeting() {{
-        // Static utility class: not instantiable.
-    }}
+  private Greeting() {{
+    // Static utility class: not instantiable.
+  }}
 
-    /**
-     * Returns the greeting assembled from the project name.
-     *
-     * @param projectName the name to greet from
-     * @return the assembled greeting, e.g. {{@code "Hello from wear!"}}
-     */
-    public static String greet(final String projectName) {{
-        return "Hello from " + projectName + "!";
-    }}
+  /**
+   * Returns the greeting assembled from the project name.
+   *
+   * @param projectName the name to greet from
+   * @return the assembled greeting, e.g. {{@code "Hello from wear!"}}
+   */
+  public static String greet(final String projectName) {{
+    return "Hello from " + projectName + "!";
+  }}
 }}
 """
 
@@ -717,28 +714,24 @@ import android.os.Bundle;
 import android.widget.TextView;
 
 /**
- * Wear OS entry point for {self.config.project_name} (legacy Android Wear).
+ * Wear OS entry point (legacy Android Wear).
  *
- * <p>Renders res/layout/activity_main.xml, whose root is an
- * androidx.wear.widget.BoxInsetLayout — the maintained view-based
- * layout for round watch faces (WearableActivity is deprecated).</p>
+ * <p>Needs the Android SDK: Android Studio or Gradle builds it, not the Maven build.
  *
- * <p>THE TWO BUILDS: this file needs the Android SDK and the
- * androidx.wear AAR, so it is built with Android tooling
- * (Android Studio / Gradle) — NOT by the Maven build, which covers
- * only the pure logic in src/main/java/. When assembling the Android
- * build, add src/main/java/ as a source root so this activity can
- * resolve {{@link Greeting}}. See the README section "The two builds".</p>
+ * <p>Add src/main/java/ as a source root there so {{@link Greeting}} resolves.
+ *
+ * <p>The README explains this under "The two builds".
  */
 public class MainActivity extends Activity {{
 
-    @Override
-    protected void onCreate(final Bundle savedInstanceState) {{
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
-        final TextView greetingView = findViewById(R.id.greeting);
-        greetingView.setText(Greeting.greet("{self.config.project_name}"));
-    }}
+  @Override
+  protected void onCreate(final Bundle savedInstanceState) {{
+    super.onCreate(savedInstanceState);
+    setContentView(R.layout.activity_main);
+    final String project = "{self.config.project_name}";
+    final TextView greetingView = findViewById(R.id.greeting);
+    greetingView.setText(Greeting.greet(project));
+  }}
 }}
 """
 
@@ -805,11 +798,9 @@ public class MainActivity extends Activity {{
             Content for Program.cs with Hello World
         """
         namespace = csharp_namespace(self.config.package_name)
-        return f"""using System;
-
-namespace {namespace}
+        return f"""namespace {namespace}
 {{
-    class Program
+    internal static class Program
     {{
         public static void Main(string[] args)
         {{
@@ -1033,6 +1024,13 @@ package_swift` helper so the structure and dependency generators emit an
             self._kotlin_main_activity(),
         )
 
+        # Pure logic, apart from the UI
+        greeting_key = f"app/src/main/kotlin/{package_path}/Greeting.kt"
+        files[greeting_key] = self._write_file(
+            source_dir / "Greeting.kt",
+            self._kotlin_greeting(),
+        )
+
         return files
 
     def _kotlin_android_manifest(self) -> str:
@@ -1102,9 +1100,6 @@ import androidx.compose.ui.Modifier
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 
-/** Returns the greeting assembled from the project name. */
-fun greeting(projectName: String): String = "Hello from $projectName!"
-
 /** Wear OS entry point hosting the Compose UI. */
 class MainActivity : ComponentActivity() {{
     override fun onCreate(savedInstanceState: Bundle?) {{
@@ -1125,6 +1120,20 @@ fun WearApp() {{
         }}
     }}
 }}
+"""
+
+    def _kotlin_greeting(self) -> str:
+        """Generate the pure-logic ``Greeting.kt``.
+
+        Returns:
+            Content for the greeting assembly function, which has no
+            Android imports and so runs in a plain JVM test.
+        """
+        package = android_package(self.config.package_name)
+        return f"""package {package}
+
+/** Returns the greeting assembled from the project name. */
+fun greeting(projectName: String): String = "Hello from $projectName!"
 """
 
     def _generate_cpp_structure(self) -> dict[str, Path]:
@@ -1196,24 +1205,28 @@ fun WearApp() {{
 // NOTE: this file needs the Tizen native SDK headers (watch_app.h, EFL)
 // and is built by Tizen Studio, NOT by the plain CMake build — see
 // CMakeLists.txt and the README for the build split.
+#include <Elementary.h>
 #include <watch_app.h>
 #include <watch_app_efl.h>
-#include <Elementary.h>
 
+#include <array>
 #include <cstdio>
+#include <string>
 
 #include "greeting.h"
 
 namespace {{
 
+using {namespace}::format_greeting;
+
 struct appdata_s {{
-    Evas_Object *win = nullptr;
-    Evas_Object *conform = nullptr;
-    Evas_Object *label = nullptr;
+    Evas_Object* win = nullptr;
+    Evas_Object* conform = nullptr;
+    Evas_Object* label = nullptr;
 }};
 
 // Renders the greeting and the current time onto the watch face label.
-void update_watch_label(appdata_s *ad, watch_time_h watch_time) {{
+void update_watch_label(appdata_s* ad, watch_time_h watch_time) {{
     if (ad->label == nullptr || watch_time == nullptr) {{
         return;
     }}
@@ -1223,23 +1236,23 @@ void update_watch_label(appdata_s *ad, watch_time_h watch_time) {{
     watch_time_get_hour24(watch_time, &hour24);
     watch_time_get_minute(watch_time, &minute);
 
-    const std::string greeting =
-        {namespace}::format_greeting("{self.config.project_name}");
-    char text[256];
-    std::snprintf(text, sizeof(text),
-                  "<align=center>%s<br/>%02d:%02d</align>",
-                  greeting.c_str(), hour24, minute);
-    elm_object_text_set(ad->label, text);
+    // "HH:MM" plus the terminator; snprintf truncates rather than overruns.
+    std::array<char, 6> clock{{}};
+    (void)std::snprintf(clock.data(), clock.size(), "%02d:%02d", hour24, minute);
+
+    const std::string project = "{self.config.project_name}";
+    std::string text = "<align=center>" + format_greeting(project) + "<br/>";
+    text.append(clock.data()).append("</align>");
+    elm_object_text_set(ad->label, text.c_str());
 }}
 
 // Builds the base EFL UI: window, conformant, and the greeting label.
-void create_base_gui(appdata_s *ad, int width, int height) {{
+void create_base_gui(appdata_s* ad, int width, int height) {{
     watch_app_get_elm_win(&ad->win);
     evas_object_resize(ad->win, width, height);
 
     ad->conform = elm_conformant_add(ad->win);
-    evas_object_size_hint_weight_set(ad->conform, EVAS_HINT_EXPAND,
-                                     EVAS_HINT_EXPAND);
+    evas_object_size_hint_weight_set(ad->conform, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
     elm_win_resize_object_add(ad->win, ad->conform);
     evas_object_show(ad->conform);
 
@@ -1251,24 +1264,24 @@ void create_base_gui(appdata_s *ad, int width, int height) {{
     evas_object_show(ad->win);
 }}
 
-bool app_create(int width, int height, void *data) {{
-    auto *ad = static_cast<appdata_s *>(data);
+bool app_create(int width, int height, void* data) {{
+    auto* ad = static_cast<appdata_s*>(data);
     create_base_gui(ad, width, height);
     return true;
 }}
 
-void app_terminate(void * /*data*/) {{
+void app_terminate(void* /*data*/) {{
     // Release any resources acquired in app_create here.
 }}
 
-void app_time_tick(watch_time_h watch_time, void *data) {{
-    auto *ad = static_cast<appdata_s *>(data);
+void app_time_tick(watch_time_h watch_time, void* data) {{
+    auto* ad = static_cast<appdata_s*>(data);
     update_watch_label(ad, watch_time);
 }}
 
 }}  // namespace
 
-int main(int argc, char *argv[]) {{
+int main(int argc, char* argv[]) {{
     appdata_s ad;
     watch_app_lifecycle_callback_s callbacks = {{}};
     callbacks.create = app_create;
@@ -1297,7 +1310,7 @@ int main(int argc, char *argv[]) {{
 namespace {namespace} {{
 
 // Returns the greeting assembled from the project name.
-std::string format_greeting(const std::string &project_name);
+std::string format_greeting(const std::string& project_name);
 
 }}  // namespace {namespace}
 """
@@ -1314,7 +1327,7 @@ std::string format_greeting(const std::string &project_name);
 
 namespace {namespace} {{
 
-std::string format_greeting(const std::string &project_name) {{
+std::string format_greeting(const std::string& project_name) {{
     return "Hello from " + project_name + "!";
 }}
 

@@ -46,6 +46,8 @@ Supported languages and the honest reasons for each exclusion:
 from __future__ import annotations
 
 import io
+import re
+from typing import Final
 
 import yaml
 
@@ -144,17 +146,17 @@ _SETUP_STEPS: dict[str, str] = {
 """,
     "java": """\
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: "21"
-          distribution: 'temurin'
-          cache: 'maven'
+          distribution: temurin
+          cache: maven
 """,
     "csharp": """\
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "8.0"
+          global-json-file: global.json
 
       - name: Restore dependencies
         run: dotnet restore
@@ -203,6 +205,9 @@ _CHECKOUT_STEPS = """\
         uses: actions/checkout@v4
 
 """
+
+
+_CHECKOUT_PIN: Final = re.compile(r"actions/checkout@\S+")
 
 
 def _unsupported_language_message(language: str) -> str:
@@ -274,6 +279,22 @@ def render_windows_job(language: str) -> str:
     return "".join(parts)
 
 
+def _reuse_checkout_pin(job_block: str, workflow_yaml: str) -> str:
+    """Make the job check out with the version the rest of the workflow uses.
+
+    Args:
+        job_block: The rendered Windows job.
+        workflow_yaml: The workflow the job joins.
+
+    Returns:
+        ``job_block`` with its ``actions/checkout`` version replaced.
+    """
+    checkout = _CHECKOUT_PIN.search(workflow_yaml)
+    if checkout is None:
+        return job_block
+    return _CHECKOUT_PIN.sub(checkout.group(), job_block)
+
+
 def append_windows_job(workflow_yaml: str, language: str) -> str:
     """Append the Windows leg to a rendered workflow's jobs mapping.
 
@@ -294,7 +315,7 @@ def append_windows_job(workflow_yaml: str, language: str) -> str:
         ValueError: If the language is unsupported, or the appended job
             did not attach under the ``jobs`` mapping.
     """
-    job_block = render_windows_job(language)
+    job_block = _reuse_checkout_pin(render_windows_job(language), workflow_yaml)
     merged = workflow_yaml.rstrip("\n") + "\n\n" + job_block
 
     try:
