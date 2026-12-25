@@ -49,20 +49,20 @@ jobs:
         run: mypy .
 
       - name: Run Pylint
-        run: pylint src/ tests/
+        run: pylint <<% package_name %>>/ tests/
 
       - name: Run Bandit security check
-        run: bandit -r src/ -c pyproject.toml
+        run: bandit -r <<% package_name %>>/ -c pyproject.toml
 
       - name: Run pip-audit dependency check
         run: pip-audit
 
       - name: Run Vulture dead code detection
-        run: vulture src/ --min-confidence 80
+        run: vulture <<% package_name %>>/ --min-confidence 80
 
       - name: Run tests with coverage
         run: |
-          pytest --cov=src --cov-report=xml --cov-report=html --cov-report=term
+          pytest --cov=<<% package_name %>> --cov-report=xml --cov-report=html --cov-report=term
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3
@@ -77,7 +77,7 @@ jobs:
       - name: Run mutation testing (on main branch only)
         if: github.ref == 'refs/heads/main'
         run: |
-          mutmut run --paths-to-mutate=src/
+          mutmut run --paths-to-mutate=<<% package_name %>>/
           mutmut results
 
   complexity:
@@ -98,10 +98,10 @@ jobs:
           pip install radon xenon
 
       - name: Run Radon complexity check
-        run: radon cc src/ -a -nb
+        run: radon cc <<% package_name %>>/ -a -nb
 
       - name: Run Xenon complexity check
-        run: xenon --max-absolute B --max-modules A --max-average A src/
+        run: xenon --max-absolute B --max-modules A --max-average A <<% package_name %>>/
 
   build:
     name: Build and Install

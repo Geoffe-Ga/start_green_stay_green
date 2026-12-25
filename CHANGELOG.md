@@ -145,6 +145,14 @@ Phase 6 follow-ups in progress (issues #316–#319).
   (`Follow-ups filed: none` when nothing was actionable). Applies to
   this repo and to the `--with-ralph-loop` templates.
 
+### Fixed
+
+- **A new Python app's checks read the app's own code.** The generated CI
+  aimed Bandit, Xenon, Radon and Vulture at `src/`, which the generator
+  doesn't create, and Bandit and Xenon pass when a folder is missing.
+  They now name the package folder, and the generated `security.sh` and
+  `complexity.sh` fail if that folder is gone (Geoffe-Ga/app-goblin#68).
+
 ## [1.0.0] — 2026-05-10
 
 First tagged release. Bundles the entire claude-init optimization
