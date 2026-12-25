@@ -49,6 +49,7 @@ open docs/dashboard.html  # macOS
 
 - **`dashboard.html`**: Interactive metrics dashboard (auto-generated)
 - **`metrics.json`**: Live metrics data (updated by CI)
+- **`LANGUAGES.md`**: What each language checks and when it was last proven (made by `scripts/language_table.py`)
 - **`METRICS_DASHBOARD.md`**: Complete metrics generator documentation
 - **`CLI_REFERENCE.md`**: Command-line interface documentation
 - **`GENERATOR_GUIDE.md`**: Component generator API reference

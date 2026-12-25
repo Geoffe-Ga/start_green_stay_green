@@ -535,19 +535,13 @@ Project names must follow these rules:
 
 ### Supported Languages
 
-- **Python**: pytest, mypy, ruff, black, isort, bandit
-- **TypeScript**: jest, eslint, prettier, typescript
-- **Go**: go test (≥90% coverage), golangci-lint, govulncheck, gremlins
-- **Rust**: cargo test (≥90% coverage via cargo-llvm-cov), clippy, rustfmt, cargo-audit, cargo-mutants
-- **Swift**: swift test (≥90% coverage via llvm-cov), SwiftLint, swift-format, OSV-Scanner, Periphery
-- **Kotlin**: JUnit + Robolectric via Gradle (≥90% coverage via Kover), detekt, ktlint, osv-scanner
-- **C/C++**: ctest (≥90% coverage via gcov/gcovr), clang-format, clang-tidy + cppcheck, lizard, flawfinder, osv-scanner
-- **Java**: mvn test (≥90% coverage via JaCoCo), google-java-format, Checkstyle + PMD, SpotBugs, osv-scanner
-- **C#**: dotnet test (≥90% coverage via Coverlet), dotnet format, Roslyn analyzers (CA1502 complexity ≤10), SecurityCodeScan + vulnerable-package scan
-- **Ruby**: bundle exec rspec (≥90% coverage via SimpleCov), RuboCop (format + lint + complexity ≤10 + Security cops in one `.rubocop.yml` policy home), bundler-audit
+Python, TypeScript, Go, Rust, Java, C#, Ruby, Swift, Kotlin and C/C++.
 
-See the [CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional) for the
-full per-language toolchain table and prerequisites.
+[What each language checks](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/LANGUAGES.md)
+lists the tools each one runs and when a new project in it last passed the
+weekly check on GitHub. The table is made from the templates. See the
+[CLI Reference](https://github.com/Geoffe-Ga/start_green_stay_green/blob/main/docs/CLI_REFERENCE.md#--language---l-text-optional)
+for the full per-language toolchain and prerequisites.
 
 (More languages coming soon)
 

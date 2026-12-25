@@ -78,6 +78,9 @@ the version has to be right before the release is published.
 1. In a pull request, set the new version in `pyproject.toml` (`[project]`
    and `[tool.commitizen]`) and `start_green_stay_green/__init__.py`, and
    give the `[Unreleased]` notes in `CHANGELOG.md` that version and a date.
+   Run `python scripts/language_table.py --refresh`, which reads the weekly
+   runs and updates when each language was last proven in
+   [docs/LANGUAGES.md](docs/LANGUAGES.md).
 2. Run `./scripts/verify-package.sh`. It builds the package, installs it with
    pipx and runs `green init` for every language. CI runs it too.
 3. After the merge, publish a GitHub release on `main` with the tag
