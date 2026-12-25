@@ -224,7 +224,7 @@ git clone <repository-url>
 cd {self.config.project_name}
 
 # Install dependencies
-pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt -r requirements-dev.txt
 
 # Install pre-commit hooks
 pre-commit install

@@ -277,6 +277,10 @@ vulture>=2.10
 # Security
 bandit>=1.7.5
 pip-audit>=2.7.0
+# pip-audit reads the whole environment. The pip and setuptools that a new
+# Python 3.11 virtual environment starts with have known vulnerabilities.
+pip>=26.2
+setuptools>=84.1.0
 
 # Complexity analysis
 radon>=6.0.0
@@ -349,6 +353,11 @@ dev = [
 [build-system]
 requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
+
+# Name the package: with plans/ and scripts/ beside it, setuptools can't
+# tell which folder to build.
+[tool.setuptools.packages.find]
+include = ["{self.config.package_name}", "{self.config.package_name}.*"]
 
 [tool.black]
 line-length = 88
@@ -430,6 +439,7 @@ module = "tests.*"
 disallow_untyped_defs = false
 
 [tool.ruff]
+extend-exclude = [".claude"]  # Ruff formats the examples in Markdown files too
 line-length = 88
 target-version = "py311"
 

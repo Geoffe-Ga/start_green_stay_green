@@ -864,7 +864,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 
-FIX=false
 CHECK=false
 VERBOSE=false
 
@@ -872,7 +871,7 @@ VERBOSE=false
 while [[ $# -gt 0 ]]; do
     case $1 in
         --fix)
-            FIX=true
+            CHECK=false
             shift
             ;;
         --check)
@@ -1909,42 +1908,34 @@ def analyze_cache(
     conn = sqlite3.connect(cache_path)
     cursor = conn.cursor()
 
-    # Build file filter condition
-    file_filter_sql = ""
-    file_filter_params: tuple[str, ...] = ()
-    if filter_file:
-        # Match any path ending with the specified file
-        file_filter_sql = """
-            AND sf.filename LIKE ?
-        """
-        file_filter_params = (f"%{filter_file}",)
-        print(f"=== Mutmut Cache Analysis (filtered: {filter_file}) ===\\n")
-    else:
-        print("=== Mutmut Cache Analysis ===\\n")
+    # "%" matches every file, so one constant query serves both cases.
+    pattern = f"%{filter_file}" if filter_file else "%"
+    label = f" (filtered: {filter_file})" if filter_file else ""
+    print(f"=== Mutmut Cache Analysis{label} ===\\n")
 
     # Get total mutants (with optional filter)
-    query = f"""
+    query = """
         SELECT COUNT(*)
         FROM Mutant m, Line l, SourceFile sf
         WHERE m.line = l.id
           AND l.sourcefile = sf.id
-          {file_filter_sql}
+          AND sf.filename LIKE ?
     """
-    cursor.execute(query, file_filter_params)
+    cursor.execute(query, (pattern,))
     total = cursor.fetchone()[0]
     print(f"Total mutants: {total}")
     print()
 
     # Get status counts (with optional filter)
-    query = f"""
+    query = """
         SELECT m.status, COUNT(*)
         FROM Mutant m, Line l, SourceFile sf
         WHERE m.line = l.id
           AND l.sourcefile = sf.id
-          {file_filter_sql}
+          AND sf.filename LIKE ?
         GROUP BY m.status
     """
-    cursor.execute(query, file_filter_params)
+    cursor.execute(query, (pattern,))
     status_counts = dict(cursor.fetchall())
     killed = status_counts.get("ok_killed", 0)
     survived = status_counts.get("bad_survived", 0)
@@ -1987,18 +1978,18 @@ def analyze_cache(
     # Show files with most survived mutants (with optional filter)
     if survived > 0:
         print(f"=== Files with Most Survived Mutants (Top {top_files}) ===")
-        query = f"""
+        query = """
             SELECT sf.filename, COUNT(*) as count
             FROM Mutant m, Line l, SourceFile sf
             WHERE m.line = l.id
               AND l.sourcefile = sf.id
               AND m.status = "bad_survived"
-              {file_filter_sql}
+              AND sf.filename LIKE ?
             GROUP BY sf.filename
             ORDER BY count DESC
             LIMIT ?
         """
-        cursor.execute(query, (*file_filter_params, top_files))
+        cursor.execute(query, (pattern, top_files))
         for filename, count in cursor.fetchall():
             percentage = (count / survived) * 100
             print(f"  {count:3d} ({percentage:5.1f}%): {filename}")
@@ -2006,17 +1997,17 @@ def analyze_cache(
 
         # Show sample of survived mutants (with optional filter)
         print("Sample of survived mutants (first 10):")
-        query = f"""
+        query = """
             SELECT m.id, sf.filename, l.line_number
             FROM Mutant m, Line l, SourceFile sf
             WHERE m.line = l.id
               AND l.sourcefile = sf.id
               AND m.status = "bad_survived"
-              {file_filter_sql}
+              AND sf.filename LIKE ?
             ORDER BY sf.filename, l.line_number
             LIMIT 10
         """
-        cursor.execute(query, file_filter_params)
+        cursor.execute(query, (pattern,))
         for mutant_id, filename, line_number in cursor.fetchall():
             print(f"  Mutant {mutant_id}: {filename}:{line_number}")
         print()
@@ -6778,12 +6769,12 @@ cmd_status() {{
             body="$(echo "$pr_json" | jq -r ".comments[$i].body")"
 
             # Check for verdict patterns
-            if echo "$body" | grep -qE '✅\\s*LGTM|Verdict:.*LGTM'; then
+            if grep -qE '✅\\s*LGTM|Verdict:.*LGTM' <<<"$body"; then
                 review_status="LGTM"
                 review_pass=true
                 break
-            elif echo "$body" | \\
-                grep -qE '🔄\\s*CHANGES_REQUESTED|Verdict:.*CHANGES_REQUESTED'; then
+            elif grep -qE '🔄\\s*CHANGES_REQUESTED|Verdict:.*CHANGES_REQUESTED' \\
+                <<<"$body"; then
                 review_status="CHANGES_REQUESTED"
 
                 # Extract problems section
@@ -6794,7 +6785,7 @@ cmd_status() {{
                     review_issues="$(echo "$body" | grep '🔴' || true)"
                 fi
                 break
-            elif echo "$body" | grep -qE '💬\\s*COMMENTS|Verdict:.*COMMENTS'; then
+            elif grep -qE '💬\\s*COMMENTS|Verdict:.*COMMENTS' <<<"$body"; then
                 review_status="COMMENTS"
                 review_pass=true
                 break

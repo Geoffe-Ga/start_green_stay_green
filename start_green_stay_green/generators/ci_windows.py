@@ -113,7 +113,7 @@ _SETUP_STEPS: dict[str, str] = {
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
+          python -m pip install -r requirements-dev.txt
 """,
     "typescript": """\
       - name: Set up Node.js

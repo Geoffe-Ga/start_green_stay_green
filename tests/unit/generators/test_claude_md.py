@@ -1,6 +1,7 @@
 """Unit tests for ClaudeMdGenerator."""
 
 from pathlib import Path
+import re
 from typing import Any
 from unittest.mock import create_autospec
 
@@ -9,9 +10,34 @@ import pytest
 from start_green_stay_green.ai.orchestrator import AIOrchestrator
 from start_green_stay_green.ai.orchestrator import GenerationResult
 from start_green_stay_green.ai.orchestrator import TokenUsage
+from start_green_stay_green.generators.base import SUPPORTED_LANGUAGES
 from start_green_stay_green.generators.claude_md import CLAUDE_DOC_NAMES
 from start_green_stay_green.generators.claude_md import ClaudeMdGenerationResult
 from start_green_stay_green.generators.claude_md import ClaudeMdGenerator
+
+
+class TestNoPlaceholderIsLeft:
+    """A new project's docs read as finished text, not as a form to fill in."""
+
+    @pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+    def test_every_token_has_a_value(self, language: str) -> None:
+        """No ``{{TOKEN}}`` survives in CLAUDE.md or the docs beside it."""
+        result, docs = ClaudeMdGenerator().render_modular(
+            {"project_name": "my-app", "language": language}
+        )
+
+        everything = "\n".join([result.content, *docs.values()])
+
+        assert not re.findall(r"\{\{[A-Z0-9_]+\}\}", everything)
+
+    def test_docs_name_the_package_folder(self) -> None:
+        """Examples point at the app's folder, not at a ``src/`` it lacks."""
+        _, docs = ClaudeMdGenerator().render_modular(
+            {"project_name": "my-app", "language": "python"}
+        )
+
+        assert "bandit -r my_app/" in docs["tools"]
+        assert not [name for name, text in docs.items() if " src/" in text]
 
 
 class TestClaudeMdGenerationResult:
@@ -795,6 +821,7 @@ class TestBaselineSubstitutions:
 
         assert set(subs) == {
             "{{PROJECT_NAME}}",
+            "{{PACKAGE_NAME}}",
             "{{LANGUAGE}}",
             "{{SCRIPTS}}",
             "{{SKILLS}}",
