@@ -29,7 +29,7 @@ from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
 
 # Project name chosen to exercise the hyphen sanitization path:
-# wrist-timer -> package com.example.wrist_timer.
+# wrist-timer -> package com.example.wristtimer.
 _PROJECT_NAME = "wrist-timer"
 _PACKAGE = android_package("wrist_timer")
 _PACKAGE_PATH = android_package_path("wrist_timer")
@@ -251,35 +251,23 @@ class TestJavaInitManifests:
         root = DefusedElementTree.fromstring(layout_path.read_text())
         assert root.tag == "androidx.wear.widget.BoxInsetLayout"
 
-    def test_ci_workflow_parses_and_runs_maven_goals(self, java_project: Path) -> None:
-        """ci.yml parses as YAML and gates via the pom-backed mvn goals."""
+    def test_ci_workflow_runs_the_local_check_script(self, java_project: Path) -> None:
+        """ci.yml gates through check-all.sh, which init also generated."""
         content = (java_project / ".github" / "workflows" / "ci.yml").read_text()
         parsed = yaml.safe_load(content)
         assert parsed["name"] == "Java Quality Checks"
-        assert "mvn checkstyle:check" in content
-        assert "mvn jacoco:check" in content
+        assert parsed["jobs"]["quality"]["steps"][-2]["run"] == "./scripts/check-all.sh"
+        assert (java_project / "scripts" / "check-all.sh").is_file()
 
-    def test_ci_workflow_compiles_before_spotbugs(self, java_project: Path) -> None:
-        """The generated workflow's SpotBugs step is never a no-op (#368).
+    def test_security_script_compiles_before_spotbugs(self, java_project: Path) -> None:
+        """The SpotBugs gate is never a no-op (#368).
 
         SpotBugs reads bytecode, so a bare `mvn spotbugs:check` silently
-        passes when target/classes is empty — the generated CI must
-        compile within the same invocation, matching the pre-commit hook
-        and scripts/security.sh.
+        passes when target/classes is empty. The script must compile
+        within the same invocation, like the pre-commit hook.
         """
-        content = (java_project / ".github" / "workflows" / "ci.yml").read_text()
-        parsed = yaml.safe_load(content)
-        run_commands = [
-            cmd
-            for job in parsed["jobs"].values()
-            for step in job["steps"]
-            if (cmd := step.get("run"))
-        ]
-        spotbugs_runs = [cmd for cmd in run_commands if "spotbugs:check" in cmd]
-        assert spotbugs_runs, "CI must run the SpotBugs gate"
-        for command in spotbugs_runs:
-            assert "compile" in command
-            assert command.index("compile") < command.index("spotbugs:check")
+        script = (java_project / "scripts" / "security.sh").read_text()
+        assert "mvn -q compile spotbugs:check" in script
 
     def test_ci_codecov_upload_cannot_fail_a_fresh_project(
         self, java_project: Path
@@ -329,7 +317,8 @@ class TestJavaInitSources:
         ).read_text()
         assert "public class MainActivity extends Activity" in source
         assert "setContentView(R.layout.activity_main);" in source
-        assert f'Greeting.greet("{_PROJECT_NAME}")' in source
+        assert f'final String project = "{_PROJECT_NAME}";' in source
+        assert "Greeting.greet(project)" in source
         assert "extends WearableActivity" not in source
 
     def test_generated_test_uses_junit4_against_greet(self, java_project: Path) -> None:
@@ -338,8 +327,9 @@ class TestJavaInitSources:
             java_project / "src" / "test" / "java" / _PACKAGE_PATH / "GreetingTest.java"
         ).read_text()
         assert "import org.junit.Test;" in source
-        assert f'Greeting.greet("{_PROJECT_NAME}")' in source
-        assert f'"Hello from {_PROJECT_NAME}!"' in source
+        assert f'final String project = "{_PROJECT_NAME}";' in source
+        assert "Greeting.greet(project)" in source
+        assert '"Hello from " + project + "!"' in source
         assert "jupiter" not in source
 
 

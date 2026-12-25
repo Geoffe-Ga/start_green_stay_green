@@ -630,7 +630,7 @@ class TestJavaReadme:
         """README surfaces the com.example application ID."""
         with tempfile.TemporaryDirectory() as tmpdir:
             content = self._readme_content(tmpdir)
-            assert "com.example.test_project" in content
+            assert "com.example.testproject" in content
 
 
 class TestCsharpReadme:

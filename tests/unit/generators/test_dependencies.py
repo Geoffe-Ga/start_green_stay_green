@@ -15,6 +15,8 @@ from start_green_stay_green.utils.cpp import CATCH2_VERSION
 from start_green_stay_green.utils.cpp import CMAKE_MINIMUM_VERSION
 from start_green_stay_green.utils.cpp import CPP_STANDARD
 from start_green_stay_green.utils.csharp import COVERLET_MSBUILD_VERSION
+from start_green_stay_green.utils.csharp import DOTNET_SDK_VERSION
+from start_green_stay_green.utils.csharp import DOTNET_VERSION
 from start_green_stay_green.utils.csharp import NETARCHTEST_RULES_VERSION
 from start_green_stay_green.utils.csharp import SECURITY_CODE_SCAN_VERSION
 from start_green_stay_green.utils.csharp import TEST_SDK_VERSION
@@ -22,19 +24,25 @@ from start_green_stay_green.utils.csharp import XUNIT_RUNNER_VERSION
 from start_green_stay_green.utils.csharp import XUNIT_VERSION
 from start_green_stay_green.utils.java import ARCHUNIT_VERSION
 from start_green_stay_green.utils.java import CHECKSTYLE_PLUGIN_VERSION
-from start_green_stay_green.utils.java import DEPENDENCY_CHECK_PLUGIN_VERSION
+from start_green_stay_green.utils.java import CHECKSTYLE_VERSION
+from start_green_stay_green.utils.java import CYCLONEDX_PLUGIN_VERSION
+from start_green_stay_green.utils.java import GOOGLE_JAVA_FORMAT_VERSION
 from start_green_stay_green.utils.java import JACOCO_VERSION
 from start_green_stay_green.utils.java import JAVA_RELEASE
 from start_green_stay_green.utils.java import JUNIT4_VERSION
 from start_green_stay_green.utils.java import PMD_PLUGIN_VERSION
 from start_green_stay_green.utils.java import SPOTBUGS_PLUGIN_VERSION
+from start_green_stay_green.utils.java import SPOTLESS_PLUGIN_VERSION
 from start_green_stay_green.utils.java import SUREFIRE_VERSION
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.kotlin import AGP_VERSION
+from start_green_stay_green.utils.kotlin import DETEKT_VERSION
 from start_green_stay_green.utils.kotlin import JUNIT_VERSION
 from start_green_stay_green.utils.kotlin import KONSIST_VERSION
 from start_green_stay_green.utils.kotlin import KOTLIN_VERSION
 from start_green_stay_green.utils.kotlin import KOVER_VERSION
+from start_green_stay_green.utils.kotlin import KTLINT_VERSION
+from start_green_stay_green.utils.kotlin import ROBOLECTRIC_VERSION
 from start_green_stay_green.utils.ruby import BUNDLER_AUDIT_VERSION
 from start_green_stay_green.utils.ruby import PACKWERK_VERSION
 from start_green_stay_green.utils.ruby import RSPEC_VERSION
@@ -50,7 +58,7 @@ EXPECTED_DEP_FILES: dict[str, list[str]] = {
     "go": ["go.mod"],
     "rust": ["Cargo.toml"],
     "java": ["pom.xml"],
-    "csharp": ["test-project.csproj"],
+    "csharp": ["test-project.csproj", "global.json"],
     "ruby": ["Gemfile"],
     "swift": ["Package.swift"],
     "kotlin": [
@@ -584,15 +592,45 @@ class TestKotlinDependencies:
 
             content = files["build.gradle.kts"].read_text()
             assert f'id("com.android.application") version "{AGP_VERSION}"' in content
-            assert (
-                f'id("org.jetbrains.kotlin.android") version "{KOTLIN_VERSION}"'
-                in content
-            )
+            # AGP 9 compiles Kotlin itself and rejects the old plugin.
+            assert "org.jetbrains.kotlin.android" not in content
             assert (
                 'id("org.jetbrains.kotlin.plugin.compose") '
                 f'version "{KOTLIN_VERSION}"' in content
             )
             assert "apply false" in content
+
+    def test_root_build_pins_the_linters(self) -> None:
+        """ktlint and detekt resolve from Maven Central at exact versions."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = self._generate(tmpdir)
+
+            content = files["build.gradle.kts"].read_text()
+            assert f'"com.pinterest.ktlint:ktlint-cli:{KTLINT_VERSION}"' in content
+            assert (
+                f'"io.gitlab.arturbosch.detekt:detekt-cli:{DETEKT_VERSION}"' in content
+            )
+            for task in ("ktlintCheck", "ktlintFormat", "detekt"):
+                assert f'tasks.register<JavaExec>("{task}")' in content
+
+    def test_app_module_starts_the_activity_in_a_unit_test(self) -> None:
+        """Robolectric covers the Compose screen without an emulator."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = self._generate(tmpdir)
+
+            content = files["app/build.gradle.kts"].read_text()
+            assert f'"org.robolectric:robolectric:{ROBOLECTRIC_VERSION}"' in content
+            assert "androidx.compose.ui:ui-test-junit4" in content
+            assert "isIncludeAndroidResources = true" in content
+
+    def test_app_module_records_versions_for_the_cve_scan(self) -> None:
+        """scripts/security.sh scans the lockfile this block writes."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            files = self._generate(tmpdir)
+
+            content = files["app/build.gradle.kts"].read_text()
+            assert "lockAllConfigurations()" in content
+            assert 'layout.buildDirectory.file("gradle.lockfile")' in content
 
     def test_app_module_targets_wear_os(self) -> None:
         """The app module declares Wear Compose dependencies and SDK levels."""
@@ -805,30 +843,38 @@ class TestJavaDependencies:
         """The PMD plugin layers quickstart baseline + pmd-ruleset.xml.
 
         The companion ruleset (written by the scripts generator) is the
-        single home of the <=10 cyclomatic-complexity bound; the PMD 7
-        ``category/java/quickstart.xml`` baseline is referenced
-        explicitly (pre-7 ``rulesets/java/*`` paths no longer resolve)
-        so adding the companion does not silently drop stock analysis.
+        single home of the <=10 cyclomatic-complexity bound; PMD 7's
+        quickstart baseline is named explicitly so adding the companion
+        does not silently drop stock analysis. PMD 7 keeps it at
+        ``rulesets/java/``; ``category/java/`` has no quickstart.xml.
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             content = self._pom(tmpdir)
-            assert "<ruleset>category/java/quickstart.xml</ruleset>" in content
+            assert "<ruleset>/rulesets/java/quickstart.xml</ruleset>" in content
             assert "<ruleset>pmd-ruleset.xml</ruleset>" in content
 
-    def test_pom_declares_owasp_dependency_check_plugin(self) -> None:
-        """dependency-check-maven is pinned with the CVSS>=7 failure gate.
-
-        Declared in the pom (rather than a brew-installed CLI) so
-        ``mvn dependency-check:check`` resolves with zero extra installs
-        — the org.owasp group is not in Maven's default plugin-prefix
-        search path.
-        """
+    def test_pom_writes_the_sbom_that_osv_scanner_reads(self) -> None:
+        """CycloneDX lists every resolved package, test-scoped included."""
         with tempfile.TemporaryDirectory() as tmpdir:
             content = self._pom(tmpdir)
-            assert "<groupId>org.owasp</groupId>" in content
-            assert "<artifactId>dependency-check-maven</artifactId>" in content
-            assert f"<version>{DEPENDENCY_CHECK_PLUGIN_VERSION}</version>" in content
-            assert "<failBuildOnCVSS>7</failBuildOnCVSS>" in content
+            assert "<artifactId>cyclonedx-maven-plugin</artifactId>" in content
+            assert f"<version>{CYCLONEDX_PLUGIN_VERSION}</version>" in content
+            assert "<includeTestScope>true</includeTestScope>" in content
+
+    def test_pom_pins_the_formatter(self) -> None:
+        """Spotless and google-java-format come from Maven, both pinned."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            content = self._pom(tmpdir)
+            assert "<artifactId>spotless-maven-plugin</artifactId>" in content
+            assert f"<version>{SPOTLESS_PLUGIN_VERSION}</version>" in content
+            assert f"<version>{GOOGLE_JAVA_FORMAT_VERSION}</version>" in content
+
+    def test_pom_fails_on_checkstyle_warnings(self) -> None:
+        """google_checks reports warnings, which the plugin ignores by default."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            content = self._pom(tmpdir)
+            assert f"<version>{CHECKSTYLE_VERSION}</version>" in content
+            assert "<violationSeverity>warning</violationSeverity>" in content
 
 
 class TestCsharpDependencies:
@@ -893,6 +939,33 @@ class TestCsharpDependencies:
             assert "<Threshold>90</Threshold>" in content
             assert "<ThresholdType>line</ThresholdType>" in content
             assert "<ThresholdStat>total</ThresholdStat>" in content
+
+    def test_csproj_measures_coverage_of_the_app_only(self) -> None:
+        """App and tests share an assembly that Coverlet skips by default."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            content = self._csproj(tmpdir)
+            assert "<IncludeTestAssembly>true</IncludeTestAssembly>" in content
+            assert "<ExcludeByFile>**/tests/**/*.cs</ExcludeByFile>" in content
+
+    def test_csproj_keeps_one_entry_point(self) -> None:
+        """The test SDK's generated Main would clash with the app's (CS0017)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            content = self._csproj(tmpdir)
+            assert "<GenerateProgramFile>false</GenerateProgramFile>" in content
+
+    def test_csproj_does_not_compile_the_parked_template(self) -> None:
+        """plans/ holds a template to copy, not code to build in place."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            assert '<Compile Remove="plans/**" />' in self._csproj(tmpdir)
+
+    def test_global_json_pins_the_sdk_of_the_target_framework(self) -> None:
+        """CI and developers build with one SDK line."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            content = self._csproj(tmpdir)
+            sdk = json.loads((Path(tmpdir) / "global.json").read_text())["sdk"]
+            assert sdk["version"] == DOTNET_SDK_VERSION
+            assert sdk["rollForward"] == "latestFeature"
+            assert f"<TargetFramework>net{DOTNET_VERSION}</TargetFramework>" in content
 
     def test_csproj_enables_roslyn_analyzers_as_errors(self) -> None:
         """The Roslyn analyzer gate is build-borne and warnings fail it.

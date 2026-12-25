@@ -819,14 +819,14 @@ class TestArchitectureEnforcementGeneratorKotlin:
         """Layer packages come from the shared Android namespace helper.
 
         A hyphenated project name must produce the sanitized namespace
-        (my-app -> com.example.my_app), keeping the architecture test in
+        (my-app -> com.example.myapp), keeping the architecture test in
         sync with the scaffolded sources.
         """
         output_dir = self._generate(tmp_path, project_name="my-app")
 
         source = (output_dir / "ArchitectureTest.kt").read_text()
-        assert '"com.example.my_app.domain.."' in source
-        assert '"com.example.my_app.presentation.."' in source
+        assert '"com.example.myapp.domain.."' in source
+        assert '"com.example.myapp.presentation.."' in source
 
     def test_kotlin_config_documents_static_analysis_limits(
         self,
@@ -1243,12 +1243,14 @@ class TestArchitectureEnforcementGeneratorJava:
         source = (output_dir / "ArchitectureTest.java").read_text()
         for layer in ("Domain", "Application", "Presentation", "Infrastructure"):
             assert f'.layer("{layer}")' in source
-        assert '.whereLayer("Presentation").mayNotBeAccessedByAnyLayer()' in source
+        # google-java-format puts one call on each line.
+        rules = "".join(line.strip() for line in source.splitlines())
+        assert '.whereLayer("Presentation").mayNotBeAccessedByAnyLayer()' in rules
         assert (
             '.whereLayer("Application").mayOnlyBeAccessedByLayers("Presentation")'
-            in source
+            in rules
         )
-        assert '.whereLayer("Infrastructure").mayNotBeAccessedByAnyLayer()' in source
+        assert '.whereLayer("Infrastructure").mayNotBeAccessedByAnyLayer()' in rules
         assert (
             '"Application", "Presentation", "Infrastructure"' in source
         ), "Domain must be accessible from the three outer layers only"
@@ -1278,14 +1280,14 @@ class TestArchitectureEnforcementGeneratorJava:
         """Layer packages come from the shared Android namespace helper.
 
         A hyphenated project name must produce the sanitized namespace
-        (my-app -> com.example.my_app), keeping the architecture test in
+        (my-app -> com.example.myapp), keeping the architecture test in
         sync with the scaffolded sources.
         """
         output_dir = self._generate(tmp_path, project_name="my-app")
 
         source = (output_dir / "ArchitectureTest.java").read_text()
-        assert '"com.example.my_app"' in source
-        assert "package com.example.my_app.architecture;" in source
+        assert '"com.example.myapp"' in source
+        assert "package com.example.myapp.architecture;" in source
 
     def test_java_config_documents_bytecode_analysis_limits(
         self,
@@ -1894,8 +1896,8 @@ class TestLanguageTooling:
         cmd = ArchitectureEnforcementGenerator._resolved_install_cmd(
             "java", "my-watch-app"
         )
-        assert "mkdir -p src/test/java/com/example/my_watch_app/architecture" in cmd
-        assert "src/test/java/com/example/my_watch_app/architecture/" in cmd
+        assert "mkdir -p src/test/java/com/example/mywatchapp/architecture" in cmd
+        assert "src/test/java/com/example/mywatchapp/architecture/" in cmd
         assert "{package_path}" not in cmd
 
     def test_non_java_install_cmds_pass_through_unchanged(self) -> None:

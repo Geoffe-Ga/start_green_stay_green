@@ -20,17 +20,32 @@ document running ``gradle wrapper --gradle-version <version>`` once instead.
 from __future__ import annotations
 
 # Pinned toolchain versions for the generated Gradle (Kotlin DSL) manifests.
-# Chosen as a mutually-compatible stable set: AGP 8.7 requires Gradle 8.9+,
-# and the Compose compiler Gradle plugin version tracks the Kotlin version.
-AGP_VERSION = "8.7.3"
-KOTLIN_VERSION = "2.0.21"
-COMPOSE_BOM_VERSION = "2024.10.01"
-WEAR_COMPOSE_VERSION = "1.4.0"
-ACTIVITY_COMPOSE_VERSION = "1.9.3"
+# Chosen as a mutually-compatible stable set: AGP 9.5 requires Gradle 9.6+
+# and compiles Kotlin itself, and the Compose compiler plugin's version
+# also sets the Kotlin version.
+AGP_VERSION = "9.5.0"
+KOTLIN_VERSION = "2.5.0"
+COMPOSE_BOM_VERSION = "2026.12.00"
+WEAR_COMPOSE_VERSION = "1.7.2"
+ACTIVITY_COMPOSE_VERSION = "1.13.1"
 JUNIT_VERSION = "4.13.2"
-GRADLE_WRAPPER_VERSION = "8.9"
+GRADLE_WRAPPER_VERSION = "9.6.0"
+# Highest API level the Compose libraries above compile against; the app
+# still runs on Wear OS 3 (minSdk 30).
+COMPILE_SDK = 37
+TARGET_SDK = 36
+# The JDK that runs the build. detekt 1.23 does not start on newer ones.
+KOTLIN_BUILD_JDK = "21"
+# Runs the UI test on the JVM, so the coverage gate can measure the
+# activity and the composable without an emulator.
+ROBOLECTRIC_VERSION = "4.18.1"
+ROBOLECTRIC_SDK = 36
 # Quality-tooling versions (#357). Kover is the Kotlin-native coverage
 # plugin (JetBrains); Konsist powers the generated architecture test
 # (plans/architecture/ArchitectureTest.kt).
-KOVER_VERSION = "0.9.8"
-KONSIST_VERSION = "0.17.3"
+KOVER_VERSION = "0.9.11"
+KONSIST_VERSION = "0.18.1"
+# Resolved from Maven Central by the root build.gradle.kts, so neither
+# tool is installed separately and every machine runs the same version.
+KTLINT_VERSION = "1.8.0"
+DETEKT_VERSION = "1.23.8"

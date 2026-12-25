@@ -68,14 +68,14 @@ class TestNuGetVersionPins:
         assert len(parts) >= 2
         assert all(part.isdigit() for part in parts)
 
-    def test_coverlet_msbuild_pin_matches_net8_line(self) -> None:
-        """coverlet.msbuild stays on the 8.x line that matches net8.0.
+    def test_coverlet_msbuild_pin_matches_the_target_framework(self) -> None:
+        """coverlet.msbuild's major follows the .NET line it instruments."""
+        assert csharp.COVERLET_MSBUILD_VERSION == "10.1.1"
+        assert csharp.DOTNET_VERSION == "10.0"
 
-        Verified live on nuget.org (2026-06): 8.0.1 is the newest 8.x
-        release; the 10.x line tracks the .NET 10 SDK the scaffold does
-        not target yet.
-        """
-        assert csharp.COVERLET_MSBUILD_VERSION == "8.0.1"
+    def test_sdk_pin_belongs_to_the_target_framework(self) -> None:
+        """global.json asks for an SDK of the line the csproj targets."""
+        assert csharp.DOTNET_SDK_VERSION.startswith(f"{csharp.DOTNET_VERSION}.")
 
     def test_netarchtest_rules_pin_is_latest_stable(self) -> None:
         """NetArchTest.Rules pins the latest stable (live-verified)."""

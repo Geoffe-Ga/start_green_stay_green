@@ -17,6 +17,7 @@ scaffold and its CI workflow, so this suite locks in the presence of
 every pipeline artifact.
 """
 
+import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -209,33 +210,30 @@ class TestCsharpInitManifest:
         assert 'Include="NetArchTest.Rules"' in content
         assert 'Include="SecurityCodeScan.VS2019"' in content
 
-    def test_ci_workflow_parses_and_gates_via_the_manifest(
+    def test_ci_workflow_runs_the_local_check_script(
         self, csharp_project: Path
     ) -> None:
-        """ci.yml parses as YAML and never restates the coverage bound.
+        """ci.yml gates through check-all.sh, which init also generated.
 
-        The >=90% number lives in the csproj (single home), so the CI
-        coverage step passes only /p:CollectCoverage=true.
+        The >=90% number lives in the csproj (single home), so neither
+        the workflow nor the scripts restate it.
         """
         content = (csharp_project / ".github" / "workflows" / "ci.yml").read_text()
         parsed = yaml.safe_load(content)
         assert parsed["name"] == "C# Quality Checks"
-        assert "/p:CollectCoverage=true" in content
-        assert "/p:Threshold=" not in content
+        assert parsed["jobs"]["quality"]["steps"][-2]["run"] == "./scripts/check-all.sh"
+        test_script = (csharp_project / "scripts" / "test.sh").read_text()
+        assert "/p:CollectCoverage=true" in test_script
+        assert "/p:Threshold=" not in content + test_script
 
-    def test_ci_matrix_can_build_the_target_framework(
-        self, csharp_project: Path
-    ) -> None:
-        """The SDK matrix has no entry older than the net8.0 target.
-
-        An SDK 7 runner cannot build a net8.0 project, so its matrix
-        leg would be red on every push.
-        """
+    def test_ci_builds_with_the_sdk_in_global_json(self, csharp_project: Path) -> None:
+        """CI reads global.json, whose SDK line builds the target framework."""
         content = (csharp_project / ".github" / "workflows" / "ci.yml").read_text()
-        parsed = yaml.safe_load(content)
-        matrix = parsed["jobs"]["quality"]["strategy"]["matrix"]["dotnet-version"]
-        assert "7.0" not in matrix
-        assert any(str(version).startswith("8") for version in matrix)
+        assert "global-json-file: global.json" in content
+        sdk = json.loads((csharp_project / "global.json").read_text())["sdk"]
+        assert sdk["version"].startswith("10.0.")
+        csproj = (csharp_project / f"{_PROJECT_NAME}.csproj").read_text()
+        assert "<TargetFramework>net10.0</TargetFramework>" in csproj
 
     def test_ci_codecov_upload_cannot_fail_a_fresh_project(
         self, csharp_project: Path

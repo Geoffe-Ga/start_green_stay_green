@@ -17,11 +17,11 @@ EXPECTED_TEST_FILES: dict[str, list[str]] = {
     "typescript": ["tests/index.test.ts"],
     "go": ["cmd/test_project/main_test.go"],
     "rust": ["tests/integration_test.rs"],
-    "java": ["src/test/java/com/example/test_project/GreetingTest.java"],
+    "java": ["src/test/java/com/example/testproject/GreetingTest.java"],
     "csharp": ["tests/MainTests.cs"],
     "ruby": ["spec/test_project_spec.rb", "spec/spec_helper.rb"],
     "swift": ["Tests/test_projectTests/test_projectTests.swift"],
-    "kotlin": ["app/src/test/kotlin/com/example/test_project/GreetingTest.kt"],
+    "kotlin": ["app/src/test/kotlin/com/example/testproject/GreetingTest.kt"],
     "cpp": ["tests/test_greeting.cpp"],
 }
 
@@ -366,7 +366,7 @@ class TestMultiLanguageTests:
             files = generator.generate()
 
             content = files[
-                "src/test/java/com/example/test_project/GreetingTest.java"
+                "src/test/java/com/example/testproject/GreetingTest.java"
             ].read_text()
             assert "@Test" in content
             # JUnit 4 (org.junit), matching the pom — not JUnit 5 (jupiter).
@@ -391,11 +391,11 @@ class TestMultiLanguageTests:
             files = generator.generate()
 
             content = files[
-                "src/test/java/com/example/test_project/GreetingTest.java"
+                "src/test/java/com/example/testproject/GreetingTest.java"
             ].read_text()
-            assert "package com.example.test_project;" in content
-            assert '"Hello from test-project!"' in content
-            assert 'Greeting.greet("test-project")' in content
+            assert "package com.example.testproject;" in content
+            assert 'final String project = "test-project";' in content
+            assert '"Hello from " + project + "!", Greeting.greet(project)' in content
             assert 'assertEquals("Hello from wear!", Greeting.greet("wear"));' in (
                 content
             )
@@ -552,9 +552,9 @@ class TestMultiLanguageTests:
             generator = Generator(Path(tmpdir), config)
             files = generator.generate()
 
-            test_key = "app/src/test/kotlin/com/example/test_project/GreetingTest.kt"
+            test_key = "app/src/test/kotlin/com/example/testproject/GreetingTest.kt"
             content = files[test_key].read_text()
-            assert "package com.example.test_project" in content
+            assert "package com.example.testproject" in content
             assert "import org.junit.Test" in content
             assert "@Test" in content
             assert "class GreetingTest" in content
@@ -577,10 +577,10 @@ class TestMultiLanguageTests:
             generator = Generator(Path(tmpdir), config)
             files = generator.generate()
 
-            test_key = "app/src/test/kotlin/com/example/test_project/GreetingTest.kt"
+            test_key = "app/src/test/kotlin/com/example/testproject/GreetingTest.kt"
             content = files[test_key].read_text()
-            assert 'greeting("test-project")' in content
-            assert 'assertEquals("Hello from test-project!", ' in content
+            assert 'val project = "test-project"' in content
+            assert '"Hello from " + project + "!", greeting(project)' in content
             # A second case proves greeting() reflects its argument.
             assert 'greeting("wear")' in content
             assert 'assertEquals("Hello from wear!", ' in content
@@ -625,9 +625,10 @@ class TestCppTestGeneration:
             files = self._generate(tmpdir)
 
             content = files["tests/test_greeting.cpp"].read_text()
-            assert 'test_project::format_greeting("test-project")' in content
-            assert '"Hello from test-project!"' in content
-            assert 'test_project::format_greeting("tizen")' in content
+            assert "using test_project::format_greeting;" in content
+            assert 'const std::string project = "test-project";' in content
+            assert 'format_greeting(project) == "Hello from " + project' in content
+            assert 'format_greeting("tizen")' in content
 
     def test_cpp_test_has_no_tizen_dependencies(self) -> None:
         """The Catch2 scaffold must build without the Tizen SDK."""
