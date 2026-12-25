@@ -1,15 +1,14 @@
 ---
 name: architectural-decisions
 description: >-
-  Guide explicit, factual trade-off analysis for architectural choices.
-  Use when choosing between libraries, patterns, technologies, databases,
-  or API designs. Presents 2-4 options with comparison matrices and
-  recommendations. Do NOT use for trivial choices, variable naming,
-  or code formatting decisions, or for laying out several open calls for
-  the user to work through interactively (use decide).
+  Use when choosing between libraries, patterns, technologies, databases, or
+  API designs. Guides an explicit, factual trade-off analysis: 2-4 options, a
+  comparison matrix, and a recommendation. Do NOT use for trivial choices,
+  variable naming, or code formatting decisions, or for laying out several
+  open calls for the user to work through interactively (use decide).
 metadata:
   author: Geoff
-  version: 1.1.0
+  version: 1.1.1
 ---
 
 # Architectural Decisions

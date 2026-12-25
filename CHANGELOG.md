@@ -11,6 +11,14 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Changed
+
+- **New apps get the newest skills.** The 24 skills that every app gets are now
+  exact copies of one commit of well-worn-tools. `reference/skills.lock.json`
+  records the commit and a fingerprint for every file, and a test fails when a
+  copy differs. Fourteen of them were behind their source
+  (Geoffe-Ga/app-goblin#188).
+
 ## [1.1.0] — 2026-12-25
 
 The first version on PyPI: `pipx install start-green-stay-green`.

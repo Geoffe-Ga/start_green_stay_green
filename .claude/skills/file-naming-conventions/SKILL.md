@@ -1,13 +1,13 @@
 ---
 name: file-naming-conventions
 description: >-
-  ISO 8601 date-prefix file naming conventions for documents and plans.
-  Use when creating dated documents, plan files, analysis reports,
-  meeting notes, or any time-sensitive documentation.
-  Do NOT use for source code files, configs, or permanent reference docs.
+  Use when creating dated documents, plan files, analysis reports, meeting
+  notes, or any time-sensitive documentation. ISO 8601 date-prefix names for
+  documents and plans. Do NOT use for source code files, configs, or permanent
+  reference docs.
 metadata:
   author: Geoff
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # File Naming Conventions

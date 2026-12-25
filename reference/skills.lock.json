@@ -1,0 +1,129 @@
+{
+  "source": "https://github.com/Geoffe-Ga/well-worn-tools",
+  "commit": "dceabf6ddb3c91c1e7f167a1cb4e0b394e000bfd",
+  "skills": {
+    "address-feedback": {
+      "SKILL.md": "51cc80b192f17525e9bd6f4ad769cbd73b061fe083216479eabb862129916b6e",
+      "references/without-the-helper.md": "6959fd2eab01ec39d13b2d2f584c58c4937ffcf31cedb078b101662ee064ba9e"
+    },
+    "architectural-decisions": {
+      "SKILL.md": "33b0e4bc9903972fe5f4609053e5911e309504752cab220b25383cd6b8a97867",
+      "references/examples.md": "513b3b0885a36b6d048777c05194b54eee81bf28c7f2f201eb8625f469a7a6e9"
+    },
+    "await-claude-review": {
+      "SKILL.md": "9fdbd6e01ef81ff4e8927aaf5d6b9adb9896d7d44e0f94a8a6c3ee3546eac3f8",
+      "references/without-the-helper.md": "41ec2b89dac01bf50e79f457ced5d07282610dc8e73fe19b6ad714a18e21e0f2"
+    },
+    "backlog-grooming": {
+      "SKILL.md": "5134b0830cfd8f3b49fe6c8346446ac1d405ee2b66f033660b5021e21423d149",
+      "references/example-session.md": "7930d882be20a6dfd6a693b93b7a2ef39465004b77dd9f39056783b44cbe716f",
+      "references/templates.md": "f04b940e25d876007f55d67c0a0dcb415b30ef4bc85d4f7bd7b101cfcf108367"
+    },
+    "bug-squashing-methodology": {
+      "SKILL.md": "cc9410da2649c608c8ff95e3e73ac11f919afba8f2a3529de9cc8476a4b94089"
+    },
+    "ci-debugging": {
+      "SKILL.md": "910edbe2510117ad48013a6b730f47fd84ac6a4f6bff586747194de1600cc879",
+      "references/without-the-helper.md": "d8f7d28ada956ffba805e58e1789abdd26ac809cd14e73d6c49a1d1145aa5078"
+    },
+    "comprehensive-pr-review": {
+      "SKILL.md": "3f4a7d947c2f18c38f5f88262236e70114070001ed14ee45f856a422da25457a"
+    },
+    "concurrency": {
+      "SKILL.md": "2449d85958675d5b472148811e6ac29852463d043780dd3f564fb9277d1733b8",
+      "references/patterns-by-language.md": "97b914bf752de22ff9b59e3618ddbd7a48b845ff9588a1c6c44b69c98ba0f9af"
+    },
+    "cve-remediation": {
+      "SKILL.md": "5c9d688e937a6a7cedc1b5c6eda76e360d9eaae426c3c0f6b108a92551802a1f",
+      "references/registry-lookups.md": "7b79388e5ac409c2af9067c92b79b878bdbd6b3008bd7f29e80ecb25c94a2ddf",
+      "references/suppression-template.md": "ec91fdc8abd04d8f9cb18e48cc38fac73ad102a400a9e8d1b06fb489682e3541"
+    },
+    "documentation": {
+      "SKILL.md": "8f9c3c8ed15b64f0c4fad7a5ee2dfd963a07a1b3c6ad71ae456f0f832ba2f26c",
+      "references/go-patterns.md": "48b4e086f075caa5ec5c5e87b21cce7af02a28ef3020a7a8099ca8a6043e6d8a",
+      "references/python-patterns.md": "7d1b814cbaab547e7d945cc273df975c834f4582423b5061979f73faee176bda",
+      "references/rust-patterns.md": "678812edbb6c74adc0f1234a61219d99d65dcb06d0283d39f6001e2e6474db31",
+      "references/typescript-patterns.md": "52668d1b3db45e2888c6546343e171d8357e9b8d9b0411dee27d24b1089b3438"
+    },
+    "error-handling": {
+      "SKILL.md": "67371f7a5bdd90a92194727d13935d89406f50f95d720e5c8cf1d7b181b0148c",
+      "references/examples.md": "c60b2890acb2d2599e088f85406a4b7c66d71702763d32a1acfe90cf1bef8a85",
+      "references/patterns-by-language.md": "6a9d68caadefba1f1cc6c606783c08eae95a3cee5d06faa5b913f6ded92febe6"
+    },
+    "file-naming-conventions": {
+      "SKILL.md": "7da486f27ae64323b1595027ed3d37fcbf92e6fc50ac7c092d419109348c3041"
+    },
+    "frontend-aesthetics": {
+      "SKILL.md": "3b9efd8b2091650b0036f8175efe02253e841f39b2cdf71386cbe0cec1ce9487",
+      "references/component-patterns.md": "73a77121daac6d331e733e009a931b0f690cc18f70efae5f10cefffa46a8678e",
+      "references/design-tokens.md": "82948a4a29f7417edea2c4a99e9fce8717a981592131cc45b16d6d291ba7db10"
+    },
+    "git-workflow": {
+      "SKILL.md": "485672ee0cc49e2cf74453ce12894936882dd0735d039221c3795fc672bd840e",
+      "references/templates.md": "78f16362aa22a9f954e9e567c833e8c1151d2c1f32639c106ab5ad3a8ad8021b",
+      "references/without-the-helper.md": "30228a2c1cb378bc7976b3f15332dc281ff00f52842bec6fcde09e8fb6ed573a"
+    },
+    "max-quality-no-shortcuts": {
+      "SKILL.md": "4e57fa6c1e923a6a6e6bd0e8f868719be0b284a94e7adae82defda0c2f1e3c68",
+      "references/fix-examples.md": "3e4bfccd73fe13630a9a8d360e98f078b4ae513752c2181ddc25069f3fa6cbb3"
+    },
+    "mutation-testing": {
+      "SKILL.md": "b274d6044847ce925f6c2362143d7209b5022943245df9d6a1f485d8b1c4fb61",
+      "references/practical-examples.md": "6176868b9440851134ed0c1d39e36def89d28a70d7526d462da2ac0c49c3b6a4"
+    },
+    "prompt-engineering": {
+      "SKILL.md": "78ac5e5dbd2d6993fed9ef18aa251d8a3ac85f855b3c321bb7e246e60758131c"
+    },
+    "security": {
+      "SKILL.md": "5bc6502922ecf73de15795880459d8900d7486ec8b0daf51d01674e7e6c22a90",
+      "references/examples.md": "a4c64961d652d63b364e792d822c1a6d4716adb893f134f745e29b4c9e4dc420",
+      "references/patterns-by-language.md": "7052e83c03b12d741db4d1e9d05c4ea61b606b22c6ad9c354cc4b3629cf69b0b"
+    },
+    "skill-craft": {
+      "SKILL.md": "f34a280585d73bf2b82b7d6d9485f2fadd6e236b8160f58c484eda9acd943fb9",
+      "references/patterns.md": "3ecd2545ebe78b3c723bad690a02c82451882e0d6da194d26a54f02c0f6e5824",
+      "references/quality-checklist.md": "56e36971e5cb57195250a6a063d1e05945751124526e213f743ecd9811a2b0fe"
+    },
+    "stay-green": {
+      "SKILL.md": "5ec353ffd4097021c9bd818bee2f56964872f1fae82ef565b6b8e35c9dc0e656"
+    },
+    "testing": {
+      "SKILL.md": "0fa1e4a1c2e9dd4480ceedaa4433b9d82257a7974c6b95698301f32fcc7de5c4",
+      "references/examples.md": "479241a9c2dce278f833c3eefb47b4fd1fdc82e4f67245920cfb80b98c262eec",
+      "references/patterns-by-language.md": "fc9129189e7c9d6c78075945ef652a6affc57dd3df96aa11b15c8d335e3e25d4"
+    },
+    "tracer-code": {
+      "SKILL.md": "974edc33a7a49225d990c483c494063bd16ff1f467b7aed790056503fa608184"
+    },
+    "user-facing-error-messages": {
+      "SKILL.md": "c4fdd85391a337598b0d0d205ba2f7ce4894f13ef2355a4561ca61d393be3e4a",
+      "references/audit-workflow.md": "51e006a5c06e5e785d209fcbcdf46bd8e56e2a5b2e85ea9eed46fb8213a9e06f",
+      "references/rewrite-templates.md": "4ee897771fdd03109c5322e23d5e3d3bb901bc530f8c8704f4daaa3e2563241a"
+    },
+    "vibe": {
+      "SKILL.md": "d0a98ba70dff7ee45110417f29b1e495f7e316732ce660e529666fc4562068bc"
+    }
+  },
+  "left_out": [
+    "apple-to-android-port-spec",
+    "collect-skills",
+    "continue-epic",
+    "de-slopify",
+    "decide",
+    "decide-design",
+    "discord-ralph-recap",
+    "distribute-skills",
+    "flare",
+    "graph",
+    "preflight",
+    "quick-test",
+    "review-diff",
+    "scan-issue-writer",
+    "scope-slider",
+    "spec-decomposition",
+    "status",
+    "triage-and-plan",
+    "ultracode",
+    "walkthrough"
+  ]
+}

@@ -1,15 +1,15 @@
 ---
 name: comprehensive-pr-review
 description: >-
-  Structured 10-section PR review covering security, quality, testing,
-  and documentation. Use when reviewing pull requests, evaluating code
-  changes, or doing code review. Produces verdicts with specific references.
-  Do NOT use for backlog grooming or issue triage (use backlog-grooming),
-  issue-first development workflow and PR creation (use git-workflow), or
-  iterating on a review's feedback as the PR author (use address-feedback).
+  Use when reviewing a pull request, evaluating code changes, or doing code
+  review. A structured 10-section review covering security, quality, testing,
+  and documentation that ends in a verdict with specific references. Do NOT
+  use for backlog grooming or issue triage, issue-first development workflow
+  and PR creation (use git-workflow), or iterating on a review's feedback as
+  the PR author (use address-feedback).
 metadata:
   author: Geoff
-  version: 1.1.0
+  version: 1.1.2
 ---
 
 # Comprehensive PR Review
@@ -139,7 +139,7 @@ and size limit validation.
 ### Error: PR is too large to review effectively
 - Ask the author to split into smaller PRs
 - Focus on the most critical files first (API surface, security-sensitive code)
-- Use `gh pr diff --name-only` to prioritize which files to review
+- List the changed files first (`git diff --name-only origin/main...HEAD`) to prioritize which to review
 
 ### Error: Unclear what the PR is supposed to do
 - Check for linked issues or a description
