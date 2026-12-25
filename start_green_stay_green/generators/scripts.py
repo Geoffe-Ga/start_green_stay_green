@@ -1577,6 +1577,13 @@ fi
 
 echo "=== Security Checks (Bandit) ==="
 
+# Bandit exits 0 when the folder is missing, so a renamed package would pass
+# without a line of it being read.
+if [ ! -d "__PACKAGE_NAME__" ]; then
+    echo "✗ __PACKAGE_NAME__/ not found, so there is nothing to check" >&2
+    exit 2
+fi
+
 # Run Bandit
 if $VERBOSE; then
     echo "Running Bandit security scanner..."
@@ -1767,6 +1774,13 @@ if $VERBOSE; then
 fi
 
 echo "=== Code Complexity Analysis ==="
+
+# Xenon exits 0 when the folder is missing, so a renamed package would pass
+# without a line of it being read.
+if [ ! -d "__PACKAGE_NAME__" ]; then
+    echo "✗ __PACKAGE_NAME__/ not found, so there is nothing to check" >&2
+    exit 2
+fi
 
 # Report the numbers with Radon
 echo ""

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 from rich.console import Console
 from rich.prompt import Prompt
 
+from start_green_stay_green.utils.assets import BYTECODE_DIR_NAME
 from start_green_stay_green.utils.fs import make_executable
 
 if TYPE_CHECKING:
@@ -271,7 +272,8 @@ class FileWriter:
         """Copy a directory tree, handling conflicts per current mode.
 
         Walks the source directory and copies each file individually,
-        checking for existence before each write.
+        checking for existence before each write. Compiled Python bytecode
+        is left out.
 
         Args:
             source: Source directory to copy from.
@@ -284,6 +286,8 @@ class FileWriter:
                 continue
 
             relative = source_file.relative_to(source)
+            if BYTECODE_DIR_NAME in relative.parts:
+                continue
             target_file = target / relative
 
             content = source_file.read_text(encoding="utf-8")

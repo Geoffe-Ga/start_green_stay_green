@@ -14,7 +14,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import io
-from pathlib import Path
 from typing import Any
 from typing import TYPE_CHECKING
 
@@ -25,18 +24,22 @@ import yaml
 from start_green_stay_green.ai.prompts.manager import get_default_manager
 from start_green_stay_green.generators.base import BaseGenerator
 from start_green_stay_green.generators.ci_windows import append_windows_job
+from start_green_stay_green.utils.assets import ASSET_ROOT
 from start_green_stay_green.utils.yaml_utils import strip_markdown_fences
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from start_green_stay_green.ai.orchestrator import AIOrchestrator
     from start_green_stay_green.ai.orchestrator import GenerationResult
 
 
 # Reference CI templates ship with the package. Each ``<language>.yml`` is
 # a deterministic baseline that ``green init`` renders without calling
-# Claude. The directory is resolved relative to the package root rather
-# than CWD so the generator works whether installed or run in-tree.
-REFERENCE_CI_DIR = Path(__file__).parent.parent.parent / "reference" / "ci"
+# Claude. The directory is resolved relative to the package rather than
+# CWD (see ``utils.assets``) so the generator works whether installed or
+# run in-tree.
+REFERENCE_CI_DIR = ASSET_ROOT / "reference" / "ci"
 
 # The pre-commit release every generated workflow installs. The Python
 # manifest pins the same one (a test compares the two).

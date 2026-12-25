@@ -109,7 +109,21 @@ Phase 6 follow-ups in progress (issues #316–#319).
   foundation scaffold + CI (#373), tests (#374), documentation
   (#375). A real generated example lives in `examples/ruby/`.
 
+- **`pipx install start-green-stay-green`** — the wheel now carries the
+  reference files that `green init` copies, so it works with no checkout
+  present. Before, an installed copy held only the Python modules, and
+  `green init` could not find its templates. `start-green-stay-green` is
+  also a command, so `uvx start-green-stay-green` works.
+- **Release workflow** — publishing a GitHub release builds the package,
+  verifies a pipx install, and publishes to PyPI with Trusted Publishing,
+  so no token is stored.
+
 ### Changed
+
+- The package is built with hatchling instead of setuptools, and its
+  metadata links to this repository.
+- Sphinx is no longer a development dependency. `scripts/docs.sh` uses
+  pdoc, and Sphinx held docutils at a version with two known CVEs.
 
 - **`address-feedback` turns on auto-merge once every gate passes.**
   After a current trusted `LGTM`, or a `COMMENTS` verdict with every
@@ -130,6 +144,14 @@ Phase 6 follow-ups in progress (issues #316–#319).
   `ralph-tick` runs Step 1A for it. Step 1A always posts that comment
   (`Follow-ups filed: none` when nothing was actionable). Applies to
   this repo and to the `--with-ralph-loop` templates.
+
+### Fixed
+
+- **A new Python app's checks read the app's own code.** The generated CI
+  aimed Bandit, Xenon, Radon and Vulture at `src/`, which the generator
+  doesn't create, and Bandit and Xenon pass when a folder is missing.
+  They now name the package folder, and the generated `security.sh` and
+  `complexity.sh` fail if that folder is gone (Geoffe-Ga/app-goblin#68).
 
 ## [1.0.0] — 2026-05-10
 

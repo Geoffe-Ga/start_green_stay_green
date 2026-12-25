@@ -15,6 +15,7 @@ from jinja2 import FileSystemLoader
 
 from start_green_stay_green.generators.base import GenerationError
 from start_green_stay_green.generators.base import TemplateBasedGenerator
+from start_green_stay_green.utils.assets import ASSET_ROOT
 
 if TYPE_CHECKING:
     from start_green_stay_green.ai.orchestrator import AIOrchestrator
@@ -74,8 +75,7 @@ class GitHubActionsReviewGenerator(TemplateBasedGenerator):
         super().__init__(orchestrator=orchestrator)
 
         if template_path is None:
-            project_root = Path(__file__).parent.parent.parent
-            template_path = project_root / "templates" / "github" / "code_review.yml.j2"
+            template_path = ASSET_ROOT / "templates" / "github" / "code_review.yml.j2"
 
         self.template_path = template_path
 

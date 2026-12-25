@@ -1,0 +1,74 @@
+name: Release
+
+# Publishes the package to PyPI when a GitHub release is published.
+#
+# No token is stored anywhere: PyPI trusts this repository, this file name
+# and the `pypi` environment (Trusted Publishing), and hands the publish job
+# a short-lived credential. Renaming this file, or the environment, breaks
+# that trust until the publisher is updated on PyPI.
+#
+# To release: bump the version (see CONTRIBUTING.md), merge, then publish a
+# GitHub release whose tag is v<version>.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Build, install with pipx, and run green init
+        env:
+          PIPX_DEFAULT_PYTHON: ${{ steps.python.outputs.python-path }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: ./scripts/verify-package.sh --out-dir dist --tag "$TAG"
+
+      - name: Upload the verified files
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  # Separate from the build, so that no build code runs in the job that is
+  # able to publish.
+  publish:
+    name: Publish to PyPI
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/start-green-stay-green/
+    permissions:
+      id-token: write  # Trusted Publishing
+    steps:
+      - name: Download the verified files
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3

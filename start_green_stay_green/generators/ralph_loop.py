@@ -15,16 +15,20 @@ in two reference trees.
 
 from __future__ import annotations
 
-from pathlib import Path
 import shutil
 from typing import TYPE_CHECKING
 
+from start_green_stay_green.utils.assets import ASSET_ROOT
+from start_green_stay_green.utils.assets import BYTECODE_DIR_NAME
+
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from start_green_stay_green.utils.file_writer import FileWriter
 
 # Reference source directories
-REFERENCE_RALPH_DIR = Path(__file__).parent.parent.parent / "reference" / "ralph"
-REFERENCE_SKILLS_DIR = Path(__file__).parent.parent.parent / "reference" / "skills"
+REFERENCE_RALPH_DIR = ASSET_ROOT / "reference" / "ralph"
+REFERENCE_SKILLS_DIR = ASSET_ROOT / "reference" / "skills"
 
 # Skills the ralph-loop bundle requires, sourced from the shared skills tree.
 # discord-ralph-recap is a standalone skill (not part of any bundle upstream)
@@ -59,7 +63,12 @@ def _copy_dir(
         file_writer.copy_tree(source_dir, target_dir)
         return
     target_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(source_dir, target_dir, dirs_exist_ok=True)
+    shutil.copytree(
+        source_dir,
+        target_dir,
+        ignore=shutil.ignore_patterns(BYTECODE_DIR_NAME),
+        dirs_exist_ok=True,
+    )
 
 
 def _copy_ralph_trees(target_dir: Path, file_writer: FileWriter | None) -> None:
