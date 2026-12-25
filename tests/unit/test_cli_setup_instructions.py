@@ -206,7 +206,7 @@ class TestPerShellGoldenInstructions:
     identically on POSIX and Windows runners (see module docstring).
     """
 
-    PIP_INSTALL = "python -m pip install -r requirements.txt -r requirements-dev.txt"
+    PIP_INSTALL = "python -m pip install -r requirements.lock"
 
     def test_posix_bash_golden(self) -> None:
         """bash/zsh: source activate + direct ./scripts invocation."""
@@ -337,14 +337,13 @@ class TestGetSetupInstructions:
         assert "source .venv/bin/activate" in instructions
 
     def test_python_includes_pip_install(self) -> None:
-        """Python setup should install requirements."""
+        """Python setup should install the locked versions."""
         instructions = _get_setup_instructions(
             ("python",), Path("/home/user/my-project"), **POSIX_BASH
         )
         pip_cmds = [c for c in instructions if "pip install" in c]
         assert len(pip_cmds) == 1
-        assert "requirements.txt" in pip_cmds[0]
-        assert "requirements-dev.txt" in pip_cmds[0]
+        assert "pip install -r requirements.lock" in pip_cmds[0]
 
     def test_python_includes_precommit_and_check_all(self) -> None:
         """Python setup should end with pre-commit install and check-all."""

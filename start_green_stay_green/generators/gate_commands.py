@@ -81,6 +81,10 @@ _LANGUAGE_GATE_DOCS: dict[str, dict[str, GateDoc]] = {
             f" --max-modules A --max-average A {_PACKAGE_PLACEHOLDER}/"
         ),
         "mutation.sh": GateDoc("mutmut run"),
+        "lock.sh": GateDoc(
+            "uv pip compile requirements.txt requirements-dev.txt"
+            " --universal --python-version 3.11 -o requirements.lock"
+        ),
     },
     "typescript": {
         "format.sh": GateDoc(

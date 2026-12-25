@@ -108,7 +108,8 @@ class TestDependenciesGeneration:
             assert "requirements.txt" in files
             assert "requirements-dev.txt" in files
             assert "pyproject.toml" in files
-            assert len(files) == 3
+            assert "requirements.lock" in files
+            assert len(files) == 4
 
     def test_requirements_txt_is_empty(self) -> None:
         """Test requirements.txt is empty for Hello World starter."""

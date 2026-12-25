@@ -169,6 +169,16 @@ Phase 6 follow-ups in progress (issues #316–#319).
   now counts them in mutmut's cache, and fails when nothing ran. Mutation
   tests moved from every push on `main` to a weekly workflow that can
   also be started by hand (Geoffe-Ga/app-goblin#71).
+- **No project claims a license it has no file for.** Every generated
+  README, and the Python, TypeScript and Rust manifests, said MIT with no
+  LICENSE file. Now `green init --license mit` or `apache-2.0` writes the
+  file and names it everywhere, and without a choice the README says there
+  is no license yet (Geoffe-Ga/app-goblin#72).
+- **A new Python app installs the same versions every time.** It gets a
+  `requirements.lock` for every system and Python 3.11 or newer,
+  `scripts/lock.sh` to change it, a check that the lock matches the
+  requirements, and a `.gitignore` for what the tools leave behind
+  (Geoffe-Ga/app-goblin#72).
 
 ## [1.0.0] — 2026-05-10
 

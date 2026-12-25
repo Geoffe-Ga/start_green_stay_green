@@ -258,6 +258,20 @@ Audit dependencies for vulnerabilities and outdated packages.
 
 ---
 
+### 11a. refresh-python-lock.sh - Versions a New Python App Starts With
+
+Update `reference/python/requirements.lock`, the exact versions every new
+Python app gets. Run it when the generated requirements change, or when an
+audit reports a locked version.
+
+```bash
+./scripts/refresh-python-lock.sh
+```
+
+**Tools**: uv
+
+---
+
 ### 12. complexity.sh - Complexity Analysis
 
 Analyze code complexity using **Radon** and **Xenon**.

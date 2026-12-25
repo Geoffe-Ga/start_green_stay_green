@@ -2313,11 +2313,11 @@ class TestMutationKillers:
             assert "bundle exec rubocop" in content
 
     def test_generated_scripts_exact_count_python(self) -> None:
-        """Test Python generator creates EXACTLY 12 scripts.
+        """Test Python generator creates EXACTLY 13 scripts.
 
         Kills mutations in script count logic.
         Scripts: check-all, format, lint, test, fix-all, security, complexity,
-        mutation, analyze_mutations.py, typecheck, coverage, pr-status
+        mutation, analyze_mutations.py, typecheck, coverage, pr-status, lock
         """
         with tempfile.TemporaryDirectory() as tmpdir:
             config = ScriptConfig(
@@ -2327,9 +2327,8 @@ class TestMutationKillers:
             generator = ScriptsGenerator(Path(tmpdir), config)
             scripts = generator.generate()
 
-            assert len(scripts) == 12
-            assert len(scripts) > 11
-            assert len(scripts) < 13
+            assert "lock.sh" in scripts
+            assert len(scripts) == 13
 
     def test_generated_scripts_exact_count_cpp(self) -> None:
         """Test C/C++ generator creates EXACTLY 6 scripts.

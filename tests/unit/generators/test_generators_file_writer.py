@@ -225,7 +225,7 @@ class TestMixedScenario:
         )
         generator.generate()
 
-        assert quiet_writer.created == 2  # __init__.py + main.py
+        assert quiet_writer.created == 3  # .gitignore + __init__.py + main.py
         assert quiet_writer.skipped == 0
 
     def test_all_files_exist_skips_all(
@@ -240,6 +240,7 @@ class TestMixedScenario:
         pkg_dir.mkdir()
         (pkg_dir / "__init__.py").write_text("# existing")
         (pkg_dir / "main.py").write_text("# existing")
+        (tmp_path / ".gitignore").write_text("# existing")
 
         generator = StructureGenerator(
             tmp_path, python_structure_config, file_writer=quiet_writer
@@ -247,4 +248,4 @@ class TestMixedScenario:
         generator.generate()
 
         assert quiet_writer.created == 0
-        assert quiet_writer.skipped == 2
+        assert quiet_writer.skipped == 3

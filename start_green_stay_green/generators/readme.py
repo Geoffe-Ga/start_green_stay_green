@@ -23,6 +23,8 @@ from start_green_stay_green.utils.java import ANDROIDX_WEAR_VERSION
 from start_green_stay_green.utils.java import JAVA_RELEASE
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
+from start_green_stay_green.utils.licensing import NO_LICENSE
+from start_green_stay_green.utils.licensing import ProjectLicense
 from start_green_stay_green.utils.naming import pascal_case
 
 if TYPE_CHECKING:
@@ -37,11 +39,13 @@ class ReadmeConfig:
         project_name: Name of the project (e.g., "my-project")
         language: Programming language (python, typescript, go, rust, etc.)
         package_name: Name of the main package/module (e.g., "my_project")
+        project_license: The license the README names, or none
     """
 
     project_name: str
     language: str
     package_name: str
+    project_license: ProjectLicense = NO_LICENSE
 
     def __post_init__(self) -> None:
         """Validate configuration after initialization.
@@ -220,11 +224,17 @@ git clone <repository-url>
 cd {self.config.project_name}
 
 # Install dependencies
-python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m pip install -r requirements.lock
 
 # Install pre-commit hooks
 pre-commit install
 ```
+
+### Adding a dependency
+
+Add it to `requirements.txt`, or to `requirements-dev.txt` if only development
+needs it. Then run `./scripts/lock.sh`, which writes the exact versions
+that everyone installs to `requirements.lock`. Commit both files.
 
 ## Usage
 
@@ -289,11 +299,13 @@ This project includes:
 │   ├── coverage.sh
 │   ├── security.sh
 │   ├── complexity.sh
+│   ├── lock.sh
 │   └── mutation.sh
 ├── .github/workflows/    # CI/CD pipelines
 ├── .claude/              # AI subagents and skills
 ├── requirements.txt      # Runtime dependencies
 ├── requirements-dev.txt  # Development dependencies
+├── requirements.lock     # The exact versions of both
 ├── pyproject.toml        # Tool configurations
 └── .pre-commit-config.yaml  # Pre-commit hooks
 ```
@@ -324,7 +336,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -471,7 +483,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -617,7 +629,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -768,7 +780,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1000,7 +1012,7 @@ This scaffold is a MAXIMUM QUALITY Java project. Today it provides:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1194,7 +1206,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1378,7 +1390,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1551,7 +1563,7 @@ This scaffold is a MAXIMUM QUALITY Swift project. Today it provides:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1730,7 +1742,7 @@ This scaffold is a MAXIMUM QUALITY Kotlin project. Today it provides:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 
@@ -1946,7 +1958,7 @@ This scaffold is a MAXIMUM QUALITY C/C++ project. Today it provides:
 
 ## License
 
-MIT License
+{self.config.project_license.readme_text}
 
 ## Attribution
 

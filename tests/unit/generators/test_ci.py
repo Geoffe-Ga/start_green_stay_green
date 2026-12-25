@@ -1532,7 +1532,7 @@ class TestCIGeneratorTemplatePath:
         assert commands[1:] == ["./scripts/check-all.sh"]
         assert commands[0].splitlines() == [
             "python -m pip install --upgrade pip",
-            "python -m pip install -r requirements.txt -r requirements-dev.txt",
+            "python -m pip install -r requirements.lock",
         ]
 
     def test_python_mutation_tests_run_weekly_and_by_hand(self) -> None:

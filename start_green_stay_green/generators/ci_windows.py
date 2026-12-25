@@ -107,11 +107,12 @@ _SETUP_STEPS: dict[str, str] = {
         with:
           python-version: "3.12"
           cache: 'pip'
+          cache-dependency-path: requirements.lock
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-dev.txt
+          python -m pip install -r requirements.lock
 """,
     "typescript": """\
       - name: Set up Node.js

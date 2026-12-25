@@ -13,6 +13,7 @@ import re
 from typing import TYPE_CHECKING
 
 from start_green_stay_green.generators.gate_commands import render_scripts_readme
+from start_green_stay_green.utils.assets import ASSET_ROOT
 from start_green_stay_green.utils.cpp import CPP_STANDARD
 from start_green_stay_green.utils.fs import make_executable
 
@@ -36,6 +37,10 @@ with closing(sqlite3.connect(cache, uri=True)) as connection:
     counts = dict(connection.execute(query))
 print(*(counts.get(status, 0) for status in statuses))
 """
+
+
+#: The generated Python app's lock.sh, which needs no substitutions.
+_PYTHON_LOCK_SCRIPT = ASSET_ROOT / "reference" / "python" / "lock.sh"
 
 
 @dataclass(frozen=True)
@@ -377,6 +382,10 @@ class ScriptsGenerator:
         scripts["mutation.sh"] = self._write_script(
             "mutation.sh",
             self._python_mutation_script(),
+        )
+        scripts["lock.sh"] = self._write_script(
+            "lock.sh",
+            _PYTHON_LOCK_SCRIPT.read_text(encoding="utf-8"),
         )
         scripts["analyze_mutations.py"] = self._write_python_file(
             "analyze_mutations.py",
@@ -786,6 +795,7 @@ Runs:
   5. Complexity analysis (Radon + Xenon)
   6. Unit tests
   7. Coverage report
+  8. Locked versions (requirements.lock)
 
 OPTIONS:
     --verbose   Show detailed output
@@ -849,6 +859,7 @@ run_check "Security checks" "security.sh"
 run_check "Complexity analysis" "complexity.sh"
 run_check "Unit tests" "test.sh" --unit
 run_check "Coverage report" "coverage.sh"
+run_check "Locked versions" "lock.sh" --check
 
 echo "=== Quality Checks Summary ==="
 echo "Passed: ${#PASSED_CHECKS[@]}"

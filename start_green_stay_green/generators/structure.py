@@ -20,6 +20,8 @@ from start_green_stay_green.utils.cpp import tizen_app_id
 from start_green_stay_green.utils.csharp import csharp_namespace
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
+from start_green_stay_green.utils.licensing import NO_LICENSE
+from start_green_stay_green.utils.licensing import ProjectLicense
 from start_green_stay_green.utils.naming import pascal_case
 from start_green_stay_green.utils.ruby import ruby_gemfile
 from start_green_stay_green.utils.ruby import ruby_module_name
@@ -27,6 +29,36 @@ from start_green_stay_green.utils.swift import package_swift
 
 if TYPE_CHECKING:
     from start_green_stay_green.utils.file_writer import FileWriter
+
+
+#: What a Python app's tools leave behind, and secrets.
+_PYTHON_GITIGNORE = """\
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+
+# Test and check results
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.mutmut-cache
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets: commit an example, never the real file
+.env
+.env.*
+!.env.example
+"""
 
 
 @dataclass(frozen=True)
@@ -37,11 +69,13 @@ class StructureConfig:
         project_name: Name of the project (e.g., "my-project")
         language: Programming language (python, typescript, go, rust, etc.)
         package_name: Name of the main package/module (e.g., "my_project")
+        project_license: The license a manifest written here may name
     """
 
     project_name: str
     language: str
     package_name: str
+    project_license: ProjectLicense = NO_LICENSE
 
     def __post_init__(self) -> None:
         """Validate configuration after initialization.
@@ -173,6 +207,11 @@ class StructureGenerator(BaseGenerator):
         files[main_key] = self._write_file(
             package_dir / "main.py",
             self._python_main_py(),
+        )
+
+        files[".gitignore"] = self._write_file(
+            self.output_dir / ".gitignore",
+            _PYTHON_GITIGNORE,
         )
 
         return files
@@ -551,7 +590,7 @@ mod tests {{
 name = "{self.config.project_name}"
 version = "0.1.0"
 edition = "2021"
-
+{self.config.project_license.cargo_line}
 [dependencies]
 """
 
