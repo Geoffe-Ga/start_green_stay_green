@@ -24,13 +24,6 @@ Versions up to `1.0.0` were unreleased internal milestones; the
   nine languages. `lint.sh` runs Lizard after Clippy, so it's one more tool to
   install: `pipx install lizard==1.23.0` (#720).
 
-### Fixed
-
-- **A new Java project's linters say what's wrong.** `lint.sh` and the
-  pre-commit hooks ran Checkstyle and PMD in Maven's quiet mode, which prints
-  how many violations there are but not where. Now each one is listed with its
-  file, line and rule (Geoffe-Ga/app-goblin#221).
-
 ### Changed
 
 - **New apps get the newest skills.** The 24 skills that every app gets are now
@@ -41,6 +34,10 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ### Fixed
 
+- **A new Java project's linters say what's wrong.** `lint.sh` and the
+  pre-commit hooks ran Checkstyle and PMD in Maven's quiet mode, which prints
+  how many violations there are but not where. Now each one is listed with its
+  file, line and rule (Geoffe-Ga/app-goblin#221).
 - **`iteration-trigger.yml` reads the review's real verdict.** It used
   to search the whole review body for "CHANGES_REQUESTED" and then
   "LGTM", so a COMMENTS review that mentioned LGTM was announced as

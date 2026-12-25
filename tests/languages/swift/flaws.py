@@ -44,7 +44,7 @@ FLAWS: Final = (
     Flaw(
         name="code that nothing uses",
         check="security.sh",
-        evidence=r"Planted\.swift:1:\d+: .*[Ff]unction 'neverCalled\(\)' is unused",
+        evidence=r"Planted\.swift:1:\d+: .*Unused function 'neverCalled\(\)'",
         files={FILE: "func neverCalled() {}\n"},
     ),
 )
