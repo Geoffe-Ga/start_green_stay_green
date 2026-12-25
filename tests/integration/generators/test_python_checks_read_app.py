@@ -3,21 +3,19 @@
 Bandit and Xenon exit 0 when the folder they are given doesn't exist, so
 a check aimed at the wrong folder passes without reading a line
 (Geoffe-Ga/app-goblin#68). These tests plant a problem in a freshly
-generated app and run the commands its CI and its scripts really run.
+generated app and run the scripts that its CI, and a person, run.
 """
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
-import shlex
 import shutil
 import subprocess
 import sys
 
 import pytest
 from typer.testing import CliRunner
-import yaml
 
 from start_green_stay_green.cli import app
 
@@ -37,6 +35,34 @@ PLANTED_BRANCHES = (
     + "".join(f"    if value == {n}:\n        return {n + 1}\n" for n in range(40))
     + "    return 0\n"
 )
+
+PLANTED_DEAD_CODE = '''"""Planted module."""
+
+
+def answer() -> int:
+    """Return early, then carry on."""
+    return 42
+    print("nobody gets here")
+'''
+
+PLANTED_UNKNOWN_NAME = '''"""Planted module."""
+
+import os
+
+
+def home() -> str:
+    """Call something ``os`` doesn't have."""
+    return str(os.no_such_function())
+'''
+
+PLANTED_TYPE_ERROR = '''"""Planted test module."""
+
+
+def test_planted() -> None:
+    """Assign a word to a number."""
+    count: int = "three"
+    assert count
+'''
 
 
 @pytest.fixture
@@ -82,60 +108,23 @@ def _run(command: list[str], project: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _ci_command(project: Path, tool: str) -> list[str]:
-    """Read the one command that runs ``tool`` out of the generated ci.yml."""
-    ci_file = project / ".github" / "workflows" / "ci.yml"
-    jobs = yaml.safe_load(ci_file.read_text(encoding="utf-8"))["jobs"]
-    commands = [
-        shlex.split(line)
-        for job in jobs.values()
-        for step in job["steps"]
-        for line in str(step.get("run", "")).splitlines()
-        if line.split()[:1] == [tool]
-    ]
-    assert len(commands) == 1, f"expected one {tool} command, got {commands}"
-    return commands[0]
-
-
-class TestGeneratedCiReadsTheApp:
-    """The commands in the generated workflow look at the app's folder."""
-
-    @pytest.mark.parametrize("tool", ["bandit", "xenon"])
-    def test_fresh_app_passes(self, project: Path, tool: str) -> None:
-        """An untouched app is clean, so a failure below is the planted one."""
-        result = _run(_ci_command(project, tool), project)
-
-        assert result.returncode == 0, result.stdout + result.stderr
-
-    def test_planted_eval_fails_the_security_check(self, project: Path) -> None:
-        """Bandit reports ``eval`` on user input (B307)."""
-        (project / PACKAGE / "planted.py").write_text(PLANTED_EVAL, encoding="utf-8")
-
-        result = _run(_ci_command(project, "bandit"), project)
-
-        assert result.returncode == 1
-        assert "B307" in result.stdout
-
-    def test_planted_branches_fail_the_complexity_check(self, project: Path) -> None:
-        """Xenon rejects a function with 41 paths."""
-        (project / PACKAGE / "planted.py").write_text(
-            PLANTED_BRANCHES, encoding="utf-8"
-        )
-
-        result = _run(_ci_command(project, "xenon"), project)
-
-        assert result.returncode == 1
-        assert "pick" in result.stderr
-
-
 class TestGeneratedScriptsReadTheApp:
     """The scripts look at the app's folder, and say so when it's gone."""
+
+    @pytest.mark.parametrize("script", ["lint.sh", "typecheck.sh", "complexity.sh"])
+    def test_fresh_app_passes(self, project: Path, script: str) -> None:
+        """An untouched app is clean, so a failure below is the planted one."""
+        result = _run(["bash", f"scripts/{script}"], project)
+
+        assert result.returncode == 0, result.stdout + result.stderr
 
     @pytest.mark.parametrize(
         ("script", "planted", "reported"),
         [
             ("security.sh", PLANTED_EVAL, "B307"),
             ("complexity.sh", PLANTED_BRANCHES, "pick"),
+            ("lint.sh", PLANTED_DEAD_CODE, "unreachable code after 'return'"),
+            ("lint.sh", PLANTED_UNKNOWN_NAME, "no-member"),
         ],
     )
     def test_planted_problem_fails(
@@ -148,6 +137,17 @@ class TestGeneratedScriptsReadTheApp:
 
         assert result.returncode == 1
         assert reported in result.stdout + result.stderr
+
+    def test_type_error_in_a_test_fails(self, project: Path) -> None:
+        """The type check covers ``tests/`` as well as the package."""
+        (project / "tests" / "test_planted.py").write_text(
+            PLANTED_TYPE_ERROR, encoding="utf-8"
+        )
+
+        result = _run(["bash", "scripts/typecheck.sh"], project)
+
+        assert result.returncode == 1
+        assert "tests/test_planted.py" in result.stdout.replace("\\", "/")
 
     @pytest.mark.parametrize("script", ["security.sh", "complexity.sh"])
     def test_missing_folder_is_an_error(self, project: Path, script: str) -> None:
