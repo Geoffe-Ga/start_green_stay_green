@@ -141,10 +141,10 @@ Primary programming language for the project.
 - `go` - Go 1.27.5, pinned in `go.mod`
 - `rust` - Rust 1.101.0, pinned in `rust-toolchain.toml`
 - `swift` - Swift 6 with Swift Package Manager (SPM), watchOS-ready
-- `kotlin` - Kotlin 2.0 with Gradle (Kotlin DSL) on JDK 17/21, Wear OS-ready
+- `kotlin` - Kotlin 2.5 with Gradle (Kotlin DSL) on JDK 21, Wear OS-ready
 - `cpp` - C/C++ (C++17 pinned, C++20-ready sources) with CMake ≥3.20 + Conan 2, Tizen-watch-ready
 - `java` - Java 17 with Maven (pure logic), Wear OS (legacy Android Wear)-ready
-- `csharp` - C# on .NET 8 (net8.0) with the dotnet CLI, xUnit, and NuGet
+- `csharp` - C# on .NET 10 (net10.0) with the dotnet CLI, xUnit, and NuGet
 - `ruby` - Ruby 3.3/3.4 (the maintained lines) with Bundler, RSpec, and RuboCop
 
 **Examples**:
@@ -197,23 +197,23 @@ wired with this quality toolchain:
 
 | Concern | Tool | Where it runs |
 |---------|------|---------------|
-| Formatting | ktlint (`ktlint --format`) | `scripts/format.sh`, pre-commit, CI |
-| Static analysis + complexity (≤10) | detekt (`detekt.yml`) | `scripts/lint.sh`, pre-commit, CI |
-| Tests | JUnit 4 via `./gradlew test` | `scripts/test.sh`, CI |
+| Formatting | ktlint (Gradle tasks `ktlintCheck` and `ktlintFormat`, version pinned in `build.gradle.kts`) | `scripts/format.sh`, pre-commit, CI |
+| Static analysis + complexity (≤10) | detekt (Gradle task `detekt`, rules in `detekt.yml`) | `scripts/lint.sh`, pre-commit, CI |
+| Tests | JUnit 4 on the JVM (`gradle testDebugUnitTest`); Robolectric starts the Compose screen on a simulated round watch | `scripts/test.sh`, CI |
 | Coverage (≥90%) | Kover (`koverVerifyDebug` — the bound lives in `app/build.gradle.kts`) | `scripts/test.sh --coverage`, CI |
 | Secret scanning | gitleaks + detect-secrets | pre-commit, CI |
-| Dependency CVE scan | OWASP dependency-check | `scripts/security.sh` |
+| Dependency CVE scan | osv-scanner over the versions Gradle resolves (needs network access, no API key) | `scripts/security.sh`, CI |
 | Mutation testing | pitest | periodic quality gate (tracked by the opt-in metrics dashboard) |
 | Architecture rules | Konsist test (`plans/architecture/`) | `plans/architecture/run-check.sh` |
 
-CI runs on ubuntu runners with a JDK 17/21 (Temurin) test matrix, a
-quality job enforcing the Kover ≥90% coverage gate, and a Wear OS
-debug-APK build. The Gradle wrapper is **not generated** (binary
-artifacts are never scaffolded): run `gradle wrapper` once locally; CI
-provisions its own pinned Gradle and stays green either way. Local
-prerequisites: JDK 17+, a local Gradle install, and
-`brew install ktlint detekt` (or your platform's SDK manager) for the
-generated pre-commit hooks.
+CI runs the same two commands as a local run on ubuntu runners:
+`./scripts/check-all.sh` (which also builds the debug APK) and
+`pre-commit run --all-files`. The Gradle wrapper is **not generated**
+(binary artifacts are never scaffolded): the scripts and hooks use
+`./gradlew` once you run `gradle wrapper`, and the installed Gradle
+until then. Local prerequisites: JDK 21, the Android SDK, and
+`brew install gradle osv-scanner` (or your platform's packages). Gradle
+downloads ktlint and detekt itself.
 
 **C/C++ Toolchain**:
 
@@ -227,71 +227,69 @@ quality toolchain:
 | Static analysis | clang-tidy (`.clang-tidy`, bugprone/cert/clang-analyzer promoted to errors) + cppcheck | `scripts/lint.sh`, pre-commit, CI |
 | Complexity (≤10) | lizard (the CCN bound lives in `scripts/lint.sh`) | `scripts/lint.sh`, CI |
 | Tests | Catch2 via CMake + Conan (`ctest --test-dir build`) | `scripts/test.sh`, CI |
-| Coverage (≥90%) | gcov/lcov (the bound lives in `scripts/test.sh` — CMake has no manifest home for a coverage threshold) | `scripts/test.sh --coverage`, CI |
+| Coverage (≥90%) | gcov/gcovr (the bound lives in `scripts/test.sh` — CMake has no manifest home for a coverage threshold) | `scripts/test.sh --coverage`, CI |
 | Secret scanning | gitleaks + detect-secrets | pre-commit, CI |
 | Security scan | flawfinder (CWE-mapped dangerous-API scan) | `scripts/security.sh`, CI |
-| Dependency CVE scan | conan audit | periodic quality gate (tracked by the opt-in metrics dashboard) |
+| Dependency CVE scan | osv-scanner over the versions Conan resolves (needs network access, no API key) | `scripts/security.sh`, CI |
 | Mutation testing | mull | periodic quality gate (tracked by the opt-in metrics dashboard) |
 | Documentation | doxygen | tracked by the opt-in metrics dashboard |
 | Architecture rules | include-boundary checker (stdlib-only Python, `plans/architecture/`) | `plans/architecture/run-check.sh` |
 
 CI runs on pinned ubuntu-24.04 runners (apt's LLVM 18 matches the
-pre-commit clang-format pin) with a quality job that invokes the
-generated scripts themselves, plus a build-and-test matrix on both gcc
-and clang. The scaffold deliberately splits into **two builds**: the
+pre-commit clang-format pin) and runs the same two commands as a local
+run: `./scripts/check-all.sh` and `pre-commit run --all-files`. It
+builds with gcc; the scripts also work with Clang. The scaffold deliberately splits into **two builds**: the
 pure-logic library and its Catch2 tests build with plain CMake + Conan
 on any host, while `src/main.cpp` (the watch app) and the installable
 `.tpk` package require the Tizen Studio CLI (`tizen build-native` /
 `tizen package`) — a manual install that neither the scaffold nor a CI
 runner can provision, needed **only** for packaging. The scaffold pins
 C++17 (`CMAKE_CXX_STANDARD`) with C++20-ready sources; C11/C17 sources
-are linted by cppcheck. Local prerequisites: CMake ≥3.20, Conan 2,
-`brew install clang-format llvm cppcheck lcov` (clang-tidy ships in the
-keg-only `llvm` formula; Debian/Ubuntu:
-`apt-get install clang-format clang-tidy cppcheck lcov`), and
-`pip install lizard flawfinder`.
+are linted by cppcheck. Local prerequisites:
+`brew install cmake llvm cppcheck osv-scanner pipx` (clang-tidy ships in
+the keg-only `llvm` formula; Debian/Ubuntu:
+`apt-get install cmake clang-tidy cppcheck pipx`), then clang-format,
+Conan, flawfinder, gcovr and lizard with `pipx install`, at the versions
+the generated README lists.
 
 **Java Toolchain**:
 
 A `--language java` project is a legacy Android Wear (Wear OS)
 watch-app scaffold — the maintenance path for existing Java watch apps —
-wired with this quality toolchain. Most of the tooling runs as Maven
-goals pinned in the generated `pom.xml`, so the only extra install is
-the formatter:
+wired with this quality toolchain. The tooling runs as Maven goals
+pinned in the generated `pom.xml`, so the only extra install is the CVE
+scanner:
 
 | Concern | Tool | Where it runs |
 |---------|------|---------------|
-| Formatting | google-java-format (a `repo: local` system hook — `brew install google-java-format`; Google style, no config file by design) | `scripts/format.sh`, pre-commit |
+| Formatting | google-java-format via the Spotless plugin (`mvn spotless:check`; Google style, no config file by design) | `scripts/format.sh`, pre-commit, CI |
 | Code style | Checkstyle (`mvn checkstyle:check`, google_checks) | `scripts/lint.sh`, pre-commit, CI |
 | Source analysis + complexity (≤10) | PMD (`mvn pmd:check` — the CCN bound lives in the companion `pmd-ruleset.xml` at the project root, shared by the script, the pre-commit hook, and CI) | `scripts/lint.sh`, pre-commit, CI |
 | Tests | JUnit 4 via Maven Surefire (`mvn test`) | `scripts/test.sh`, CI |
-| Coverage (≥90%) | JaCoCo (`mvn jacoco:check` — the bound lives in `pom.xml`) | `scripts/test.sh --coverage`, CI |
+| Coverage (≥90%) | JaCoCo (`mvn clean verify` — the bound lives in `pom.xml`) | `scripts/test.sh --coverage`, CI |
 | Secret scanning | gitleaks + detect-secrets | pre-commit |
 | Security scan | SpotBugs static bytecode analysis (compile-first: `mvn compile spotbugs:check` — the goal silently passes on an empty `target/classes`) | `scripts/security.sh`, pre-commit, CI |
-| Dependency CVE scan | OWASP dependency-check (`mvn dependency-check:check`, CVSS ≥7 bound in `pom.xml`; needs a free NVD API key exported as `NVD_API_KEY`, otherwise skipped with a warning) | `scripts/security.sh` |
+| Dependency CVE scan | osv-scanner over the package list Maven resolves (`mvn cyclonedx:makeBom`; needs network access, no API key) | `scripts/security.sh`, CI |
 | Mutation testing | pitest | periodic quality gate (tracked by the opt-in metrics dashboard) |
 | Documentation | javadoc | tracked by the opt-in metrics dashboard |
 | Architecture rules | ArchUnit test (`plans/architecture/`; copy it into the package-matched `src/test/java/<package>/architecture/` path to enforce — ArchUnit is already test-scoped in the pom) | `plans/architecture/run-check.sh` |
 
-CI runs on ubuntu runners with a JDK 17/21 (Temurin) quality matrix
-running the same Maven goals as the local build — Checkstyle, PMD, the
-compile-first SpotBugs step, tests with JaCoCo, a best-effort Codecov
-upload (informational only: the enforced ≥90% gate is the pom-backed
-`mvn jacoco:check` step), plus a build-and-package job. The scaffold
+CI runs the same two commands as a local run on ubuntu runners:
+`./scripts/check-all.sh`, on JDK 21 and 25 (Temurin), and
+`pre-commit run --all-files`. The scaffold
 deliberately splits into **two builds**: `pom.xml` builds only the
 pure-logic sources (`src/main/java` + `src/test/java`), so `mvn test`
 and every quality goal run on any host, while the watch app under
 `app/` needs the Android SDK and the androidx.wear AAR, which plain
 Maven cannot consume (the android-maven-plugin is unmaintained) —
 build the APK with Android tooling (Android Studio / Gradle), adding
-`src/main/java/` as a source root. Local prerequisites: JDK 17+ (the
-pom pins `maven.compiler.release` 17, within CI's 17/21 matrix), Maven,
-and `brew install google-java-format` for the generated pre-commit
-format hook.
+`src/main/java/` as a source root. Local prerequisites: JDK 21+ (the
+pom compiles for Java 17 with `maven.compiler.release`; the pinned
+plugins need the newer JDK), and `brew install maven osv-scanner`.
 
 **C# Toolchain**:
 
-A `--language csharp` project is a general .NET 8 scaffold (a console
+A `--language csharp` project is a general .NET 10 scaffold (a console
 app plus xUnit tests compiling into one assembly) wired with this
 quality toolchain. Every gate runs inside the dotnet CLI, and the
 generated `.csproj` is the single source of the quality policy — the
@@ -307,22 +305,18 @@ from the build:
 | Tests | xUnit (`dotnet test` — restore, analyzer-gated build, and tests in one invocation) | `scripts/test.sh`, CI |
 | Coverage (≥90%) | Coverlet (`dotnet test /p:CollectCoverage=true` — the line bound lives in the csproj's `Threshold` properties, its single home; coverlet.msbuild hooks the test task itself, so a missed bound fails the run directly) | `scripts/test.sh --coverage`, CI |
 | Secret scanning | gitleaks + detect-secrets | pre-commit |
-| Dependency CVE scan | `dotnet list package --vulnerable` (gated on the report output, not the exit code — the command's exit code unreliably stays 0 with findings across SDK lines; needs restore + network, so offline runs warn and skip) plus the SecurityCodeScan analyzer above for source-level findings | `scripts/security.sh` |
+| Dependency CVE scan | `dotnet list package --vulnerable --include-transitive` (gated on the report output, not the exit code, which stays 0 with findings; needs network access and fails without it) plus the SecurityCodeScan analyzer above for source-level findings | `scripts/security.sh`, CI |
 | Mutation testing | Stryker.NET (`dotnet stryker`) | periodic quality gate (tracked by the opt-in metrics dashboard) |
 | Documentation | DocFX | tracked by the opt-in metrics dashboard |
 | Architecture rules | NetArchTest xUnit test (`plans/architecture/`; copy it **flat** into `tests/` to enforce — C# namespaces carry no directory-matching requirement, and NetArchTest.Rules is already declared in the csproj) | `plans/architecture/run-check.sh` |
 
-CI runs on ubuntu runners with a .NET 8 SDK quality job (the generated
-csproj targets net8.0, which older SDKs cannot build, so the matrix
-pins the 8.0 line — extend it together with the TargetFramework)
-running the same dotnet CLI gates as the local build — restore, the
-analyzer-gated build, the dotnet format check, tests with the
-csproj-backed Coverlet ≥90% gate, and a best-effort Codecov upload
-(informational only: the enforced gate is the Coverlet run), plus a
-build-and-publish job. Local prerequisites: the .NET 8 SDK
-(`brew install dotnet-sdk` on macOS, `apt-get install dotnet-sdk-8.0`
-on Debian/Ubuntu) — `dotnet format`, the Roslyn analyzers, and NuGet
-all ship inside the SDK, so there is nothing else to install.
+CI runs the same two commands as a local run on ubuntu runners:
+`./scripts/check-all.sh` and `pre-commit run --all-files`. The SDK
+version comes from the generated `global.json` on both sides. Local
+prerequisites: the .NET 10 SDK (`brew install dotnet-sdk` on macOS,
+`apt-get install dotnet-sdk-10.0` on Debian/Ubuntu) — `dotnet format`,
+the Roslyn analyzers, and NuGet all ship inside the SDK, so there is
+nothing else to install.
 
 **Ruby Toolchain**:
 
@@ -1145,9 +1139,9 @@ generated output.
 ### Creating a Kotlin (Wear OS) Project
 
 ```bash
-# Local prerequisites for the generated pre-commit hooks
-# (JDK 17+ and a local Gradle install are also required)
-brew install gradle ktlint detekt
+# Local prerequisites (JDK 21 and the Android SDK are also required;
+# Gradle downloads ktlint and detekt itself)
+brew install gradle osv-scanner
 
 start-green-stay-green init \
   --project-name wrist-counter \
@@ -1155,8 +1149,6 @@ start-green-stay-green init \
   --no-interactive
 
 cd wrist-counter
-gradle wrapper   # the wrapper is not generated; materialize it once
-./gradlew build
 pre-commit install
 ./scripts/check-all.sh
 ```
@@ -1168,11 +1160,12 @@ real generated output.
 ### Creating a C/C++ (Tizen) Project
 
 ```bash
-# Local prerequisites for the generated pre-commit hooks
-# (CMake ≥3.20 and Conan 2 are also required; on Debian/Ubuntu:
-# apt-get install clang-format clang-tidy cppcheck lcov)
-brew install clang-format llvm cppcheck lcov
-pip install lizard flawfinder
+# Local prerequisites (on Debian/Ubuntu:
+# apt-get install cmake clang-tidy cppcheck pipx)
+brew install cmake llvm cppcheck osv-scanner pipx
+pipx install clang-format==18.1.8 && pipx install conan==2.29.0
+pipx install flawfinder==2.0.20 && pipx install gcovr==8.9
+pipx install lizard==1.23.0
 
 start-green-stay-green init \
   --project-name wrist-pulse \
@@ -1180,6 +1173,7 @@ start-green-stay-green init \
   --no-interactive
 
 cd wrist-pulse
+conan profile detect --exist-ok
 conan install . --output-folder=build --build=missing
 cmake -B build -S . \
     -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake \
@@ -1200,10 +1194,9 @@ generated output.
 ### Creating a Java (Wear OS legacy) Project
 
 ```bash
-# Local prerequisites: JDK 17+ and Maven, plus the formatter for the
-# generated pre-commit hooks (the linters are Maven plugins pinned in
-# the generated pom.xml - no extra installs)
-brew install google-java-format
+# Local prerequisites: JDK 21+, Maven and the CVE scanner (the formatter
+# and linters are Maven plugins pinned in the generated pom.xml)
+brew install maven osv-scanner
 
 start-green-stay-green init \
   --project-name wrist-tempo \
@@ -1227,9 +1220,9 @@ real generated output.
 ### Creating a C# Project
 
 ```bash
-# Local prerequisites: the .NET 8 SDK - dotnet format, the Roslyn
+# Local prerequisites: the .NET 10 SDK - dotnet format, the Roslyn
 # analyzers, and NuGet all ship inside it, so nothing else to install
-# (Debian/Ubuntu: apt-get install dotnet-sdk-8.0)
+# (Debian/Ubuntu: apt-get install dotnet-sdk-10.0)
 brew install dotnet-sdk
 
 start-green-stay-green init \

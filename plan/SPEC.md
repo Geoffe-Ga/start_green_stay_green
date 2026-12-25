@@ -50,10 +50,10 @@ Android Wear), C# (.NET), and Ruby. The remaining rows are planned.
 | Go | go modules | go test | golangci-lint | gofmt/goimports |
 | Rust | cargo | cargo test | clippy | rustfmt |
 | Swift | Swift Package Manager (SPM), Swift 5.9/5.10/6.0 | XCTest (`swift test` + llvm-cov coverage) | SwiftLint | swift-format |
-| Kotlin | Gradle (Kotlin DSL), Kotlin 2.0 on JDK 17/21 | JUnit (`./gradlew test` + Kover ≥90% coverage) | detekt + ktlint | ktlint |
-| C/C++ (Tizen native) | CMake ≥3.20 + Conan 2 (C++17 pinned) | Catch2 (`ctest` + gcov/lcov ≥90% coverage) | clang-tidy + cppcheck + lizard | clang-format |
+| Kotlin | Gradle (Kotlin DSL), Kotlin 2.5 on JDK 21 | JUnit + Robolectric (`gradle testDebugUnitTest` + Kover ≥90% coverage) | detekt + ktlint | ktlint |
+| C/C++ (Tizen native) | CMake ≥3.20 + Conan 2 (C++17 pinned) | Catch2 (`ctest` + gcov/gcovr ≥90% coverage) | clang-tidy + cppcheck + lizard | clang-format |
 | Java (Wear OS legacy) | Maven (pure logic; Java 17), watch APK via Android tooling | JUnit 4 (`mvn test` + JaCoCo ≥90% coverage) | Checkstyle (google_checks) + PMD (CCN ≤10) + SpotBugs | google-java-format |
-| C# (.NET) | NuGet via the dotnet CLI (.NET 8, net8.0) | xUnit (`dotnet test` + Coverlet ≥90% coverage) | Roslyn analyzers as errors (CA1502 CCN ≤10) + SecurityCodeScan | dotnet format |
+| C# (.NET) | NuGet via the dotnet CLI (.NET 10, net10.0) | xUnit (`dotnet test` + Coverlet ≥90% coverage) | Roslyn analyzers as errors (CA1502 CCN ≤10) + SecurityCodeScan | dotnet format |
 | Ruby | Bundler (Ruby 3.3/3.4, the maintained lines) | RSpec (`bundle exec rspec` + SimpleCov ≥90% coverage, bound in spec_helper.rb) | RuboCop full cop set (Lint/Style + Metrics CCN ≤10 + Security cops, policy in .rubocop.yml) + bundler-audit | RuboCop (Layout cops, `--autocorrect`) |
 | PHP | composer | phpunit | phpstan | php-cs-fixer |
 

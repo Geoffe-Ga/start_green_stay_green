@@ -329,7 +329,7 @@ def test_edge_case_not_previously_covered():
 # Running tools directly
 ruff check .
 pytest tests/
-mypy src/
+mypy {{PACKAGE_NAME}}/
 ```
 
 **The Fix**:

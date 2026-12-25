@@ -12,10 +12,7 @@ namespace WristLedger.Tests
         {
             // Test that Main method exists and can be called
             // This verifies the Hello World entry point compiles correctly
-            var exception = Record.Exception(() =>
-            {
-                Program.Main(new string[] {});
-            });
+            var exception = Record.Exception(() => Program.Main([]));
 
             Assert.Null(exception);
         }

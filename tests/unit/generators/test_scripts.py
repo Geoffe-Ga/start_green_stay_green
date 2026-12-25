@@ -797,23 +797,22 @@ class TestScriptsGeneratorKotlinGeneration:
             assert "security.sh" in scripts
 
     def test_kotlin_format_script_uses_ktlint(self) -> None:
-        """Test Kotlin format.sh uses ktlint."""
+        """format.sh runs ktlint through the pinned Gradle tasks."""
         with tempfile.TemporaryDirectory() as tmpdir:
             scripts = self._generate(tmpdir)
 
             content = scripts["format.sh"].read_text()
-            assert "ktlint" in content
-            assert "ktlint --format" in content
+            assert "ktlintCheck" in content
+            assert "ktlintFormat" in content
 
-    def test_kotlin_lint_script_uses_detekt_with_companion_config(self) -> None:
-        """Test Kotlin lint.sh runs detekt against the shared detekt.yml."""
+    def test_kotlin_lint_script_uses_detekt(self) -> None:
+        """lint.sh runs detekt; the Gradle task names detekt.yml."""
         with tempfile.TemporaryDirectory() as tmpdir:
             scripts = self._generate(tmpdir)
 
             content = scripts["lint.sh"].read_text()
-            assert "detekt" in content
-            assert "--config detekt.yml" in content
-            assert "--build-upon-default-config" in content
+            assert '"$GRADLE" -q detekt' in content
+            assert "command -v detekt" not in content
 
     def test_kotlin_test_script_requires_gradle_wrapper(self) -> None:
         """test.sh fails with instructions when ./gradlew is missing.
@@ -843,28 +842,6 @@ class TestScriptsGeneratorKotlinGeneration:
             assert "koverVerifyDebug" in content
             assert "koverXmlReportDebug" in content
             assert "app/build.gradle.kts" in content
-
-    def test_kotlin_security_script_uses_dependency_check(self) -> None:
-        """Test Kotlin security.sh runs OWASP dependency-check."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scripts = self._generate(tmpdir)
-
-            content = scripts["security.sh"].read_text()
-            assert "dependency-check" in content
-
-    def test_kotlin_security_script_warns_and_skips_when_tool_missing(self) -> None:
-        """security.sh degrades to a warning when dependency-check is absent.
-
-        Mirrors the Swift Periphery precedent: a fresh clone must pass
-        check-all.sh out of the box, with a documented tighten-me path.
-        """
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scripts = self._generate(tmpdir)
-
-            content = scripts["security.sh"].read_text()
-            assert "command -v dependency-check" in content
-            assert "brew install dependency-check" in content
-            assert "Tighten" in content
 
     def test_kotlin_check_all_runs_full_toolchain(self) -> None:
         """check-all.sh runs format, lint, tests (with coverage), security."""
@@ -1061,7 +1038,7 @@ class TestScriptsGeneratorCppGeneration:
             assert "ctest --test-dir build" in content
 
     def test_cpp_test_script_enforces_90_percent_coverage(self) -> None:
-        """Coverage mode rebuilds instrumented and gates at 90% via lcov.
+        """Coverage mode rebuilds instrumented and gates at 90% via gcovr.
 
         THRESHOLD=90 in test.sh is the single place the bound lives; the
         ENABLE_COVERAGE instrumentation option it toggles is defined in
@@ -1073,15 +1050,15 @@ class TestScriptsGeneratorCppGeneration:
             content = scripts["test.sh"].read_text()
             assert "THRESHOLD=90" in content
             assert "-DENABLE_COVERAGE=ON" in content
-            assert "lcov --capture" in content
+            assert '--fail-under-line "$THRESHOLD"' in content
 
     def test_cpp_test_script_excludes_third_party_from_coverage(self) -> None:
-        """The lcov data is narrowed to first-party src/ and inc/ sources."""
+        """Only first-party src/ and inc/ sources count."""
         with tempfile.TemporaryDirectory() as tmpdir:
             scripts = self._generate(tmpdir)
 
             content = scripts["test.sh"].read_text()
-            assert 'lcov --extract build/coverage.info "*/src/*" "*/inc/*"' in content
+            assert "--filter src/ --filter inc/" in content
 
     def test_cpp_test_script_documents_main_cpp_coverage_limit(self) -> None:
         """test.sh discloses that the Tizen entry point is not measured.
@@ -1104,21 +1081,6 @@ class TestScriptsGeneratorCppGeneration:
 
             content = scripts["security.sh"].read_text()
             assert "flawfinder --error-level=4" in content
-
-    def test_cpp_security_script_warns_and_skips_when_tool_missing(self) -> None:
-        """security.sh degrades to a warning when flawfinder is absent.
-
-        Mirrors the Swift Periphery / Kotlin dependency-check precedent:
-        a fresh clone must pass check-all.sh out of the box, with a
-        documented tighten-me path.
-        """
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scripts = self._generate(tmpdir)
-
-            content = scripts["security.sh"].read_text()
-            assert "command -v flawfinder" in content
-            assert "pip install flawfinder" in content
-            assert "Tighten" in content
 
     def test_cpp_security_script_documents_division_of_labor(self) -> None:
         """security.sh discloses where the other security passes live.
@@ -1267,24 +1229,15 @@ class TestScriptsGeneratorJavaGeneration:
                 )
                 assert result.returncode == 0, f"{name}: {result.stderr}"
 
-    def test_java_format_script_uses_google_java_format(self) -> None:
-        """format.sh formats in place and verifies with --dry-run."""
+    def test_java_format_script_runs_the_pom_pinned_formatter(self) -> None:
+        """Maven fetches google-java-format, so there is nothing to install."""
         with tempfile.TemporaryDirectory() as tmpdir:
             scripts = self._generate(tmpdir)
 
             content = scripts["format.sh"].read_text()
-            assert "google-java-format" in content
-            assert "--replace" in content
-            assert "--dry-run --set-exit-if-changed" in content
-
-    def test_java_format_script_requires_the_formatter(self) -> None:
-        """format.sh fails with install instructions when the tool is absent."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scripts = self._generate(tmpdir)
-
-            content = scripts["format.sh"].read_text()
-            assert "command -v google-java-format" in content
-            assert "brew install google-java-format" in content
+            assert "mvn -q spotless:check" in content
+            assert "mvn -q spotless:apply" in content
+            assert "command -v google-java-format" not in content
 
     def test_java_lint_script_runs_pom_backed_goals(self) -> None:
         """lint.sh runs Checkstyle and PMD via the Maven goals the pom pins."""
@@ -1381,22 +1334,6 @@ class TestScriptsGeneratorJavaGeneration:
 
             content = scripts["security.sh"].read_text()
             assert "mvn -q compile spotbugs:check" in content
-
-    def test_java_security_script_gates_dependency_check_on_nvd_key(self) -> None:
-        """dependency-check runs only when an NVD API key is configured.
-
-        The pom pins org.owasp:dependency-check-maven, so there is no
-        binary to install — but without an NVD API key the NVD download
-        is throttled to impracticality, so the pragmatic warn-first
-        default skips the scan with a documented tighten-me path.
-        """
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scripts = self._generate(tmpdir)
-
-            content = scripts["security.sh"].read_text()
-            assert "NVD_API_KEY" in content
-            assert "dependency-check:check" in content
-            assert "Tighten" in content
 
     def test_java_security_script_documents_division_of_labor(self) -> None:
         """security.sh discloses where the other security passes live."""
@@ -1628,21 +1565,6 @@ class TestScriptsGeneratorCsharpGeneration:
             content = scripts["security.sh"].read_text()
             assert "dotnet list package --vulnerable" in content
             assert "has the following vulnerable packages" in content
-
-    def test_csharp_security_script_warns_when_offline(self) -> None:
-        """The vulnerability scan needs the network; offline warns, not fails.
-
-        The listing queries the NuGet vulnerability database (and needs
-        a restore), so the pragmatic warn-first default skips with a
-        documented tighten-me path instead of failing a fresh offline
-        clone — the NVD_API_KEY precedent.
-        """
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scripts = self._generate(tmpdir)
-
-            content = scripts["security.sh"].read_text()
-            assert "network" in content
-            assert "Tighten" in content
 
     def test_csharp_security_script_documents_division_of_labor(self) -> None:
         """security.sh discloses where the other security passes live."""

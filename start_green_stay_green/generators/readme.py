@@ -19,10 +19,14 @@ from start_green_stay_green.utils.cpp import CMAKE_MINIMUM_VERSION
 from start_green_stay_green.utils.cpp import CPP_STANDARD
 from start_green_stay_green.utils.cpp import cpp_identifier
 from start_green_stay_green.utils.cpp import tizen_app_id
+from start_green_stay_green.utils.csharp import DOTNET_VERSION
 from start_green_stay_green.utils.java import ANDROIDX_WEAR_VERSION
+from start_green_stay_green.utils.java import JAVA_BUILD_JDK
 from start_green_stay_green.utils.java import JAVA_RELEASE
 from start_green_stay_green.utils.java import android_package
 from start_green_stay_green.utils.java import android_package_path
+from start_green_stay_green.utils.kotlin import GRADLE_WRAPPER_VERSION
+from start_green_stay_green.utils.kotlin import KOTLIN_BUILD_JDK
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
 from start_green_stay_green.utils.swift import swift_module_name
@@ -223,7 +227,7 @@ git clone <repository-url>
 cd {self.config.project_name}
 
 # Install dependencies
-pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt -r requirements-dev.txt
 
 # Install pre-commit hooks
 pre-commit install
@@ -797,7 +801,7 @@ Generated with [Start Green Stay Green](https://github.com/Geoffe-Ga/start_green
         """Generate Java README.md content.
 
         Only artifacts the scaffold actually generates carry a checkmark.
-        With the #367 quality toolchain (google-java-format, Maven-goal
+        With the #367 quality toolchain (Spotless, Maven-goal
         pre-commit hooks, quality scripts, the JaCoCo coverage gate, the
         pmd-ruleset.xml complexity companion, and the ArchUnit
         architecture test) joining the #366 foundation and its CI
@@ -835,8 +839,7 @@ The following are generated today:
   testable without the Android SDK
 - ✅ Maven build (`pom.xml`, Java {JAVA_RELEASE}) for the pure logic:
   JUnit 4 tests via Surefire, JaCoCo coverage gate (≥90% line), and the
-  Checkstyle/PMD/SpotBugs/dependency-check plugins every quality gate
-  invokes
+  Spotless/Checkstyle/PMD/SpotBugs plugins every quality gate invokes
 - ✅ JUnit 4 unit-test scaffold
   (`src/test/java/{package_path}/GreetingTest.java`)
 - ✅ Code quality tools (google-java-format + Checkstyle + PMD, with
@@ -845,11 +848,11 @@ The following are generated today:
   gitleaks + detect-secrets)
 - ✅ Quality scripts (`./scripts/check-all.sh` with the ≥90% JaCoCo
   coverage gate)
-- ✅ Security scanning (SpotBugs + OWASP dependency-check via
-  `./scripts/security.sh`)
+- ✅ Security scanning (SpotBugs, plus a dependency CVE scan with
+  osv-scanner, via `./scripts/security.sh`)
 - ✅ Architecture enforcement (ArchUnit test, `plans/architecture/`)
-- ✅ CI/CD pipeline (`.github/workflows/ci.yml` — JDK 17/21 matrix
-  running the same `mvn` quality goals as the local build)
+- ✅ CI/CD pipeline (`.github/workflows/ci.yml` — runs
+  `./scripts/check-all.sh` on JDK 21 and 25, and every pre-commit hook)
 - ✅ This README
 
 ## The two builds (read this first)
@@ -876,11 +879,13 @@ This project deliberately splits into two builds:
 git clone <repository-url>
 cd {self.config.project_name}
 
-# Build the pure logic and run its tests (needs JDK {JAVA_RELEASE}+ and Maven)
+# Build the pure logic and run its tests (needs JDK {JAVA_BUILD_JDK}+ and Maven;
+# the formatter and linters are Maven plugins, so there is nothing to install)
 mvn test
 
-# Install the formatter (the linters are Maven plugins — no installs)
-brew install google-java-format
+# Install the dependency CVE scanner that ./scripts/security.sh runs
+# (other systems: https://google.github.io/osv-scanner/installation/)
+brew install osv-scanner
 
 # Install the pre-commit hooks
 pre-commit install
@@ -914,8 +919,8 @@ Hello from {self.config.project_name}!
 # scripts, the pre-commit hooks, and CI run (pom.xml is the single
 # source of tool versions and thresholds):
 mvn test                          # JUnit 4 via Surefire
-mvn clean test jacoco:report      # tests + coverage report
-mvn jacoco:check                  # enforce the >=90% line bound
+mvn clean verify                  # tests, coverage report, >=90% line bound
+mvn spotless:check                # formatting (spotless:apply fixes it)
 mvn checkstyle:check              # Checkstyle (google_checks)
 mvn pmd:check                     # PMD + pmd-ruleset.xml CCN <=10 gate
 mvn compile spotbugs:check        # SpotBugs (needs compiled classes)
@@ -929,8 +934,9 @@ mvn compile spotbugs:check        # SpotBugs (needs compiled classes)
 This scaffold currently includes:
 
 - **JUnit 4**: Unit-test framework (run by Maven Surefire)
-- **google-java-format**: Formatting (`./scripts/format.sh`; Google
-  style, no config file by design)
+- **google-java-format**: Formatting, run by the Spotless Maven plugin
+  (`./scripts/format.sh` checks, `--fix` writes; Google style, no
+  config file by design)
 - **Checkstyle**: Code style checker (google_checks, `./scripts/lint.sh`)
 - **PMD**: Source analysis + cyclomatic complexity ≤10
   (`pmd-ruleset.xml` is the single home of the bound)
@@ -940,14 +946,14 @@ This scaffold currently includes:
   SDK, sits outside the Maven build, and is honestly outside the
   coverage denominator too)
 - **SpotBugs**: Static bytecode analysis (`./scripts/security.sh`)
-- **OWASP dependency-check**: Dependency CVE scan
-  (`./scripts/security.sh`; needs an NVD API key — the script explains)
+- **osv-scanner**: Dependency CVE scan over the packages Maven resolves
+  (`./scripts/security.sh`; needs network access but no API key)
 - **Pre-commit hooks**: google-java-format, Checkstyle/PMD/SpotBugs as
   Maven goals, gitleaks, detect-secrets
 - **Architecture rules**: ArchUnit test (`plans/architecture/`; copy
   into `src/test/java/` to enforce — the README there explains)
 - **CI pipeline**: GitHub Actions (`.github/workflows/ci.yml`) running
-  the same `mvn` goals on a JDK 17/21 matrix
+  `./scripts/check-all.sh` on JDK 21 and 25, plus every pre-commit hook
 
 ### Project Structure
 
@@ -972,7 +978,7 @@ This scaffold currently includes:
 │       └── res/layout/
 │           └── activity_main.xml    # androidx.wear.widget layout
 └── .github/workflows/
-    └── ci.yml                       # JDK 17/21 quality matrix
+    └── ci.yml                       # check-all.sh + pre-commit
 ```
 
 ### Testing
@@ -984,7 +990,7 @@ mvn test
 # Run a specific test class
 mvn test -Dtest=GreetingTest
 
-# View the coverage report after `mvn clean test jacoco:report`
+# View the coverage report after `mvn clean verify`
 open target/site/jacoco/index.html
 ```
 
@@ -996,7 +1002,7 @@ This scaffold is a MAXIMUM QUALITY Java project. Today it provides:
   (`maven.compiler.release`)
 - **JUnit 4 test scaffold**: ready for you to add tests
 - **Coverage gate**: `./scripts/test.sh --coverage` enforces ≥90% line
-  coverage via JaCoCo (`mvn jacoco:check`; the bound lives in `pom.xml`)
+  coverage via JaCoCo (`mvn verify`; the bound lives in `pom.xml`)
 - **Complexity gate**: PMD fails on cyclomatic complexity >10
   (`pmd-ruleset.xml`)
 - **Formatting & static analysis**: google-java-format, Checkstyle,
@@ -1004,7 +1010,7 @@ This scaffold is a MAXIMUM QUALITY Java project. Today it provides:
 - **Architecture enforcement**: ArchUnit layer rules
   (`plans/architecture/`)
 - **CI enforcement**: every gate above also runs in GitHub Actions on
-  every push and pull request, on JDK 17 and 21
+  every push and pull request, on JDK 21 and 25
 
 ## License
 
@@ -1057,7 +1063,8 @@ This project was generated with maximum quality standards from day one, includin
 - ✅ Code quality tools (Roslyn analyzers as errors, dotnet format,
   cyclomatic complexity ≤10 via the CA1502 rule)
 - ✅ Security scanning (SecurityCodeScan analyzer in every build +
-  `dotnet list package --vulnerable` in `scripts/security.sh`)
+  `dotnet list package --vulnerable --include-transitive` in
+  `scripts/security.sh`)
 - ✅ Pre-commit hooks (`.pre-commit-config.yaml`)
 - ✅ Quality scripts (`./scripts/check-all.sh` and friends)
 - ✅ Architecture enforcement (NetArchTest template in
@@ -1072,7 +1079,7 @@ This project was generated with maximum quality standards from day one, includin
 git clone <repository-url>
 cd {project}
 
-# Restore dependencies
+# Restore dependencies (needs the .NET {DOTNET_VERSION} SDK, see global.json)
 dotnet restore
 
 # Install pre-commit hooks
@@ -1137,8 +1144,7 @@ This project includes:
 - **dotnet format**: Code formatter (reads `.editorconfig`)
 - **NetArchTest**: Architecture rules as an xUnit test (see below)
 - **NuGet**: Package management; `scripts/security.sh` scans for
-  vulnerable packages (needs network access — it warns and skips
-  offline)
+  vulnerable packages (needs network access, and fails without it)
 
 ### Architecture Enforcement
 
@@ -1169,6 +1175,7 @@ documented enforcement limits.
 ├── .claude/              # AI subagents and skills
 ├── .editorconfig         # Roslyn analyzer severities (enables CA1502)
 ├── CodeMetricsConfig.txt # CA1502 complexity threshold (≤10)
+├── global.json           # .NET SDK version, for CI and for you
 └── {project}.csproj  # Project file (coverage gate + analyzer policy)
 ```
 
@@ -1572,8 +1579,8 @@ Generated with [Start Green Stay Green](https://github.com/Geoffe-Ga/start_green
         quality scripts, Kover coverage gate, Konsist architecture test)
         and the #358 CI pipeline both generated, every roadmap item is
         real and the 'Planned / coming soon' section is gone (#360). The
-        Gradle wrapper remains a documented install step — binary
-        artifacts are never scaffolded.
+        Gradle wrapper is a documented optional step: binary artifacts
+        are never scaffolded, and the scripts work without it.
 
         Returns:
             Content for README.md
@@ -1599,15 +1606,16 @@ Wear OS 3) project. The following are generated today:
   gradle.properties, app/build.gradle.kts)
 - ✅ AndroidManifest.xml with the `wear` device profile (watch hardware
   feature + standalone app metadata)
-- ✅ JUnit unit-test scaffold (app/src/test)
+- ✅ JUnit unit-test scaffold (app/src/test), with a Robolectric test
+  that starts the app on a simulated round watch
 - ✅ Code quality tools (ktlint + detekt, configured in detekt.yml)
 - ✅ Pre-commit hooks (format, static analysis, secret scanning via gitleaks)
 - ✅ Quality scripts (./scripts/check-all.sh with a 90%+ Kover coverage gate)
-- ✅ Security scanning (OWASP dependency-check via ./scripts/security.sh)
+- ✅ Security scanning (dependency CVEs, osv-scanner via ./scripts/security.sh)
 - ✅ Architecture enforcement (Konsist test, plans/architecture/)
-- ✅ CI/CD pipeline (.github/workflows/ci.yml — ubuntu runners, quality
-  job with the Kover coverage gate, JDK 17 and 21 test matrix, Wear OS
-  APK build)
+- ✅ CI/CD pipeline (.github/workflows/ci.yml — runs
+  ./scripts/check-all.sh, debug APK build included, and every
+  pre-commit hook)
 - ✅ This README
 
 ## Installation
@@ -1617,13 +1625,15 @@ Wear OS 3) project. The following are generated today:
 git clone <repository-url>
 cd {self.config.project_name}
 
-# The Gradle wrapper (gradlew + its jar) is NOT generated — binary
-# artifacts are never scaffolded. Create it once with a local Gradle
-# install:
-gradle wrapper
+# You need JDK {KOTLIN_BUILD_JDK}, the Android SDK (ANDROID_HOME) and Gradle.
+# Gradle downloads ktlint and detekt itself. osv-scanner is the dependency
+# CVE scanner that ./scripts/security.sh runs.
+brew install gradle osv-scanner
 
-# Install the quality toolchain (Homebrew)
-brew install ktlint detekt
+# Optional: the Gradle wrapper (gradlew + its jar) is NOT generated,
+# because binary artifacts are never scaffolded. Once you create it, the
+# scripts and hooks use it instead of the installed Gradle:
+gradle wrapper --gradle-version {GRADLE_WRAPPER_VERSION}
 
 # Install the pre-commit hooks
 pre-commit install
@@ -1634,7 +1644,7 @@ pre-commit install
 Build the Wear OS Hello World app:
 
 ```bash
-./gradlew build
+gradle assembleDebug
 ```
 
 Run it on a Wear OS emulator or a paired watch via Android Studio
@@ -1651,10 +1661,10 @@ Hello from {self.config.project_name}!
 
 ```bash
 # Build the app
-./gradlew build
+gradle assembleDebug
 
 # Run the JVM unit tests
-./gradlew test
+gradle testDebugUnitTest
 
 # Run every quality gate (format, lint, tests + coverage, security)
 ./scripts/check-all.sh
@@ -1662,8 +1672,7 @@ Hello from {self.config.project_name}!
 
 > **Note:** CI runs these same gates on every push and pull request via
 > the generated GitHub Actions pipeline (see *Quality Tools* below). CI
-> provisions its own pinned Gradle, so it stays green even before you
-> commit a wrapper.
+> installs Gradle {GRADLE_WRAPPER_VERSION} itself, so it needs no wrapper.
 
 ### Quality Tools
 
@@ -1674,12 +1683,12 @@ This scaffold currently includes:
 - **ktlint**: Formatting and code-style linting (./scripts/format.sh)
 - **detekt**: Static analysis with cyclomatic complexity ≤10 (detekt.yml)
 - **Kover**: Coverage gate ≥90% on the debug variant (app/build.gradle.kts)
-- **OWASP dependency-check**: Dependency CVE scan (./scripts/security.sh)
+- **osv-scanner**: Dependency CVE scan (./scripts/security.sh; no API key)
 - **Pre-commit hooks**: ktlint, detekt, gitleaks, detect-secrets
 - **Architecture rules**: Konsist test (plans/architecture/)
-- **CI pipeline**: GitHub Actions (.github/workflows/ci.yml) on ubuntu
-  runners — quality job (ktlint, detekt, gitleaks, Kover gate), unit
-  tests on JDK 17 and 21, Wear OS debug-APK build
+- **CI pipeline**: GitHub Actions (.github/workflows/ci.yml) running
+  ./scripts/check-all.sh and every pre-commit hook on ubuntu with
+  JDK {KOTLIN_BUILD_JDK}
 
 ### Project Structure
 
@@ -1694,20 +1703,22 @@ This scaffold currently includes:
         ├── main/
         │   ├── AndroidManifest.xml          # wear device profile
         │   └── kotlin/{package_path}/
+        │       ├── Greeting.kt              # Pure logic: greeting()
         │       └── MainActivity.kt          # Compose for Wear OS UI
         └── test/
             └── kotlin/{package_path}/
-                └── GreetingTest.kt          # JUnit scaffold
+                ├── GreetingTest.kt          # JUnit scaffold
+                └── MainActivityTest.kt      # Compose UI test (Robolectric)
 ```
 
 ### Testing
 
 ```bash
 # Run all unit tests
-./gradlew test
+gradle testDebugUnitTest
 
 # Run a specific test class
-./gradlew test --tests "{namespace}.GreetingTest"
+gradle testDebugUnitTest --tests "{namespace}.GreetingTest"
 ```
 
 ### Code Quality
@@ -1748,7 +1759,7 @@ Generated with [Start Green Stay Green](https://github.com/Geoffe-Ga/start_green
 
         Only artifacts the scaffold actually generates carry a checkmark.
         With the #362 quality toolchain (clang-format/clang-tidy/cppcheck,
-        pre-commit hooks, quality scripts with the lcov coverage gate,
+        pre-commit hooks, quality scripts with the gcovr coverage gate,
         lizard complexity, flawfinder, include-boundary architecture
         checker) and the #363 CI pipeline both generated, every roadmap
         item is real and the 'Planned / coming soon' section is gone
@@ -1787,13 +1798,13 @@ This C/C++ scaffold is the foundation of a quality-controlled Tizen native
 - ✅ Code quality tools (clang-format + clang-tidy + cppcheck, configured
   in `.clang-format` / `.clang-tidy`)
 - ✅ Pre-commit hooks (format, static analysis, secret scanning via gitleaks)
-- ✅ Quality scripts (`./scripts/check-all.sh` with a 90%+ lcov coverage gate)
+- ✅ Quality scripts (`./scripts/check-all.sh` with a 90%+ gcovr coverage gate)
 - ✅ Complexity gate (lizard, cyclomatic complexity ≤10 in `./scripts/lint.sh`)
-- ✅ Security scanning (flawfinder via `./scripts/security.sh`)
+- ✅ Security scanning (flawfinder, plus a dependency CVE scan with
+  osv-scanner, via `./scripts/security.sh`)
 - ✅ Architecture enforcement (include-boundary checker, `plans/architecture/`)
-- ✅ CI/CD pipeline (`.github/workflows/ci.yml` — ubuntu runners, quality
-  job running the generated scripts with the lcov coverage gate, and a
-  build-and-test matrix on both gcc and clang)
+- ✅ CI/CD pipeline (`.github/workflows/ci.yml` — runs
+  `./scripts/check-all.sh` and every pre-commit hook)
 - ✅ This README
 
 ## The two builds (read this first)
@@ -1821,15 +1832,20 @@ This project deliberately splits into two builds:
 git clone <repository-url>
 cd {self.config.project_name}
 
-# Install the Conan-managed test dependency (Catch2)
-conan install . --output-folder=build --build=missing
-
 # Install the quality toolchain
 # macOS (clang-tidy ships in the keg-only llvm formula; add its bin to PATH)
-brew install clang-format llvm cppcheck lcov
-# Debian/Ubuntu:
-# apt-get install clang-format clang-tidy cppcheck lcov
-pip install lizard flawfinder
+brew install cmake llvm cppcheck osv-scanner pipx
+# Debian/Ubuntu (osv-scanner: https://google.github.io/osv-scanner/installation/):
+# apt-get install cmake clang-tidy cppcheck pipx
+pipx install clang-format==18.1.8
+pipx install conan==2.29.0
+pipx install flawfinder==2.0.20
+pipx install gcovr==8.9
+pipx install lizard==1.23.0
+
+# Install the Conan-managed test dependency (Catch2)
+conan profile detect --exist-ok
+conan install . --output-folder=build --build=missing
 
 # Install the pre-commit hooks
 pre-commit install
@@ -1884,16 +1900,16 @@ This scaffold currently includes:
 - **clang-tidy + cppcheck**: Static analysis incl. clang-analyzer security
   checks (`.clang-tidy`, `./scripts/lint.sh`)
 - **lizard**: Cyclomatic complexity ≤10 gate (`./scripts/lint.sh`)
-- **gcov/lcov**: Coverage gate ≥90% (`./scripts/test.sh --coverage`;
+- **gcov/gcovr**: Coverage gate ≥90% (`./scripts/test.sh --coverage`;
   instrumentation via the `ENABLE_COVERAGE` CMake option)
 - **flawfinder**: CWE-mapped dangerous-API scan (`./scripts/security.sh`)
+- **osv-scanner**: Dependency CVE scan over the packages Conan resolves
+  (`./scripts/security.sh`; needs network access but no API key)
 - **Pre-commit hooks**: clang-format, clang-tidy, cppcheck, gitleaks,
   detect-secrets
 - **Architecture rules**: include-boundary checker (`plans/architecture/`)
-- **CI pipeline**: GitHub Actions (`.github/workflows/ci.yml`) on ubuntu
-  runners — quality job (clang-format, clang-tidy + cppcheck + lizard,
-  gitleaks, lcov coverage gate, flawfinder via the generated scripts),
-  plus a build-and-test job on both gcc and clang
+- **CI pipeline**: GitHub Actions (`.github/workflows/ci.yml`) running
+  `./scripts/check-all.sh` and every pre-commit hook on ubuntu with gcc
 
 ### Project Structure
 
@@ -1931,14 +1947,14 @@ This scaffold is a MAXIMUM QUALITY C/C++ project. Today it provides:
 `CMAKE_CXX_STANDARD_REQUIRED ON`, extensions off
 - **Catch2 test scaffold**: ready for you to add tests
 - **Coverage gate**: `./scripts/test.sh --coverage` enforces ≥90% line
-  coverage via gcov/lcov (only the host-built pure-logic sources count;
+  coverage via gcov/gcovr (only the host-built pure-logic sources count;
   `src/main.cpp` needs the Tizen SDK and sits outside the host build,
   so it is honestly outside the coverage denominator too)
 - **Complexity gate**: lizard fails on cyclomatic complexity >10
 - **Formatting & static analysis**: clang-format, clang-tidy, and
   cppcheck, locally and in pre-commit
 - **CI enforcement**: every gate above also runs in GitHub Actions on
-  every push and pull request, on both gcc and clang
+  every push and pull request
 
 ## License
 

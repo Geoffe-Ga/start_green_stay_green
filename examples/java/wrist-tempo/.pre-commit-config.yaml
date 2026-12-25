@@ -30,11 +30,12 @@ repos:
 - repo: local
   hooks:
   - id: google-java-format
-    name: google-java-format
-    entry: google-java-format --dry-run --set-exit-if-changed
+    name: google-java-format (mvn)
+    entry: mvn -q spotless:check
     language: system
     types:
     - java
+    pass_filenames: false
   - id: checkstyle
     name: Checkstyle (mvn)
     entry: mvn -q checkstyle:check

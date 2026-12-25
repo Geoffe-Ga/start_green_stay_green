@@ -1,5 +1,7 @@
 """Unit tests for Pre-commit Generator."""
 
+from pathlib import Path
+import re
 from typing import Any
 from unittest.mock import Mock
 
@@ -9,6 +11,8 @@ import yaml
 from start_green_stay_green.generators.precommit import GenerationConfig
 from start_green_stay_green.generators.precommit import LANGUAGE_CONFIGS
 from start_green_stay_green.generators.precommit import PreCommitGenerator
+from start_green_stay_green.generators.scripts import ScriptConfig
+from start_green_stay_green.generators.scripts import ScriptsGenerator
 from start_green_stay_green.utils.go import GOLANGCI_LINT_VERSION
 
 
@@ -273,7 +277,7 @@ class TestGenerateWithPython:
             "{package_name}/"
         )
 
-    def test_generate_python_mypy_has_no_additional_dependencies(
+    def test_generate_python_mypy_does_not_use_types_all(
         self, mock_orchestrator: Mock
     ) -> None:
         """Generated mypy hook must not reference the broken types-all package."""
@@ -286,7 +290,7 @@ class TestGenerateWithPython:
         result = generator.generate(config)
         repos = result["repos"]
         mypy_repo = next(r for r in repos if "mirrors-mypy" in r.get("repo", ""))
-        assert "additional_dependencies" not in mypy_repo["hooks"][0]
+        assert "types-all" not in mypy_repo["hooks"][0]["additional_dependencies"]
 
     def test_generate_python_has_default_language_version(
         self, mock_orchestrator: Mock
@@ -634,33 +638,24 @@ class TestGenerateWithKotlin:
         hook_ids = [hook.get("id", "") for hook in local_repo.get("hooks", [])]
         assert "detekt" in hook_ids
 
-    def test_kotlin_ktlint_hook_formats_in_place(self, mock_orchestrator: Mock) -> None:
-        """The ktlint hook runs --format so fixable violations are fixed."""
-        generator = PreCommitGenerator(mock_orchestrator)
-        repos = self._parsed_repos(generator)
-        local_repo = next(repo for repo in repos if repo.get("repo") == "local")
-        ktlint = next(
-            hook for hook in local_repo["hooks"] if hook.get("id") == "ktlint"
-        )
-        assert "--format" in ktlint["entry"]
-
-    def test_kotlin_detekt_hook_shares_companion_config(
-        self, mock_orchestrator: Mock
+    @pytest.mark.parametrize(
+        ("hook_id", "task"), [("ktlint", "ktlintCheck"), ("detekt", "detekt")]
+    )
+    def test_kotlin_hooks_run_the_same_gradle_tasks_as_the_scripts(
+        self, mock_orchestrator: Mock, hook_id: str, task: str
     ) -> None:
-        """The detekt hook reads the same detekt.yml that lint.sh uses.
+        """One Gradle task per check, so hook and script cannot differ.
 
-        The companion config (complexity <=10 gate, potential-bugs rules)
-        is written by the scripts generator; the hook must build upon the
-        default config so only the overrides live in detekt.yml.
+        The tasks pin ktlint and detekt in build.gradle.kts. Like the
+        scripts, the hooks use the wrapper when the project has one.
         """
         generator = PreCommitGenerator(mock_orchestrator)
         repos = self._parsed_repos(generator)
         local_repo = next(repo for repo in repos if repo.get("repo") == "local")
-        detekt = next(
-            hook for hook in local_repo["hooks"] if hook.get("id") == "detekt"
-        )
-        assert "--config detekt.yml" in detekt["entry"]
-        assert "--build-upon-default-config" in detekt["entry"]
+        hook = next(hook for hook in local_repo["hooks"] if hook.get("id") == hook_id)
+        assert f"./gradlew -q {task}" in hook["entry"]
+        assert f"gradle -q {task}" in hook["entry"]
+        assert hook["pass_filenames"] is False
 
     def test_kotlin_local_hooks_use_system_language(
         self, mock_orchestrator: Mock
@@ -743,6 +738,41 @@ class TestGenerateWithCpp:
         repos = self._parsed_repos(generator)
         assert isinstance(repos, list)
         assert repos
+
+    def _local_hook(self, orchestrator: Mock, hook_id: str) -> dict[str, Any]:
+        """Return one hook of the cpp config's local repo."""
+        repos = self._parsed_repos(PreCommitGenerator(orchestrator))
+        (hook,) = (
+            hook
+            for repo in repos
+            if repo["repo"] == "local"
+            for hook in repo["hooks"]
+            if hook["id"] == hook_id
+        )
+        return dict(hook)
+
+    def test_cpp_clang_tidy_skips_only_the_tizen_entry_point(
+        self, mock_orchestrator: Mock
+    ) -> None:
+        """src/main.cpp has no compile command: it needs the Tizen SDK."""
+        exclude = re.compile(
+            self._local_hook(mock_orchestrator, "clang-tidy")["exclude"]
+        )
+        assert exclude.search("src/main.cpp")
+        for checked in ("src/greeting.cpp", "tests/test_greeting.cpp", "src/main.cppx"):
+            assert not exclude.search(checked), checked
+
+    def test_cpp_cppcheck_hook_runs_the_lint_script_command(
+        self, mock_orchestrator: Mock, tmp_path: Path
+    ) -> None:
+        """Handed headers one by one, cppcheck would parse them as C."""
+        hook = self._local_hook(mock_orchestrator, "cppcheck")
+        assert hook["pass_filenames"] is False
+        config = ScriptConfig(language="cpp", package_name="demo")
+        scripts = ScriptsGenerator(tmp_path, config, project_root=tmp_path).generate()
+        lint = " ".join(scripts["lint.sh"].read_text().replace("\\\n", " ").split())
+        assert hook["entry"] in lint
+        assert hook["entry"].endswith("-I inc src tests")
 
     def test_generate_cpp_includes_clang_format_mirror(
         self, mock_orchestrator: Mock
@@ -938,27 +968,21 @@ class TestGenerateWithJava:
         hook_ids = [hook.get("id", "") for hook in local_repo.get("hooks", [])]
         assert "google-java-format" in hook_ids
 
-    def test_java_google_java_format_hook_fails_on_unformatted(
+    def test_java_formatter_hook_is_the_same_command_as_format_sh(
         self, mock_orchestrator: Mock
     ) -> None:
-        """The formatter hook is check-mode and fails on unformatted files.
+        """The hook checks with Spotless, whose version the pom pins.
 
-        ``--replace`` exits 0 whether or not it changed anything, so it
-        can never fail a commit; the hook must use
-        ``--dry-run --set-exit-if-changed`` (scripts/format.sh keeps the
-        fixing path).
+        ``spotless:apply`` exits 0 whether or not it changed anything,
+        so it could never fail a commit (scripts/format.sh --fix keeps
+        the fixing path).
         """
         generator = PreCommitGenerator(mock_orchestrator)
         repos = self._parsed_repos(generator)
         local_repo = next(repo for repo in repos if repo.get("repo") == "local")
-        formatter = next(
-            hook
-            for hook in local_repo["hooks"]
-            if hook.get("id") == "google-java-format"
-        )
-        assert "--dry-run --set-exit-if-changed" in formatter["entry"]
-        assert "--replace" not in formatter["entry"]
-        assert formatter["types"] == ["java"]
+        entries = [hook["entry"] for hook in local_repo["hooks"]]
+        assert "mvn -q spotless:check" in entries
+        assert not any("spotless:apply" in entry for entry in entries)
 
     @pytest.mark.parametrize("hook_id", ["checkstyle", "pmd", "spotbugs"])
     def test_generate_java_includes_maven_goal_linters(
@@ -2025,7 +2049,7 @@ class TestMutationKillers:
     def test_python_ruff_rev_exact(self) -> None:
         """Test Python ruff rev is exact."""
         repo = LANGUAGE_CONFIGS["python"]["hooks"][1]
-        assert repo["rev"] == "v0.2.0"
+        assert repo["rev"] == "v0.17.8"
 
     def test_python_black_repo_url_exact(self) -> None:
         """Test Python black repo URL is exact."""
@@ -2035,7 +2059,7 @@ class TestMutationKillers:
     def test_python_black_rev_exact(self) -> None:
         """Test Python black rev is exact."""
         repo = LANGUAGE_CONFIGS["python"]["hooks"][2]
-        assert repo["rev"] == "24.1.0"
+        assert repo["rev"] == "26.12.0"
 
     def test_python_isort_repo_url_exact(self) -> None:
         """Test Python isort repo URL is exact."""
@@ -2045,7 +2069,7 @@ class TestMutationKillers:
     def test_python_isort_rev_exact(self) -> None:
         """Test Python isort rev is exact."""
         repo = LANGUAGE_CONFIGS["python"]["hooks"][3]
-        assert repo["rev"] == "5.13.0"
+        assert repo["rev"] == "9.0.2"
 
     def test_python_mypy_repo_url_exact(self) -> None:
         """Test Python mypy repo URL is exact."""
@@ -2055,7 +2079,7 @@ class TestMutationKillers:
     def test_python_mypy_rev_exact(self) -> None:
         """Test Python mypy rev is exact."""
         repo = LANGUAGE_CONFIGS["python"]["hooks"][4]
-        assert repo["rev"] == "v1.8.0"
+        assert repo["rev"] == "v2.5.0"
 
     def test_python_bandit_repo_url_exact(self) -> None:
         """Test Python bandit repo URL is exact."""
@@ -2065,7 +2089,7 @@ class TestMutationKillers:
     def test_python_bandit_rev_exact(self) -> None:
         """Test Python bandit rev is exact."""
         repo = LANGUAGE_CONFIGS["python"]["hooks"][5]
-        assert repo["rev"] == "1.7.7"
+        assert repo["rev"] == "1.9.4"
 
     def test_python_pip_audit_repo_url_exact(self) -> None:
         """Test Python pip-audit repo URL is exact."""
@@ -2075,7 +2099,7 @@ class TestMutationKillers:
     def test_python_pip_audit_rev_exact(self) -> None:
         """Test Python pip-audit rev is exact."""
         repo = LANGUAGE_CONFIGS["python"]["hooks"][6]
-        assert repo["rev"] == "v2.7.3"
+        assert repo["rev"] == "v2.10.1"
 
     def test_python_conventional_commit_repo_url_exact(self) -> None:
         """Test Python conventional commit repo URL is exact."""
@@ -2095,7 +2119,7 @@ class TestMutationKillers:
     def test_python_shellcheck_rev_exact(self) -> None:
         """Test Python shellcheck rev is exact."""
         repo = LANGUAGE_CONFIGS["python"]["hooks"][8]
-        assert repo["rev"] == "v0.9.0.6"
+        assert repo["rev"] == "v0.12.0.1"
 
     def test_python_pyupgrade_repo_url_exact(self) -> None:
         """Test Python pyupgrade repo URL is exact."""
@@ -2145,7 +2169,7 @@ class TestMutationKillers:
     def test_python_vulture_rev_exact(self) -> None:
         """Test Python vulture rev is exact."""
         repo = LANGUAGE_CONFIGS["python"]["hooks"][13]
-        assert repo["rev"] == "v2.10"
+        assert repo["rev"] == "v2.16"
 
     def test_python_detect_secrets_repo_url_exact(self) -> None:
         """Test Python detect-secrets repo URL is exact."""
@@ -2273,10 +2297,11 @@ class TestMutationKillers:
         hooks = LANGUAGE_CONFIGS["python"]["hooks"][2]["hooks"]
         assert hooks[0]["id"] == "black"
 
-    def test_python_black_language_version_exact(self) -> None:
-        """Test black language_version is exact."""
-        hooks = LANGUAGE_CONFIGS["python"]["hooks"][2]["hooks"]
-        assert hooks[0]["language_version"] == "python3.11"
+    def test_python_hooks_run_on_any_supported_python(self) -> None:
+        """No hook demands one Python, so 3.13 alone is enough to commit."""
+        for repo in LANGUAGE_CONFIGS["python"]["hooks"]:
+            for hook in repo["hooks"]:
+                assert "language_version" not in hook
 
     def test_python_isort_hook_id_exact(self) -> None:
         """Test isort hook ID is exact."""
@@ -2288,10 +2313,10 @@ class TestMutationKillers:
         hooks = LANGUAGE_CONFIGS["python"]["hooks"][4]["hooks"]
         assert hooks[0]["id"] == "mypy"
 
-    def test_python_mypy_has_no_additional_dependencies(self) -> None:
-        """mypy must not pin the unresolvable ``types-all`` meta-package."""
+    def test_python_mypy_can_see_pytest_and_nothing_else(self) -> None:
+        """Tests import pytest; ``types-all`` can't be installed."""
         hooks = LANGUAGE_CONFIGS["python"]["hooks"][4]["hooks"]
-        assert "additional_dependencies" not in hooks[0]
+        assert hooks[0]["additional_dependencies"] == ["pytest>=7.4.0"]
 
     def test_python_mypy_args_exact(self) -> None:
         """Test mypy args are exact."""
@@ -2398,7 +2423,7 @@ class TestMutationKillers:
     def test_python_default_language_version_value_exact(self) -> None:
         """Test Python default_language_version value is exact."""
         config = LANGUAGE_CONFIGS["python"]["default_language_version"]
-        assert config["python"] == "python3.11"
+        assert config["python"] == "python3"
 
     # TypeScript Configuration - Exact Tests
     def test_typescript_pre_commit_hooks_repo_url_exact(self) -> None:

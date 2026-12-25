@@ -29,7 +29,7 @@ from start_green_stay_green.cli import app
 from start_green_stay_green.utils.java import android_package_path
 
 # Project name chosen to exercise the hyphen-to-underscore Android
-# package conversion (wear-timer -> com.example.wear_timer).
+# package conversion (wear-timer -> com.example.weartimer).
 _PROJECT_NAME = "wear-timer"
 _PACKAGE_PATH = android_package_path("wear_timer")
 
@@ -173,7 +173,7 @@ class TestKotlinInitQualityTooling:
         source = (
             kotlin_project / "plans" / "architecture" / "ArchitectureTest.kt"
         ).read_text()
-        assert '"com.example.wear_timer.domain.."' in source
+        assert '"com.example.weartimer.domain.."' in source
 
     def test_app_manifest_wires_kover_coverage_gate(self, kotlin_project: Path) -> None:
         """app/build.gradle.kts carries the 90% Kover verify bound."""
@@ -188,11 +188,11 @@ class TestKotlinInitCIWorkflow:
     def test_ci_workflow_parses_and_declares_kotlin_jobs(
         self, kotlin_project: Path
     ) -> None:
-        """ci.yml parses as YAML and carries the quality/test/wear jobs."""
+        """ci.yml parses as YAML and carries both jobs."""
         content = (kotlin_project / ".github" / "workflows" / "ci.yml").read_text()
         parsed = yaml.safe_load(content)
         assert parsed["name"] == "Kotlin Quality Checks"
-        assert set(parsed["jobs"]) == {"quality", "test", "wear"}
+        assert set(parsed["jobs"]) == {"quality", "pre-commit"}
 
     def test_ci_workflow_never_invokes_the_missing_wrapper(
         self, kotlin_project: Path
@@ -210,7 +210,7 @@ class TestKotlinInitCIWorkflow:
             for step in job["steps"]
         ]
         assert not any("gradlew" in cmd for cmd in run_commands)
-        assert "gradle/actions/setup-gradle" in content
+        assert "services.gradle.org/distributions" in content
 
 
 class TestKotlinInitManifests:
@@ -286,8 +286,9 @@ class TestKotlinInitSources:
             / "GreetingTest.kt"
         ).read_text()
         assert "import org.junit.Test" in source
-        assert f'greeting("{_PROJECT_NAME}")' in source
-        assert f'"Hello from {_PROJECT_NAME}!"' in source
+        assert f'val project = "{_PROJECT_NAME}"' in source
+        assert "greeting(project)" in source
+        assert '"Hello from " + project + "!"' in source
 
 
 class TestKotlinInitReadme:

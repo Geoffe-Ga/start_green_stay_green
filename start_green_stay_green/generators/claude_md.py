@@ -242,8 +242,10 @@ class ClaudeMdGenerator:
         """Build the token → replacement map for ``_render_baseline``."""
         scripts = project_config.get("scripts") or []
         skills = project_config.get("skills") or []
+        project_name = str(project_config.get("project_name", "your-project"))
         return {
-            "{{PROJECT_NAME}}": str(project_config.get("project_name", "your-project")),
+            "{{PROJECT_NAME}}": project_name,
+            "{{PACKAGE_NAME}}": project_name.replace("-", "_"),
             "{{LANGUAGE}}": str(project_config.get("language", "python")),
             "{{SCRIPTS}}": "\n".join(f"- {s}" for s in scripts),
             "{{SKILLS}}": "\n".join(f"- {s}" for s in skills),

@@ -8,76 +8,69 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
+# CI runs the same two commands a developer runs, ./scripts/check-all.sh
+# and pre-commit, so a tree that passes locally passes here. Change a
+# check in scripts/ or pom.xml, never in this file.
 jobs:
   quality:
-    name: Code Quality Checks
+    name: Quality (JDK ${{ matrix.java-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        java-version: ["17", "21"]
+        # Both current LTS lines. The bytecode target is separate and
+        # lives in pom.xml (maven.compiler.release).
+        java-version: ["21", "25"]
+    env:
+      OSV_SCANNER_VERSION: "2.7.1"
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK ${{ matrix.java-version }}
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: ${{ matrix.java-version }}
-          distribution: 'temurin'
-          cache: 'maven'
+          distribution: temurin
+          cache: maven
 
-      - name: Run Checkstyle
-        run: mvn checkstyle:check
+      - name: Install osv-scanner
+        run: |
+          base="https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}"
+          cd "$(mktemp -d)"
+          curl -fsSLO "$base/osv-scanner_linux_amd64"
+          curl -fsSLO "$base/osv-scanner_SHA256SUMS"
+          sha256sum --check --ignore-missing osv-scanner_SHA256SUMS
+          sudo install -m 0755 osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
 
-      - name: Run PMD
-        run: mvn pmd:check
+      - name: Run every quality check
+        run: ./scripts/check-all.sh
 
-      # SpotBugs reads bytecode, and `mvn spotbugs:check` silently
-      # passes when target/classes is empty — compile first so the scan
-      # actually analyzes the project (parity with the generated
-      # pre-commit hook and scripts/security.sh).
-      - name: Run SpotBugs
-        run: mvn compile spotbugs:check
-
-      - name: Run tests with JaCoCo coverage
-        run: mvn clean test jacoco:report
-
-      # The upload is best-effort: no CODECOV_TOKEN is provisioned in a
-      # fresh project, and tokenless uploads are rate-limited, so a
-      # failed upload must not fail CI. Java can afford this leniency
-      # because — unlike the other reference workflows, where the
-      # Codecov upload is the only coverage surface — the enforced
-      # >=90% gate is the local `mvn jacoco:check` step below, backed
-      # by the pom: Codecov here is informational, not load-bearing.
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v3
-        with:
-          file: ./target/site/jacoco/jacoco.xml
-          fail_ci_if_error: false
-
-      - name: Check coverage threshold
-        run: mvn jacoco:check
-
-  build:
-    name: Build and Package
+  pre-commit:
+    name: Pre-commit hooks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Set up JDK
-        uses: actions/setup-java@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
         with:
           java-version: "21"
-          distribution: 'temurin'
-          cache: 'maven'
+          distribution: temurin
+          cache: maven
 
-      # `verify` runs the full lifecycle through package, so a single
-      # invocation both builds and verifies; a separate package step
-      # would just build twice.
-      - name: Build and verify package
-        run: mvn clean verify -DskipTests
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Run pre-commit on every file
+        run: |
+          python -m pip install "pre-commit==4.7.0"
+          pre-commit run --all-files --show-diff-on-failure

@@ -192,16 +192,16 @@ class TestCppInitQualityTooling:
     ) -> None:
         """ci.yml (#363) parses and gates via the generated scripts.
 
-        CI ⇄ local parity: the workflow runs scripts/test.sh --coverage
-        (the single home of the >=90% bound) instead of reimplementing
-        the gate in YAML. Workflow internals are covered in depth by
-        TestCppReferenceTemplate in tests/unit/generators/test_ci.py.
+        CI and local runs agree because the workflow runs
+        scripts/check-all.sh instead of reimplementing the gates in
+        YAML. tests/unit/generators/test_ci_same_gates.py covers the
+        workflow's internals.
         """
         content = (cpp_project / ".github" / "workflows" / "ci.yml").read_text()
         parsed = yaml.safe_load(content)
         assert parsed["name"] == "C/C++ Quality Checks"
-        assert set(parsed["jobs"]) == {"quality", "test"}
-        assert "./scripts/test.sh --coverage" in content
+        assert set(parsed["jobs"]) == {"quality", "pre-commit"}
+        assert "run: ./scripts/check-all.sh" in content
 
 
 class TestCppInitManifests:
@@ -251,7 +251,8 @@ class TestCppInitSources:
         source = (cpp_project / "src" / "main.cpp").read_text()
         assert "#include <watch_app.h>" in source
         assert "#include <Elementary.h>" in source
-        assert 'watch_timer::format_greeting("watch-timer")' in source
+        assert "using watch_timer::format_greeting;" in source
+        assert 'const std::string project = "watch-timer";' in source
 
     def test_pure_logic_unit_is_tizen_free(self, cpp_project: Path) -> None:
         """The greeting translation unit has no Tizen dependencies."""
@@ -269,8 +270,9 @@ class TestCppInitSources:
         """The Catch2 scaffold exercises the format_greeting logic."""
         source = (cpp_project / "tests" / "test_greeting.cpp").read_text()
         assert "#include <catch2/catch_test_macros.hpp>" in source
-        assert f'watch_timer::format_greeting("{_PROJECT_NAME}")' in source
-        assert f'"Hello from {_PROJECT_NAME}!"' in source
+        assert "using watch_timer::format_greeting;" in source
+        assert f'const std::string project = "{_PROJECT_NAME}";' in source
+        assert '"Hello from " + project + "!"' in source
 
 
 class TestCppInitReadme:
