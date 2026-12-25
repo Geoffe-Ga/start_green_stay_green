@@ -8,6 +8,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 import dataclasses
 from dataclasses import dataclass
+from dataclasses import replace
 from datetime import UTC
 from datetime import datetime
 import json
@@ -71,7 +72,10 @@ from start_green_stay_green.generators.base import SUPPORTED_LANGUAGES
 from start_green_stay_green.generators.base import validate_language
 from start_green_stay_green.generators.ci import CIGenerator
 from start_green_stay_green.generators.ci import LANGUAGE_CONFIGS as CI_LANGUAGE_CONFIGS
+from start_green_stay_green.generators.ci import PRE_COMMIT_VERSION
+from start_green_stay_green.generators.ci_combined import combine_workflows
 from start_green_stay_green.generators.ci_windows import WINDOWS_CI_LANGUAGES
+from start_green_stay_green.generators.ci_windows import append_windows_job
 from start_green_stay_green.generators.claude_md import ClaudeMdGenerationResult
 from start_green_stay_green.generators.claude_md import ClaudeMdGenerator
 from start_green_stay_green.generators.dependencies import DependenciesGenerator
@@ -1473,6 +1477,10 @@ def _generate_ci_step(
     if pass2 is None:
         pass2 = _Pass2Options(orchestrator=None)
 
+    if len(pass2.languages) > 1:
+        _generate_combined_ci(project_path, project_name, pass2, file_writer)
+        return
+
     with step_timer("ci"), console.status("Generating CI pipeline..."):
         ci_generator = CIGenerator(
             pass2.orchestrator,
@@ -1487,6 +1495,47 @@ def _generate_ci_step(
         mutation = ci_generator.generate_mutation_workflow(scripts_dir=scripts_dir)
         if mutation is not None:
             _write_workflow(project_path, "mutation.yml", mutation, file_writer)
+    console.print("[green]✓[/green] Generated CI pipeline")
+
+
+def _generate_combined_ci(
+    project_path: Path,
+    project_name: str,
+    pass2: _Pass2Options,
+    file_writer: FileWriter | None,
+) -> None:
+    """Generate one CI workflow that checks every language of the project.
+
+    Always deterministic: the AI-tuned path writes for a single language.
+    ``--windows-ci`` adds the Windows leg of the first language.
+    """
+    with step_timer("ci"), console.status("Generating CI pipeline..."):
+        workflows = {}
+        for language in pass2.languages:
+            generator = CIGenerator(None, language, project_name=project_name)
+            scripts_dir = f"scripts/{language}"
+            workflow = generator.generate_workflow(scripts_dir=scripts_dir)
+            workflows[language] = workflow.content
+            mutation = generator.generate_mutation_workflow(scripts_dir=scripts_dir)
+            if mutation is not None:
+                name = f"mutation-{language}.yml"
+                mutation = mutation.replace("Tests\n", f"Tests ({language})\n", 1)
+                _write_workflow(project_path, name, mutation, file_writer)
+        content = combine_workflows(workflows, PRE_COMMIT_VERSION)
+        if pass2.windows_ci:
+            primary = pass2.languages[0]
+            content = append_windows_job(
+                content,
+                primary,
+                needs=f"quality-{primary}",
+                scripts_dir=f"scripts/{primary}",
+            )
+        _write_workflow(project_path, "ci.yml", content, file_writer)
+    if {"swift", "cpp"} <= set(pass2.languages):
+        console.print(
+            "[yellow]Warning:[/yellow] C/C++ and Swift hooks need different "
+            "runners. Split the pre-commit job in .github/workflows/ci.yml."
+        )
     console.print("[green]✓[/green] Generated CI pipeline")
 
 
@@ -1967,6 +2016,8 @@ class _Pass2Options:
             LICENSE file, the README and the manifest. Default none.
         sides: Each language's folder. Default empty, which puts every
             language at the top of the repository.
+        languages: Every language of the project. More than one gives a CI
+            workflow that checks them all.
     """
 
     orchestrator: AIOrchestrator | None
@@ -1975,6 +2026,7 @@ class _Pass2Options:
     with_ralph_loop: bool = False
     project_license: ProjectLicense = NO_LICENSE
     sides: tuple[Side, ...] = ()
+    languages: tuple[str, ...] = ()
 
 
 def _generate_agent_files(
@@ -2139,7 +2191,7 @@ def _generate_project_files(
                 project_path,
                 project_name,
                 primary_language,
-                pass2,
+                replace(pass2, languages=languages),
                 file_writer,
             )
 

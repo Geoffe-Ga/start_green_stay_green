@@ -304,7 +304,7 @@ class TestKotlinWorkflow:
         ]
         assert len(installs) == 2
         for command in installs:
-            assert command.index("sha256sum --check") < command.index("unzip")
+            assert command.index("shasum -a 256 --check") < command.index("unzip")
 
     def test_no_step_needs_the_missing_wrapper(self) -> None:
         """The scaffold ships no gradlew, so no step may call it."""
