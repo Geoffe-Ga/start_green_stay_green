@@ -27,7 +27,6 @@ from start_green_stay_green.generators.ci import CIWorkflow
 from start_green_stay_green.generators.ci import LANGUAGE_CONFIGS
 from start_green_stay_green.utils.rust import CARGO_AUDIT_VERSION
 from start_green_stay_green.utils.rust import CARGO_LLVM_COV_VERSION
-from start_green_stay_green.utils.rust import CARGO_MUTANTS_VERSION
 from start_green_stay_green.utils.rust import LIZARD_VERSION
 
 
@@ -247,7 +246,7 @@ class TestCIGeneratorContextBuilding:
 
         assert "Code Coverage" in context
         assert "90%" in context
-        assert "Mutation Score" in context
+        assert "mutation" not in context.lower()
 
     def test_build_generation_context_includes_framework_when_provided(
         self,
@@ -1516,29 +1515,6 @@ class TestCIGeneratorTemplatePath:
         assert "None" not in workflow.content
         assert "name: CI\n" in workflow.content
 
-    @pytest.mark.parametrize("language", ["python", "typescript"])
-    def test_mutation_tests_run_weekly_and_by_hand(self, language: str) -> None:
-        """They are too slow for a push, so no push or pull request starts them."""
-        generator = CIGenerator(language=language, project_name="my-cool-app")
-
-        content = generator.generate_mutation_workflow(scripts_dir="scripts/x")
-
-        assert content is not None
-        workflow = yaml.safe_load(content)
-        # YAML 1.1 reads the bare key ``on`` as True.
-        assert workflow[True] == {
-            "schedule": [{"cron": "17 9 * * 1"}],
-            "workflow_dispatch": None,
-        }
-        steps = workflow["jobs"]["mutation"]["steps"]
-        assert steps[-1]["run"] == "./scripts/x/mutation.sh"
-
-    def test_languages_without_a_mutation_workflow_get_none(self) -> None:
-        """Go keeps its mutation step in ci.yml, so it gets no second file."""
-        generator = CIGenerator(language="go", project_name="my-cool-app")
-
-        assert generator.generate_mutation_workflow() is None
-
     def test_python_workflow_needs_nothing_from_sgsg(self) -> None:
         """No step imports sgsg, or uploads with a token nobody has."""
         generator = CIGenerator(language="python", project_name="my-cool-app")
@@ -1614,15 +1590,12 @@ class TestCompiledLanguageReferenceTemplates:
         assert jobs["pre-commit"]["timeout-minutes"] <= 15
 
     @pytest.mark.parametrize("language", ["go", "rust"])
-    def test_mutation_testing_stays_off_the_push_path(self, language: str) -> None:
-        """Mutation testing runs on a schedule or by hand, never on a push."""
+    def test_weekly_run_looks_for_new_cves(self, language: str) -> None:
+        """A CVE published after the last push still turns the build red."""
         parsed = self._parse(language)
-        assert parsed["jobs"]["mutation"]["if"] == (
-            "github.event_name == 'schedule' ||"
-            " github.event_name == 'workflow_dispatch'"
-        )
         # PyYAML reads the bare key `on` as True.
         assert "schedule" in parsed[True]
+        assert "if" not in parsed["jobs"]["quality"]
 
     @pytest.mark.parametrize("language", LANGUAGES)
     def test_token_can_only_read(self, language: str) -> None:
@@ -1654,7 +1627,7 @@ class TestCompiledLanguageReferenceTemplates:
             for step in job["steps"]
             if step.get("uses", "").startswith("actions/setup-go@")
         ]
-        assert len(setups) == 3
+        assert len(setups) == 2
         for options in setups:
             assert options["go-version-file"] == "go.mod"
             assert "go-version" not in options
@@ -1679,8 +1652,7 @@ class TestCompiledLanguageReferenceTemplates:
                     f"cargo-llvm-cov@{CARGO_LLVM_COV_VERSION}",
                     f"cargo-audit@{CARGO_AUDIT_VERSION}",
                 )
-            ),
-            f"cargo-mutants@{CARGO_MUTANTS_VERSION}",
+            )
         }
 
     def test_rust_and_cpp_measure_complexity_with_one_version(self) -> None:

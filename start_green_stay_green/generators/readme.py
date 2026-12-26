@@ -219,7 +219,7 @@ This project was generated with maximum quality standards from day one, includin
 - ✅ Code quality tools (ruff, black, isort, mypy)
 - ✅ Security scanning (bandit, pip-audit)
 - ✅ Complexity analysis (radon, xenon)
-- ✅ Mutation testing (mutmut)
+- ✅ Mutation testing by hand (mutmut)
 - ✅ Pre-commit hooks (quality checks)
 - ✅ CI/CD pipeline (GitHub Actions)
 - ✅ AI-assisted development (Claude Code skills and subagents)
@@ -330,7 +330,7 @@ This project maintains MAXIMUM QUALITY standards:
 
 - **Test Coverage**: ≥90% required
 - **Cyclomatic Complexity**: ≤10 per function
-- **Mutation Score**: ≥80% recommended (periodic check)
+- **Mutation Score**: ≥80% recommended, checked by hand
 - **All Linters**: Must pass with zero violations
 - **Type Coverage**: 100% type hints
 
@@ -580,7 +580,7 @@ pre-commit run --all-files
 # See which lines the tests miss
 go tool cover -html=coverage.out
 
-# Mutation testing (weekly in CI)
+# Mutation testing (slow, and never in CI)
 ./scripts/mutation.sh
 ```
 
@@ -732,7 +732,7 @@ pre-commit run --all-files
 # Fix the formatting
 ./scripts/format.sh --fix
 
-# Mutation testing (weekly in CI)
+# Mutation testing (slow, and never in CI)
 ./scripts/mutation.sh
 ```
 

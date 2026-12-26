@@ -82,8 +82,8 @@ jobs:
           fi
 
           # Starving. Rotate through refill candidates, cheapest/highest-value
-          # first. Skips mutation (too expensive — schedule-only) and
-          # security/deps/bugs (already daily; not appropriate to spam here).
+          # first. Skips security/deps/bugs (already daily; not appropriate to
+          # spam here).
           for WF in scan-complexity.yml scan-dead-code.yml scan-coverage.yml \
                     scan-perf.yml scan-todo.yml scan-types.yml \
                     scan-docs.yml scan-a11y.yml; do

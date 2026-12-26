@@ -9,8 +9,7 @@ side by side in a single ``ci.yml``:
   tests.
 * ``pre-commit`` runs once. The project has one ``.pre-commit-config.yaml``
   whose hooks call every language's tools, so this job sets up all of them.
-* Any other job, such as a weekly mutation test, keeps its content and gets
-  the language added to its name.
+* Any other job keeps its content and gets the language added to its name.
 
 The jobs are cut out of the rendered workflows as text, so the comments
 that explain a step stay with it and no version is written down twice.

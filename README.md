@@ -832,7 +832,7 @@ All generated projects enforce:
 
 - **Code Coverage**: ≥90% (branch coverage)
 - **Docstring Coverage**: ≥95% (pydocstyle / ruff D rules)
-- **Mutation Score**: ≥80% (mutmut)
+- **Mutation Score**: ≥80% recommended, checked by hand (mutmut)
 - **Cyclomatic Complexity**: ≤10 per function
 - **Maintainability Index**: ≥20 (radon)
 - **Type Checking**: MyPy strict mode
@@ -841,7 +841,7 @@ All generated projects enforce:
 
 ## Development Workflow
 
-### The 4-Gate Stay Green Methodology
+### The 3-Gate Stay Green Methodology
 
 All generated projects follow the Stay Green workflow with 3 sequential quality gates:
 
@@ -849,7 +849,7 @@ All generated projects follow the Stay Green workflow with 3 sequential quality 
 2. **Gate 2 - CI Pipeline**: Push to branch - all CI jobs must show ✅
 3. **Gate 3 - Code Review**: Address all feedback - only merge with LGTM
 
-**Mutation Testing**: Recommended as periodic quality check for critical infrastructure (≥80% score). Run with `./scripts/mutation.sh --paths-to-mutate <files>`.
+**Mutation Testing**: Never runs in CI. Run it by hand on code where a small slip is costly (≥80% score), with `./scripts/mutation.sh --paths-to-mutate <files>`.
 
 **Never request review with failing checks. Never merge without LGTM.**
 
@@ -879,7 +879,6 @@ All generated projects include GitHub Actions workflows that run:
 - Code quality checks (ruff, pylint, mypy)
 - Security scanning (bandit, pip-audit)
 - Coverage reporting with badge updates
-- Mutation testing on main branch merges
 - AI code review with Claude
 
 ## Contributing
@@ -937,7 +936,6 @@ All contributions must:
 
 - Pass all 32 pre-commit hooks
 - Maintain ≥90% code coverage
-- Achieve ≥80% mutation score
 - Follow conventional commit format: `feat(scope): description`
 - Include tests for new functionality
 - Update documentation for user-facing changes

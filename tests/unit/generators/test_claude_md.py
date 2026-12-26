@@ -39,6 +39,17 @@ class TestNoPlaceholderIsLeft:
         assert "bandit -r my_app/" in docs["tools"]
         assert not [name for name, text in docs.items() if " src/" in text]
 
+    def test_no_gate_waits_for_mutation_tests(self) -> None:
+        """They're for running by hand, not for every pull request."""
+        result, docs = ClaudeMdGenerator().render_modular(
+            {"project_name": "my-app", "language": "python"}
+        )
+
+        for text in (result.content, docs["principles"], docs["workflow"]):
+            assert "Gate 3: Code review" in text.replace("Review", "review")
+            assert "Gate 4" not in text
+        assert "No gate or CI job runs mutation tests" in result.content
+
 
 class TestClaudeMdGenerationResult:
     """Test ClaudeMdGenerationResult dataclass."""

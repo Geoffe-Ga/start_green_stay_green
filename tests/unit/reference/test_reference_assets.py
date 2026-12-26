@@ -5,6 +5,7 @@ and are properly structured for use by generators.
 """
 
 from pathlib import Path
+import re
 
 import pytest
 import yaml
@@ -53,34 +54,45 @@ class TestCIReferences:
             assert workflow_path.stat().st_size > 0, f"Empty CI workflow: {workflow}"
 
 
-class TestCIMutationPosture:
-    """Mutation testing runs in CI, but never for a pull request (#398).
+class TestNoMutationInCI:
+    """No workflow runs mutation tests, here or in a new project.
 
-    Python and TypeScript run it weekly and by hand, from a workflow of its
-    own, so it never slows or fails a push. Go and Rust do the same from a
-    job of its own (tests/unit/generators/test_ci.py). The declined languages
-    must not grow a half-wired step.
+    They repeat the whole suite for every small change they make, which costs
+    too much time and too many tokens. ``mutation.sh`` stays, to run by hand.
     """
 
-    @pytest.fixture
-    def ci_dir(self, reference_dir: Path) -> Path:
-        """Return path to CI directory."""
-        return reference_dir / "ci"
+    ROOT = Path(__file__).parents[3]
+    FOLDERS = (
+        ".github/workflows",
+        "reference/ci",
+        "reference/ralph/github/workflows",
+    )
+
+    @pytest.mark.parametrize("folder", FOLDERS)
+    def test_no_job_runs_them(self, folder: str) -> None:
+        """Neither a script, a tool nor a Claude scan starts them."""
+        workflows = sorted((self.ROOT / folder).glob("*.yml"))
+        assert workflows
+        for path in workflows:
+            jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
+            found = re.findall(r"(?i)mutation|mutmut|mutants|stryker|gremlins", str(jobs))
+            assert not found, f"{path.name}: {found}"
 
     @pytest.mark.parametrize(
-        "language",
-        ["python", "typescript", "swift", "kotlin", "cpp", "java", "csharp", "ruby", "php"],
+        ("definitions", "workflows"),
+        [
+            ("prompts/scans", ".github/workflows"),
+            ("reference/ralph/prompts/scans", "reference/ralph/github/workflows"),
+        ],
     )
-    def test_other_languages_have_no_mutation_step(
-        self, ci_dir: Path, language: str
-    ) -> None:
-        """Two have their own workflow; the rest declined mutation testing."""
-        workflow = yaml.safe_load(
-            (ci_dir / f"{language}.yml").read_text(encoding="utf-8")
-        )
-        for job in workflow["jobs"].values():
-            for step in job.get("steps", []):
-                assert "mutation" not in str(step.get("name", "")).lower()
+    def test_every_scan_has_a_workflow(self, definitions: str, workflows: str) -> None:
+        """A scan that no workflow starts would be left over, and the reverse."""
+        described = {path.stem for path in (self.ROOT / definitions).glob("*.md")}
+        started = {
+            path.stem.removeprefix("scan-")
+            for path in (self.ROOT / workflows).glob("scan-*.yml")
+        }
+        assert described == started
 
 
 class TestScriptsReferences:

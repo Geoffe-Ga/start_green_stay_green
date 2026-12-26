@@ -104,7 +104,6 @@ Workflows include:
 - Type checking
 - Unit tests with coverage
 - Security scanning
-- Mutation testing
 - Documentation building
 
 ### Your First Commit

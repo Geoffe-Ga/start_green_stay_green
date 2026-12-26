@@ -174,7 +174,6 @@ workflows_dir.mkdir(parents=True, exist_ok=True)
 - Linting and type checking
 - Code coverage analysis
 - Security scanning
-- Mutation testing
 - Documentation validation
 
 **Configuration Options**:

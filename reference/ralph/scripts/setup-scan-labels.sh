@@ -32,7 +32,7 @@ label "agent-ready" "1D76DB" "Fully specified; Ralph may pick up"
 
 echo "Scan provenance labels…"
 for scan in deps security bugs dead-code complexity coverage perf todo \
-            types mutation docs a11y; do
+            types docs a11y; do
   label "scan:${scan}" "C5DEF5" "Filed by the ${scan} maintenance scan"
 done
 

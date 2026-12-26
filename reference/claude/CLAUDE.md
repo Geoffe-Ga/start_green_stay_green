@@ -28,16 +28,17 @@
 1. **Use project scripts, not direct tools** - Invoke `./scripts/*`, never raw tools
 2. **Never duplicate content (DRY)** - Always reference the canonical source
 3. **No shortcuts - fix root causes** - Never bypass quality checks
-4. **Stay Green** - Never request review with failing checks (4-gate workflow)
-5. **Quality First** - Meet MAXIMUM QUALITY standards (90% coverage, ≤10 complexity, ≥80% mutation)
+4. **Stay Green** - Never request review with failing checks (3-gate workflow)
+5. **Quality First** - Meet MAXIMUM QUALITY standards (90% coverage, ≤10 complexity)
 6. **Operate from project root** - Use relative paths, never `cd`
 7. **Verify before commit** - All checks must pass (`./scripts/check-all.sh` → exit 0)
 
-**The 4 Gates**:
+**The 3 Gates**:
 1. Gate 1: `./scripts/check-all.sh` passes (exit 0)
 2. Gate 2: CI pipeline green (all jobs ✅)
-3. Gate 3: Mutation score ≥80%
-4. Gate 4: Code review LGTM
+3. Gate 3: Code review LGTM
+
+**Note**: No gate or CI job runs mutation tests, because they run the whole suite once for every small change they make. Where the project has `./scripts/mutation.sh`, run it by hand on code where a small slip is costly, such as money or permissions, and aim for ≥80%.
 
 ---
 
@@ -49,7 +50,6 @@
 |--------|-----------|------|
 | **Code Coverage** | ≥90% | pytest-cov |
 | **Docstring Coverage** | ≥95% | pydocstyle / ruff D rules |
-| **Mutation Score** | ≥80% | mutmut |
 | **Cyclomatic Complexity** | ≤10 per function | radon |
 | **Pylint Score** | ≥9.0 | pylint |
 
@@ -110,7 +110,7 @@ git commit -m "feat(module): add my feature (#123)"
 git push origin feature/my-feature
 gh pr create --fill
 
-# 7. Wait for the 4 gates to pass, then merge
+# 7. Wait for the 3 gates to pass, then merge
 ```
 
 ---

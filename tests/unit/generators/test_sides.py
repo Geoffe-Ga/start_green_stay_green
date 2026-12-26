@@ -267,21 +267,20 @@ class TestWorkflow:
         assert job["steps"][-2]["working-directory"] == side.folder
 
     def test_caches_follow_each_sides_lockfiles(self, project: Path) -> None:
-        for name in ("ci.yml", "mutation.yml"):
-            jobs = _yaml(project / ".github/workflows" / name)["jobs"]
-            paths = [
-                path
-                for folder in ("backend", "frontend")
-                for path in jobs[folder]["steps"][1]["with"][
-                    "cache-dependency-path"
-                ].split()
-            ]
-            assert paths == [
-                "backend/requirements.txt",
-                "backend/requirements-dev.txt",
-                "frontend/package-lock.json",
-            ]
-            assert all((project / path).is_file() for path in paths)
+        jobs = _yaml(project / ".github/workflows/ci.yml")["jobs"]
+        paths = [
+            path
+            for folder in ("backend", "frontend")
+            for path in jobs[folder]["steps"][1]["with"][
+                "cache-dependency-path"
+            ].split()
+        ]
+        assert paths == [
+            "backend/requirements.txt",
+            "backend/requirements-dev.txt",
+            "frontend/package-lock.json",
+        ]
+        assert all((project / path).is_file() for path in paths)
 
     def test_a_second_job_stops_it_instead_of_getting_lost(self) -> None:
         workflow = "name: Checks\njobs:\n  test: {steps: []}\n  lint: {steps: []}\n"
@@ -322,17 +321,6 @@ class TestWorkflow:
         assert re.search(r"on [A-Z][a-z]+ \d+, 20\d\d:", table)
         for job in ("backend", "frontend", "Shared files"):
             assert re.search(rf"^\| {job} \| \d+ .*\|$", table, re.MULTILINE), job
-
-    def test_mutation_tests_run_weekly_for_both_sides(self, project: Path) -> None:
-        text = (project / ".github/workflows/mutation.yml").read_text(encoding="utf-8")
-        jobs = yaml.safe_load(text)["jobs"]
-
-        assert text.startswith("name: Mutation Tests\n")
-        assert "schedule:" in text
-        for folder in ("backend", "frontend"):
-            last = jobs[folder]["steps"][-1]
-            assert last["run"] == "./scripts/mutation.sh"
-            assert last["working-directory"] == folder
 
 
 class TestHooks:

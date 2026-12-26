@@ -235,20 +235,7 @@ def stay_green_workflow():
           │
           ▼
 ┌──────────────────────────────────────────────────────────────────┐
-│ GATE 3: Mutation Testing                                         │
-│ ┌──────────────────────────────────────────────────────────────┐ │
-│ │ ./scripts/mutation.sh (local or CI)                         │ │
-│ │  • Score ≥ 80% required                                     │ │
-│ │  • Kills 80% of mutants                                     │ │
-│ │  • Validates test effectiveness                            │ │
-│ └──────────────────────────────────────────────────────────────┘ │
-│         │                                                          │
-│         │ PASS (≥80%)                                              │
-└─────────┼──────────────────────────────────────────────────────────┘
-          │
-          ▼
-┌──────────────────────────────────────────────────────────────────┐
-│ GATE 4: Claude Code Review                                       │
+│ GATE 3: Claude Code Review                                       │
 │ ┌──────────────────────────────────────────────────────────────┐ │
 │ │ AI Code Review                                               │ │
 │ │  • Architecture adherence                                   │ │
@@ -411,7 +398,6 @@ Configure via GitHub API or UI:
 - `CI / test (3.12)`
 
 **Optional Checks** (if available):
-- `CI / mutation` (main branch only)
 - `Claude Code Review / claude-review`
 
 ### Configuration Script
@@ -559,10 +545,9 @@ The Stay Green workflow is being followed correctly when:
 
 1. ✅ **No PR** has failing CI at review time
 2. ✅ **All commits** pass `./scripts/check-all.sh` before push
-3. ✅ **Mutation scores** are ≥ 80% on all merges
-4. ✅ **Claude reviews** show LGTM before merge
-5. ✅ **Main branch** stays green 100% of time
-6. ✅ **Generated repos** inherit this workflow automatically
+3. ✅ **Claude reviews** show LGTM before merge
+4. ✅ **Main branch** stays green 100% of time
+5. ✅ **Generated repos** inherit this workflow automatically
 
 ---
 

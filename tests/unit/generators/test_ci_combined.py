@@ -69,11 +69,10 @@ class TestQualityJobs:
             "Pre-commit Hooks",
         ]
 
-    def test_weekly_jobs_stay_weekly(self) -> None:
+    def test_every_check_also_runs_weekly(self) -> None:
         workflow = _combined("rust", "go")
 
-        for name in ("mutation-rust", "mutation-go"):
-            assert "schedule" in _jobs(workflow)[name]["if"]
+        assert set(_jobs(workflow)) == {"quality-rust", "quality-go", "pre-commit"}
         # YAML 1.1 reads the key "on" as true.
         assert "schedule" in yaml.safe_load(workflow)[True]
 
@@ -175,9 +174,6 @@ class TestInit:
         assert set(_jobs(ci)) == {"quality-python", "quality-typescript", "pre-commit"}
         for language in ("python", "typescript"):
             assert f"./scripts/{language}/check-all.sh" in ci
-            weekly = (workflows / f"mutation-{language}.yml").read_text("utf-8")
-            assert f"name: Mutation Tests ({language})\n" in weekly
-            assert f"./scripts/{language}/mutation.sh" in weekly
         assert "Warning" not in output
 
     def test_the_windows_job_waits_for_and_runs_the_first_languages_checks(

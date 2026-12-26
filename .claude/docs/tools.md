@@ -160,7 +160,7 @@ git commit -m "feat(module): add my feature (#123)"
 # 9. Push
 git push origin feature/my-feature
 
-# 10. Create PR (all CI checks will pass, including mutation testing on main)
+# 10. Create PR (all CI checks will pass)
 gh pr create --fill
 ```
 
