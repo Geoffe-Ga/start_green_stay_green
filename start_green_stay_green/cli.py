@@ -1495,8 +1495,7 @@ def _generate_ci_step(
 ) -> None:
     """Generate the CI pipeline.
 
-    Also writes the weekly mutation-test workflow for a language that has
-    one. Always runs the deterministic template path so a project is never
+    Always runs the deterministic template path so a project is never
     missing CI just because the user has no API key.
     ``pass2.orchestrator`` is only used to opt into the legacy AI-tuned
     path for backward compatibility; ``pass2`` as a whole may be
@@ -1535,9 +1534,6 @@ def _generate_ci_step(
             windows_ci=pass2.windows_ci, scripts_dir=scripts_dir
         )
         _write_workflow(project_path, "ci.yml", workflow.content, file_writer)
-        mutation = ci_generator.generate_mutation_workflow(scripts_dir=scripts_dir)
-        if mutation is not None:
-            _write_workflow(project_path, "mutation.yml", mutation, file_writer)
     console.print("[green]✓[/green] Generated CI pipeline")
 
 
@@ -1559,11 +1555,6 @@ def _generate_combined_ci(
             scripts_dir = f"scripts/{language}"
             workflow = generator.generate_workflow(scripts_dir=scripts_dir)
             workflows[language] = workflow.content
-            mutation = generator.generate_mutation_workflow(scripts_dir=scripts_dir)
-            if mutation is not None:
-                name = f"mutation-{language}.yml"
-                mutation = mutation.replace("Tests\n", f"Tests ({language})\n", 1)
-                _write_workflow(project_path, name, mutation, file_writer)
         content = combine_workflows(workflows, PRE_COMMIT_VERSION)
         if pass2.windows_ci:
             primary = pass2.languages[0]
@@ -2357,7 +2348,7 @@ def _generate_shared_workflows(
     hooks: Mapping[str, Any],
     file_writer: FileWriter,
 ) -> None:
-    """Generate the CI and mutation workflows from the single-language ones."""
+    """Generate the CI workflow from the single-language ones."""
     generators = {
         side.language: CIGenerator(language=side.language, project_name=project_name)
         for side in sides
@@ -2368,12 +2359,6 @@ def _generate_shared_workflows(
     }
     ci = compose_workflow("Quality Checks", sides, quality) + shared_job(hooks)
     _write_workflow(project_path, "ci.yml", ci, file_writer)
-    mutation = {
-        language: generator.generate_mutation_workflow() or ""
-        for language, generator in generators.items()
-    }
-    weekly = compose_workflow("Mutation Tests", sides, mutation)
-    _write_workflow(project_path, "mutation.yml", weekly, file_writer)
 
 
 # "python" is intentionally absent: its venv activation line depends on the

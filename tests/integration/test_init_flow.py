@@ -256,6 +256,12 @@ class TestInitFlowIntegration:
         assert "Usage:" in content
         assert "EXIT CODES:" in content
 
+        # It's there to run by hand: nothing in the project starts it in CI
+        workflows = list((project_path / ".github" / "workflows").glob("*.yml"))
+        assert workflows
+        for workflow in workflows:
+            assert "mutation" not in workflow.read_text(encoding="utf-8").lower()
+
     def test_init_generates_precommit_config(self, tmp_path: Path) -> None:
         """Test init creates .pre-commit-config.yaml with proper content.
 

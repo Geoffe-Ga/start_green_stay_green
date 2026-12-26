@@ -16,7 +16,6 @@ When all CI checks pass with zero warnings, zero errors, and maximum quality met
 - ✅ Linting: 0 errors, 0 warnings
 - ✅ Type checking: 0 errors
 - ✅ Security: 0 vulnerabilities
-- ✅ Mutation score: ≥80%
 - ✅ Docstring coverage: ≥95%
 
 This represents **MAXIMUM QUALITY ENGINEERING**—the standard to which all code must aspire.
@@ -67,9 +66,9 @@ For those committed to maximum quality engineering:
 
 **Policy**: Never request review with failing checks. Never merge without LGTM.
 
-The Stay Green workflow enforces iterative quality improvement through **4 sequential gates**. Each gate must pass before proceeding to the next.
+The Stay Green workflow enforces iterative quality improvement through **3 sequential gates**. Each gate must pass before proceeding to the next.
 
-### 2.1 The Four Gates
+### 2.1 The Three Gates
 
 1. **Gate 1: Local Pre-Commit** (Iterate Until Green)
    - Run `./scripts/check-all.sh`
@@ -83,17 +82,13 @@ The Stay Green workflow enforces iterative quality improvement through **4 seque
    - If CI fails: fix locally, re-run Gate 1, push again
    - Only proceed when all CI jobs show ✅
 
-3. **Gate 3: Mutation Testing** (Iterate Until 80%+)
-   - Run `./scripts/mutation.sh`
-   - If score < 80%: add tests to kill surviving mutants
-   - Re-run Gate 1, push, wait for CI
-   - Only proceed when mutation score ≥ 80%
-
-4. **Gate 4: Code Review** (Iterate Until LGTM)
+3. **Gate 3: Code Review** (Iterate Until LGTM)
    - Wait for code review (AI or human)
    - If feedback provided: address ALL concerns
    - Re-run Gate 1, push, wait for CI
    - Only merge when review shows LGTM with no reservations
+
+**Note**: No gate or CI job runs mutation tests, because they run the whole suite once for every small change they make. Where the project has `./scripts/mutation.sh`, run it by hand on code where a small slip is costly, such as money or permissions, and aim for ≥80%.
 
 ### 2.2 Quick Checklist
 
@@ -102,8 +97,7 @@ Before creating/updating a PR:
 - [ ] Gate 1: `./scripts/check-all.sh` passes locally (exit 0)
 - [ ] Push changes: `git push origin feature-branch`
 - [ ] Gate 2: All CI jobs show ✅ (green)
-- [ ] Gate 3: Mutation score ≥ 80% (if applicable)
-- [ ] Gate 4: Code review shows LGTM
+- [ ] Gate 3: Code review shows LGTM
 - [ ] Ready to merge!
 
 ### 2.3 Anti-Patterns (DO NOT DO)

@@ -5,8 +5,8 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  # Weekly, so a new CVE shows up without a push
   schedule:
-    # Mutation testing, once a week.
     - cron: "17 6 * * 1"
   workflow_dispatch:
 
@@ -71,22 +71,3 @@ jobs:
 
       - name: Run every hook
         run: pre-commit run --all-files --show-diff-on-failure
-
-  # Slow, so it runs weekly and on demand. .gremlins.yaml holds the threshold.
-  mutation:
-    name: Mutation Testing
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.mod
-
-      - name: Run mutation tests
-        run: ./scripts/mutation.sh

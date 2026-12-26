@@ -171,7 +171,7 @@ def test_encode_decode_is_identity(text):
 
 ## 7. Mutation Testing
 
-Every test suite must pass mutation testing. This ensures tests are effective at catching bugs:
+Mutation tests make small changes to the code and check that a test fails for each one. They're slow, so no gate or CI job runs them. Run them by hand on code where a small slip is costly, such as money or permissions:
 
 ```bash
 # Run mutation tests with 80% minimum score
@@ -184,7 +184,7 @@ mutmut html
 # View specific surviving mutants
 mutmut show <id>
 
-# Score must be 80%+ for MAXIMUM QUALITY
+# Aim for a score of 80% or more
 ```
 
 **Important**: Use `./scripts/mutation.sh` instead of running `mutmut` directly. The script enforces the 80% minimum threshold and provides clear feedback.

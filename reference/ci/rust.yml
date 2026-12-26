@@ -5,8 +5,8 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  # Weekly, so a new CVE shows up without a push
   schedule:
-    # Mutation testing, once a week.
     - cron: "17 6 * * 1"
   workflow_dispatch:
 
@@ -73,25 +73,3 @@ jobs:
 
       - name: Run every hook
         run: pre-commit run --all-files --show-diff-on-failure
-
-  # Slow, so it runs weekly and on demand. scripts/mutation.sh holds the threshold.
-  mutation:
-    name: Mutation Testing
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      # rust-toolchain.toml names the compiler and its components.
-      - name: Set up Rust
-        run: rustup toolchain install
-
-      - name: Install cargo-mutants
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-mutants@27.1.0
-
-      - name: Run mutation tests
-        run: ./scripts/mutation.sh

@@ -12,7 +12,6 @@ The `main` branch must have the following protection rules enabled:
 - `quality` - Linting, formatting, type checking
 - `test (3.11)` - Unit tests on Python 3.11
 - `test (3.12)` - Unit tests on Python 3.12
-- `mutation` - Mutation testing (main branch only)
 - `security` - Security scanning
 - `coverage` - Coverage reporting
 
@@ -38,7 +37,7 @@ The `main` branch must have the following protection rules enabled:
 # Configure branch protection for main branch
 gh api repos/Geoffe-Ga/start_green_stay_green/branches/main/protection \
   -X PUT \
-  -f required_status_checks='{"strict":true,"contexts":["quality","test (3.11)","test (3.12)","mutation","security","coverage"]}' \
+  -f required_status_checks='{"strict":true,"contexts":["quality","test (3.11)","test (3.12)","security","coverage"]}' \
   -f enforce_admins=true \
   -f required_pull_request_reviews='{"dismissal_restrictions":{},"dismiss_stale_reviews":true,"require_code_owner_reviews":false,"required_approving_review_count":1}' \
   -f restrictions=null

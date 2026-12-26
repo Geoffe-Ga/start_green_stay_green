@@ -203,7 +203,7 @@ class CIGenerator(BaseGenerator):
 
     Supports multiple programming languages and frameworks. Generates comprehensive
     GitHub Actions workflows including multi-version testing, linting, security
-    scanning, coverage analysis, and mutation testing.
+    scanning, and coverage analysis.
 
     Attributes:
         orchestrator: AI orchestrator for generation tasks.
@@ -369,25 +369,6 @@ class CIGenerator(BaseGenerator):
             windows_ci=windows_ci,
         )
 
-    def generate_mutation_workflow(self, *, scripts_dir: str = "scripts") -> str | None:
-        """Render the scheduled mutation-test workflow, where there is one.
-
-        Languages with a ``reference/ci/<language>-mutation.yml`` run
-        mutation tests weekly and by hand, outside the workflow that every
-        push waits for.
-
-        Args:
-            scripts_dir: Folder holding the gate scripts, as in
-                :meth:`generate_workflow`.
-
-        Returns:
-            The workflow YAML, or ``None`` if the language has no such file.
-        """
-        template_path = self.reference_dir / f"{self.language}-mutation.yml"
-        if not template_path.exists():
-            return None
-        return self._render(template_path, self.project_name, scripts_dir)
-
     def _render(
         self, template_path: Path, project_name: str | None, scripts_dir: str
     ) -> str:
@@ -490,7 +471,6 @@ Package Manager: {language_config['package_manager']}
 Quality Standards:
 - Code Coverage: ≥90% minimum
 - Branch Coverage: ≥85% minimum
-- Mutation Score: ≥80% minimum (on main branch)
 - Docstring/Comment Coverage: ≥95%
 - No critical/high security vulnerabilities
 - All linters must pass
@@ -505,9 +485,8 @@ The CI workflow MUST:
 5. Support matrix testing for multiple language versions
 6. Cache dependencies to speed up runs
 7. Upload coverage reports
-8. Run mutation testing on main branch only
-9. Have clear job names and step descriptions
-10. Use appropriate GitHub Actions
+8. Have clear job names and step descriptions
+9. Use appropriate GitHub Actions
 """
 
     def _generate_with_ai(self, context: str) -> GenerationResult:

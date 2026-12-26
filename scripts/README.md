@@ -117,7 +117,7 @@ Run mutation tests with score validation.
 
 **Tools**: mutmut
 
-**Note**: Mutation testing can take several minutes to complete. It's run separately from regular tests and typically only in CI on main branch merges.
+**Note**: Mutation testing can take several minutes to complete. CI never runs it: run it by hand on code where a small slip is costly.
 
 ---
 

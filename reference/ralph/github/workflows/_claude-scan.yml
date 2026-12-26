@@ -122,13 +122,13 @@ jobs:
             [ -f "$req" ] && pip install -r "$req"
           done
           # Extra analyzers only some scans need (pip-audit→security,
-          # vulture→dead-code, mutmut→mutation). A failure here must not sink a
+          # vulture→dead-code). A failure here must not sink a
           # scan that does not use them (the todo tracer needs only grep) — but
           # it must be VISIBLE, not silent, so a scan that expected the tool and
           # found it missing reports "tooling broken" (skill Troubleshooting)
           # rather than a false "clean" result. Emit a ::warning:: per gap.
-          pip install pip-audit vulture mutmut || true
-          for tool in pip-audit vulture mutmut; do
+          pip install pip-audit vulture || true
+          for tool in pip-audit vulture; do
             pip show "$tool" >/dev/null 2>&1 \
               || echo "::warning::optional analyzer '$tool' is not installed; scans that rely on it should fail loudly, not report clean"
           done

@@ -112,9 +112,9 @@ TOGETHER: Final = {"python+typescript": ("python:backend", "typescript:frontend"
 # What an action does beyond picking a toolchain, for runs outside GitHub.
 ACTION_EQUIVALENTS: Final = {"ruby/setup-ruby": "bundle install"}
 
-# What a first push never runs: the scripts people start by hand, and the
-# weekly mutation tests. pr-status.sh asks GitHub about a pull request, so a
-# stand-in for gh answers with one that is green and approved.
+# What a first push never runs: the scripts people start by hand. pr-status.sh
+# asks GitHub about a pull request, so a stand-in for gh answers with one that
+# is green and approved.
 HAND_RUN_STEPS: Final = {
     "python": (
         {"name": "Fix everything", "run": "./scripts/fix-all.sh"},

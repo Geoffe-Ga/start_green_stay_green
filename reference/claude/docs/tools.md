@@ -81,7 +81,7 @@ Runs in order:
 5. Unit tests with coverage
 6. Coverage report validation (90% minimum)
 
-**Note**: Mutation testing is NOT included in check-all.sh due to long runtime. CI runs it apart from the checks that a pull request waits for: see `.github/workflows/`.
+**Note**: Mutation testing is NOT included in check-all.sh due to long runtime. CI doesn't run it either: run `./scripts/mutation.sh` by hand on code where a small slip is costly.
 
 ```bash
 # Before committing - REQUIRED
@@ -148,8 +148,8 @@ vim tests/unit/test_my_module.py
 # 9. Final check before commit
 ./scripts/check-all.sh
 
-# 10. (Optional) Run mutation tests locally for significant changes
-# This takes several minutes
+# 10. (Optional) Run mutation tests on code where a small slip is costly
+# This can take a long time
 ./scripts/mutation.sh
 
 # 11. Commit (only if all checks pass)
