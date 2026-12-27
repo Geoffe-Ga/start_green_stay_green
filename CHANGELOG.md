@@ -11,6 +11,15 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+## [1.2.1] — 2026-12-27
+
+### Changed
+
+- **A new project gets `tracer-code` and `file-naming-conventions` again**, 8
+  skills in place of 6. 1.2.0 left them out, but they hold ways of working that
+  every project should start with (#744).
+  [Installed skills](docs/INSTALLED_SKILLS.md) has the full list.
+
 ## [1.2.0] — 2026-12-27
 
 ### Added
@@ -486,7 +495,8 @@ for the methodology.
 [#313]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/313
 [#314]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/314
 [#315]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/315
-[Unreleased]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/Geoffe-Ga/start_green_stay_green/releases/tag/v1.1.0

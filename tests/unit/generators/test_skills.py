@@ -616,8 +616,10 @@ class TestSkillsModuleConstants:
             "await-claude-review",
             "ci-debugging",
             "drain",
+            "file-naming-conventions",
             "max-quality-no-shortcuts",
             "stay-green",
+            "tracer-code",
         ]
 
 

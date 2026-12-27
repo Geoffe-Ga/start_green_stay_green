@@ -1,6 +1,6 @@
 # Which skills a new app gets
 
-`green init` installs six. Until 1.1.1 it installed 24.
+`green init` installs eight. Until 1.1.1 it installed 24, and 1.2.0 installed six.
 
 | Skill | What it holds that a model can't know |
 |---|---|
@@ -10,6 +10,8 @@
 | `ci-debugging` | How to read GitHub's logs where its command line tool is refused, and what "pre-existing" needs as proof |
 | `await-claude-review` | Who may post a verdict, and how it arrives without polling |
 | `address-feedback` | What each verdict leads to, and the merge gate |
+| `tracer-code` | How the owner starts a big piece of work: every layer wired end to end with stubs first, then real logic one stub at a time |
+| `file-naming-conventions` | How dated documents are named, so that they sort by date |
 
 With `--with-ralph-loop` you also get the four that the loop's own workflows call: `backlog-grooming`, `scan-issue-writer`, `de-slopify` and `discord-ralph-recap`.
 
@@ -48,11 +50,11 @@ It's one run of each, in a session that also knew the owner's rules for five rep
 | `comprehensive-pr-review` | The review workflow carries its own instructions |
 | `architectural-decisions` | A model lays out options when it's asked to |
 | `prompt-engineering` | Written for models that needed a fixed form |
-| `tracer-code` | A way to work that you can ask for in a sentence |
-| `file-naming-conventions` | One rule about dates in file names. Put it in `CLAUDE.md` if you want it |
 | `skill-craft` | About writing skills, which most apps never do |
 
-"Done unasked" was tried. The last seven rows, `vibe` and `documentation` are a judgment from reading them.
+"Done unasked" was tried. The last five rows, `vibe` and `documentation` are a judgment from reading them.
+
+1.2.0 also left out `tracer-code` and `file-naming-conventions`, on the same kind of judgment. 1.2.1 brought both back, because the owner wants every project to work that way. A model can do either when it's asked, but it can't know that it should.
 
 ## Get one back
 
@@ -60,4 +62,4 @@ They all still exist in [well-worn-tools](https://github.com/Geoffe-Ga/well-worn
 
 ## Before one is added
 
-Give a current model a real job without the skill. If it already does what the skill says, leave the skill out. If a check can hold the rule, write the check.
+Give a current model a real job without the skill. If it already does what the skill says, leave the skill out. If a check can hold the rule, write the check. A way of working that the owner wants in every project is reason enough.

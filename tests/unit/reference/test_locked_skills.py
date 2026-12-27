@@ -72,7 +72,7 @@ def test_a_new_app_gets_exactly_the_locked_files(
 NAMED = re.compile(
     r"`/?([a-z]+(?:-[a-z]+)*)`(?= skill|\)|,|\.| \(|$)|skills/([a-z-]+)/SKILL"
 )
-# Taken out in 1.2.0. docs/INSTALLED_SKILLS.md says why.
+# Taken out in 1.2.0, and still out. docs/INSTALLED_SKILLS.md says why.
 GONE = frozenset(
     {
         "architectural-decisions",
@@ -82,7 +82,6 @@ GONE = frozenset(
         "cve-remediation",
         "documentation",
         "error-handling",
-        "file-naming-conventions",
         "frontend-aesthetics",
         "git-workflow",
         "mutation-testing",
@@ -90,7 +89,6 @@ GONE = frozenset(
         "security",
         "skill-craft",
         "testing",
-        "tracer-code",
         "user-facing-error-messages",
         "vibe",
     }
