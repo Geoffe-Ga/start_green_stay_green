@@ -13,9 +13,9 @@ not deduplicated because the two consumers are independent: removing one
 breaks either the generator or local sgsg sessions.
 
 ``REQUIRED_SKILLS`` is short on purpose. It holds what a current model can't know:
-this workflow's gates, who may post a verdict, how a review arrives, and how to run
-many issues at once. ``docs/INSTALLED_SKILLS.md`` says what went and why, and what a
-skill has to show before it's added.
+this workflow's gates, who may post a verdict, how a review arrives, how to run many
+issues at once, and the owner's own ways of working. ``docs/INSTALLED_SKILLS.md``
+says what went and why, and what a skill has to show before it's added.
 
 These and ``backlog-grooming`` are exact copies from well-worn-tools.
 ``reference/skills.lock.json`` names the commit and a SHA-256 for every file.
@@ -59,8 +59,10 @@ REQUIRED_SKILLS = [
     "await-claude-review",
     "ci-debugging",
     "drain",
+    "file-naming-conventions",
     "max-quality-no-shortcuts",
     "stay-green",
+    "tracer-code",
 ]
 
 

@@ -471,8 +471,10 @@ class TestInitFlowIntegration:
             "await-claude-review",
             "ci-debugging",
             "drain",
+            "file-naming-conventions",
             "max-quality-no-shortcuts",
             "stay-green",
+            "tracer-code",
         ]
         assert sorted(path.name for path in skills_dir.iterdir()) == required_skills
 

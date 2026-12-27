@@ -22,11 +22,17 @@
     "drain": {
       "SKILL.md": "a151a2bc4290f66601edbe3ad2fefe980896f767af1422741119cf90bdd177b1"
     },
+    "file-naming-conventions": {
+      "SKILL.md": "7da486f27ae64323b1595027ed3d37fcbf92e6fc50ac7c092d419109348c3041"
+    },
     "max-quality-no-shortcuts": {
       "SKILL.md": "32bc0e017f453077dd00bb1ea441f9fa2f0abd3bb03fdcc02097e4a407dee84a"
     },
     "stay-green": {
       "SKILL.md": "14bc02eb9f660e56105a1a8fa5a937c7444a54562d8ba795a51d50f2f68b16ec"
+    },
+    "tracer-code": {
+      "SKILL.md": "974edc33a7a49225d990c483c494063bd16ff1f467b7aed790056503fa608184"
     }
   },
   "left_out": [
@@ -45,7 +51,6 @@
     "distribute-skills",
     "documentation",
     "error-handling",
-    "file-naming-conventions",
     "flare",
     "frontend-aesthetics",
     "git-workflow",
@@ -62,7 +67,6 @@
     "spec-decomposition",
     "status",
     "testing",
-    "tracer-code",
     "triage-and-plan",
     "ultracode",
     "user-facing-error-messages",
