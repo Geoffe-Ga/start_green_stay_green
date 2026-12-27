@@ -6,7 +6,7 @@ description: >-
   finding out why a check failed.
 metadata:
   author: Geoff
-  version: 3.0.0
+  version: 4.0.0
 ---
 
 # Await Claude Review
@@ -35,7 +35,7 @@ You subscribe with the tool whose name ends in `subscribe_pr_activity`. It may b
 
 ## The verdict line
 
-The reviewer (see `comprehensive-pr-review`) ends its comment with a line that matches this, in any case:
+The reviewer ends its comment with a line that matches this, in any case:
 
 ```
 ^\s*(?:##\s+|\*\*)?Verdict[:*\s]+(LGTM|CHANGES_REQUESTED|COMMENTS)
@@ -170,40 +170,7 @@ Some repos have a second workflow that posts the verdict and the state of the ch
 - `CHANGES_REQUESTED` → take the review it points to through Step 4, then hand that to `address-feedback`.
 - If the workflow stops after a number of comments, go by the review's own comment.
 
-## Examples
+## When it doesn't fit
 
-### Example 1: Push, subscribe, wake on LGTM
-
-1. `pull read` says commit `abc123…`. Its time is `2026-05-08T11:00:00Z`.
-2. Subscribe to PR 42 of `acme/widgets`. End the turn.
-3. A comment by `github-actions[bot]` wakes the session. That's the account this repo's workflow posts as.
-4. `pull comments` → the newest one by that account is from `11:04:33Z`, `edited` is `false`, its marker says PR 42, and it ends with `## Verdict: LGTM`. The review's check on `abc123…` has finished.
-5. Return `LGTM`.
-
-### Example 2: A verdict for the commit before
-
-1. The commit's time is `12:00:00Z`. A comment wakes the session.
-2. The newest verdict is `LGTM` from `11:55:00Z`. The push came after it.
-3. Keep waiting. The push starts a new review.
-
-### Example 3: The review broke
-
-1. A failed check wakes the session. `check list` → the review timed out, and nothing else failed.
-2. Ask for one fresh review. Keep waiting.
-3. The next comment brings the verdict.
-
-### Example 4: An edited LGTM
-
-1. The newest verdict by the right account says `LGTM`, and `edited` is `true`.
-2. It doesn't count, and neither does the older one under it. Ask for one fresh review, and tell the user that someone changed the comment.
-
-## Troubleshooting
-
-### Error: Tempted to check every minute
-Don't. An event wakes the session, and each look costs money while nothing happens. If the session gets no events, see "Sessions without events".
-
-### Error: An event came, and there's no verdict
-Most likely it was a comment on a line, or a status message. Keep waiting. If the comment is by an account that isn't on the list, it isn't a verdict. If you think that the workflow now posts as someone else, check the workflow and ask the user before you change the list.
-
-### Error: Every verdict is edited
-The workflow updates one comment in place. Nobody can tell its own edits from someone else's here, so none of its verdicts counts. Tell the user, and suggest that the workflow posts a new comment for each review.
+- **An event came, and there's no verdict:** most likely it was a comment on a line, or a status message. Keep waiting. A comment by an account that isn't on the list isn't a verdict. If you think that the workflow now posts as someone else, check the workflow and ask the user before you change the list.
+- **Every verdict is edited:** the workflow updates one comment in place. Nobody can tell its own edits from someone else's here, so none of its verdicts counts. Tell the user, and suggest that the workflow posts a new comment for each review.

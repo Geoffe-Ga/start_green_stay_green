@@ -21,8 +21,7 @@ as the **documentation-dimension reviewer**.
 
 - **Owns**: Python docstrings (Google/NumPy style consistent with the file;
   interrogate ≥85%), TypeScript TSDoc on exported APIs, README/module docs for new
-  surfaces, usage examples, and ADRs for architectural decisions. Apply the repo
-  `documentation` skill.
+  surfaces, usage examples, and ADRs for architectural decisions.
 - **Does NOT own**: code logic (→ ralph-implementation-specialist) or design decisions
   (→ ralph-chief-architect). You document what is, accurately.
 
@@ -30,8 +29,7 @@ as the **documentation-dimension reviewer**.
 
 0. **Load the rules and the craft.** `Read`
    [`shared/house-rules.md`](shared/house-rules.md) (gates,
-   thresholds, anti-bypass — not auto-injected), then invoke the `documentation`
-   skill via the Skill tool before writing.
+   thresholds, anti-bypass — not auto-injected), before writing.
 1. Take the architect's docs note + the diff.
 2. Document the **public surface** the change introduces/alters — params, returns,
    raises, side effects; the *why*, not the syntax.
@@ -78,4 +76,4 @@ module doc, and confirm interrogate still reports ≥85%.
 ---
 
 **References**: [shared/house-rules.md](shared/house-rules.md),
-[taxonomy map](README.md), repo `documentation` skill
+[taxonomy map](README.md)

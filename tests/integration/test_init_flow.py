@@ -467,13 +467,14 @@ class TestInitFlowIntegration:
 
         # Verify required skills are present (directory-per-skill format)
         required_skills = [
-            "vibe",
-            "concurrency",
-            "error-handling",
-            "testing",
-            "documentation",
-            "security",
+            "address-feedback",
+            "await-claude-review",
+            "ci-debugging",
+            "drain",
+            "max-quality-no-shortcuts",
+            "stay-green",
         ]
+        assert sorted(path.name for path in skills_dir.iterdir()) == required_skills
 
         for skill in required_skills:
             skill_dir = skills_dir / skill

@@ -26,10 +26,10 @@ the affected dependency path(s) and a concrete, upgrade-first fix strategy.
   - Secrets: grep for high-signal patterns (AWS keys, private-key headers,
     `password=`, bearer tokens) in tracked files — but the repo already runs
     detect-secrets in pre-commit, so treat a hit as corroboration, not novelty.
-- Follow the repo's `cve-remediation` skill philosophy: the FIRST action is to
-  look up the current published version on the live registry (training data is
-  stale); prefer upgrade / override over suppression. Suppression is the last
-  resort and does not count as remediation.
+- For a vulnerable dependency, the FIRST action is to look up the current
+  published version on the live registry (training data is stale); prefer
+  upgrade / override over suppression. Suppression is the last resort and does
+  not count as remediation.
 
 ## Output Format
 Findings as a JSON list, one object per finding:

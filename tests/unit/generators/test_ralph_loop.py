@@ -46,6 +46,7 @@ def fake_skills_dir(tmp_path: Path) -> Path:
     _write(root / "scan-issue-writer" / "SKILL.md")
     _write(root / "de-slopify" / "SKILL.md")
     _write(root / "discord-ralph-recap" / "SKILL.md")
+    _write(root / "backlog-grooming" / "SKILL.md")
     return root
 
 
@@ -90,6 +91,9 @@ class TestCopyRalphLoopNoWriter:
         assert (target / ".claude" / "skills" / "de-slopify" / "SKILL.md").is_file()
         assert (
             target / ".claude" / "skills" / "discord-ralph-recap" / "SKILL.md"
+        ).is_file()
+        assert (
+            target / ".claude" / "skills" / "backlog-grooming" / "SKILL.md"
         ).is_file()
 
     def test_raises_when_a_tree_is_missing(

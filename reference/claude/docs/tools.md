@@ -195,7 +195,7 @@ gh pr create --fill
 
 ## 2. Code Style
 
-The formatter and the linters settle style, so run `./scripts/format.sh` and `./scripts/lint.sh` rather than debating it. For naming and structure, see the [vibe skill](../skills/vibe/SKILL.md).
+The formatter and the linters settle style, so run `./scripts/format.sh` and `./scripts/lint.sh` rather than debating it. For naming and structure, follow the code around it.
 
 ## 3. Docstring Format
 

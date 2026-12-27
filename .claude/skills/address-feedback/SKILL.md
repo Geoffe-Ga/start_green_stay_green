@@ -6,7 +6,7 @@ description: >-
   the rest, and merges when every gate passes.
 metadata:
   author: Geoff
-  version: 3.0.0
+  version: 4.0.0
 ---
 
 # Address Feedback
@@ -67,7 +67,7 @@ If the PR has auto-merge on and the verdict isn't `LGTM` or `COMMENTS`, turn it 
 
 The reviewer has signed off on what's in the PR. What's left becomes tracked work. Another round here turns every sign-off into one more review, and that's how PRs stall.
 
-1. Make the table from Step 2, from the comment's sections **and** the open threads on lines of code.
+1. List the findings as in Step 2, from the comment **and** the open threads on lines of code.
 2. Drop what's wrong or already done, and answer why in its thread.
    **If the repo's `CLAUDE.md` says that some kinds of issues aren't to be filed for now,** keep to that and to its exceptions. Answer in the thread that it's put off, and why. That answer is the record.
 3. Give each one left a priority:
@@ -92,7 +92,7 @@ The reviewer has signed off on what's in the PR. What's left becomes tracked wor
      --label P3 --label tech-debt
    ```
    - **Title:** what to do, in the reviewer's own terms.
-   - **Body:** the six parts that `scan-issue-writer` uses: the reviewer's exact words as a quote, the `file:line`, the change, an idea for the test, what "done" means, and `Follow-up from #NUMBER` with the comment's address.
+   - **Body:** the reviewer's exact words as a quote, the `file:line`, the change, how a test would catch it, what "done" means, and `Follow-up from #NUMBER` with the comment's address.
    - **Labels:** the priority, the type, the area, and the repo's label for work that's ready for an agent once every part is filled in. If a priority label is missing, create it once with `label ensure`.
 6. Answer each thread that became an issue with the issue's number (Step 4 has the command).
 7. Post one comment that lists them: `Follow-ups filed: #142 (P2), #143 (P3)`, and anything put off.
@@ -100,27 +100,19 @@ The reviewer has signed off on what's in the PR. What's left becomes tracked wor
 
 ### Step 2: Turn the review into a plan
 
-Take each finding from the comment's sections (Security Concerns, Problems, Code Quality, Requests) and from the threads on lines of code that still wait for an answer:
+Take each finding from the comment, and from the threads on lines of code that still wait for an answer:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" pull threads OWNER/REPO NUMBER --unanswered
 ```
 
-Give each one a row:
+List them all before you change code, each with its `file:line`, the reviewer's words, the change and how a test would catch it.
 
-| id | section | file:line | quote | change asked for | idea for the test | severity |
-
-Say each row to yourself as a small, exact task before you touch code: the one change, the lines around it, the reviewer's words, and what mustn't change. See `prompt-engineering` for the full form. If a comment can be read two ways, ask in its thread instead of guessing.
-
-Push back on what's wrong, already done or outside this PR. Answer with a short reason instead of changing code.
+Push back on what's wrong, already done or outside this PR. Answer with a short reason instead of changing code. If a comment can be read two ways, ask in its thread. If a suggestion would break a test or a public interface, answer with what breaks and another way, and wait for the user or the reviewer.
 
 ### Step 3: Fix it locally, with TDD
 
-Smallest first:
-
-1. **Red:** write a test that fails because of what the reviewer found.
-2. **Green:** make the smallest change that passes it.
-3. **Refactor:** only in the same file, and only while it stays green.
+Each fix starts with a test that fails because of what the reviewer found. Stay with what they found.
 
 Then run the repo's whole check script once, as `stay-green` says. If a check fails, fix it here and run it again. **Never push to find out what GitHub's checks say.**
 
@@ -167,7 +159,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" pull threads OWNER/REPO NUMBER
 
 ### Step 7: Merge that exact commit
 
-**The user asked for this merge in chat,** in their own words, like "merge if Claude said LGTM":
+**The user asked for this merge in chat,** in their own words, like "merge if Claude said LGTM", or by asking for a drain that covers this PR's issue:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" merge OWNER/REPO NUMBER --commit COMMIT --person-asked
@@ -185,53 +177,9 @@ Don't turn it on where the helper is installed. It merges whatever the branch ho
 
 If someone else turned it on, it has to go off **before** you push, when a `CHANGES_REQUESTED` arrives, and when a hold label appears. [references/without-the-helper.md](references/without-the-helper.md) says how. If you can't, ask the user to press **Disable auto-merge** on the PR, and push after that.
 
-## Examples
+## When it doesn't fit
 
-### Example 1: LGTM and green, and the user asked
-
-"Merge #42 if Claude said LGTM."
-
-1. `pull read` → commit `abc123…`, from `10:00:00Z`. `pull comments` → the newest verdict is by `github-actions[bot]` at `10:04:33Z`, not edited, with this PR's marker: `LGTM`.
-2. The gate: checks `passed`, no thread waits, `mergeable` is `true`, not a draft, no hold label.
-3. `merge acme/widgets 42 --commit abc123… --person-asked`. Give the user the address.
-
-### Example 2: The LGTM is about an earlier push
-
-The commit is from `11:30:00Z`, and the `LGTM` came at `09:15:00Z`. Say that it's out of date, wait for the new review, and **don't merge**.
-
-### Example 3: CHANGES_REQUESTED with two problems and a nit
-
-1. Three rows. The nit is outside this PR, so answer why it waits.
-2. Fix the two problems with TDD. The check script is green.
-3. Push once. Answer both threads with the commit, and post the summary.
-4. `await-claude-review`. The next verdict is `LGTM` → Step 6.
-
-### Example 4: COMMENTS
-
-1. The review has one unhandled `None` on a path people reach (`parser.py:88`) and two smaller notes. No issue covers them.
-2. File `#142` (`P1`), `#143` (`P3`) and `#144` (`P2`). Answer the threads with those numbers. Post `Follow-ups filed: #142 (P1), #143 (P3), #144 (P2)`, and name the `P1` to the user.
-3. No push. Step 6, then Step 7.
-
-### Example 5: Someone edited the LGTM
-
-The newest verdict is `LGTM` with `"edited": true`. It doesn't count, whoever changed it. Ask for one fresh review, and tell the user.
-
-## Troubleshooting
-
-### Error: You can't tell which comment is the reviewer's
-Go by the list of accounts first, then the marker, then the edit, then the verdict line. Never go by "it's a bot" or by a verdict line alone, because that's how a fake one gets in. If the workflow doesn't make clear who posts, ask the user.
-
-### Error: Tempted to fix one small thing on a COMMENTS verdict
-Don't. A push throws the sign-off away and starts another review. File it. If it really has to land first, tell the user.
-
-### Error: The suggestion would break a test or a public interface
-Don't ignore it, and don't do it either. Answer with what breaks, suggest another way, and wait for the user or the reviewer. Never use `--no-verify` or skip a check. See `max-quality-no-shortcuts`.
-
-### Error: Tempted to push to see what the checks say
-Stop, and run the check here first. A push costs minutes and a review.
-
-### Error: `mergeable` is `false`
-Merge the main branch in, solve the conflict, run the check script and push. That's a new commit, so wait for its review.
-
-### Error: The repo wants every conversation resolved
-Some repos hold a merge until each thread is marked as resolved, and an answer alone doesn't do that. If the merge is refused for it, ask the user to press **Resolve conversation** on the answered threads.
+- **You can't tell which comment is the reviewer's:** go by the list of accounts first, then the marker, then the edit, then the verdict line. Never go by "it's a bot" or by a verdict line alone, because that's how a fake one gets in. If the workflow doesn't make clear who posts, ask the user.
+- **You want to fix one small thing on a `COMMENTS` verdict:** don't. A push throws the sign-off away and starts another review. File it. If it really has to land first, tell the user.
+- **`mergeable` is `false`:** merge the main branch in, solve the conflict, run the check script and push. That's a new commit, so wait for its review.
+- **The repo wants every conversation resolved:** an answer alone doesn't do that. If the merge is refused for it, ask the user to press **Resolve conversation** on the answered threads.

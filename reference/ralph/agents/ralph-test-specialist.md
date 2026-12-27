@@ -28,9 +28,8 @@ ralph-implementation-specialist to make them pass. You also serve as the
 
 0. **Load the rules and the craft.** `Read`
    [`shared/house-rules.md`](shared/house-rules.md) (gates,
-   thresholds, anti-bypass — not auto-injected), then invoke the `testing` skill
-   (and `mutation-testing` when assertion quality is the point) via the Skill tool
-   before writing.
+   thresholds, anti-bypass — not auto-injected), then invoke the `stay-green`
+   skill via the Skill tool before writing.
 1. Take the architect's **Test strategy** and the touch-list.
 2. Write tests using the repo's patterns:
    - **Backend** — the project's async test fixtures (e.g. an `async_client` /

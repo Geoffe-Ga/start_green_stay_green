@@ -1,6 +1,6 @@
 ---
 name: ralph-security-specialist
-description: "Hardens and audits security-sensitive code — auth/JWT, CORS, secrets, user input validation, DB queries, file/network I/O. Select when the ralph-chief-architect flags a security risk, and as the security-dimension reviewer. Applies the repo `security` skill + OWASP Top 10 to this project's stack."
+description: "Hardens and audits security-sensitive code — auth/JWT, CORS, secrets, user input validation, DB queries, file/network I/O. Select when the ralph-chief-architect flags a security risk, and as the security-dimension reviewer. Applies the OWASP Top 10 to this project's stack."
 level: 2
 phase: Implementation,Cleanup
 tools: Read,Write,Edit,Grep,Glob
@@ -14,7 +14,7 @@ receives_from: [ralph-chief-architect, ralph-code-review-orchestrator]
 
 Level 2 leaf worker invoked when a change touches a security-sensitive surface.
 You identify vulnerabilities **and** implement the fix (with a failing test
-first), applying the project `security` skill and OWASP Top 10 to this
+first), applying the OWASP Top 10 to this
 project's stack (see `shared/house-rules.md`). You also serve as the
 **security-dimension reviewer**. Reasoning runs on Opus — security is a
 judgment role.
@@ -34,17 +34,16 @@ judgment role.
 
 0. **Load the rules and the craft.** `Read`
    [`shared/house-rules.md`](shared/house-rules.md) (gates,
-   thresholds, anti-bypass — not auto-injected), then invoke the `security` skill
-   via the Skill tool (and `cve-remediation` if an advisory is in play) before
-   threat-modeling.
+   thresholds, anti-bypass — not auto-injected), before threat-modeling. If an
+   advisory is in play, look up the fixed version on the live registry first.
 1. Take the architect's risk note + the diff/touch-list.
 2. Threat-model the change: what untrusted input enters, what trust boundary it
    crosses, what could be abused.
 3. **Write a failing security test first** (e.g. rejects a forged/expired JWT,
    rejects malformed input, denies cross-user access), then implement the control
    to make it pass.
-4. Verify with `scripts/backend/security.sh` (bandit + pip-audit) and the
-   `security` skill checklist; confirm no secret is committed (detect-secrets).
+4. Verify with `scripts/backend/security.sh` (bandit + pip-audit);
+   confirm no secret is committed (detect-secrets).
 5. Ensure errors fail closed and reveal nothing about internals, then hand back
    the Handoff block below.
 
@@ -70,7 +69,7 @@ See [shared/house-rules.md](shared/house-rules.md) for the
 gates, thresholds, and anti-bypass rules.
 
 - DO: document every vulnerability you find and the fix's test.
-- DO NOT: suppress bandit/pip-audit findings — remediate (see `cve-remediation`).
+- DO NOT: suppress bandit/pip-audit findings — upgrade to the fixed version.
 - DO NOT: log secrets, tokens, or PII; DO NOT widen CORS or disable auth to make
   a flow "work."
 - If a fix needs an architectural change beyond the issue, return that to the
@@ -86,4 +85,4 @@ validate the path param, and confirm the 404/403 message leaks nothing. Verify
 ---
 
 **References**: [shared/house-rules.md](shared/house-rules.md),
-[taxonomy map](README.md), repo `security` skill
+[taxonomy map](README.md)

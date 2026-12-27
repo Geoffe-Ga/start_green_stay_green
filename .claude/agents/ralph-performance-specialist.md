@@ -30,8 +30,7 @@ green tests. You also serve as the **performance-dimension reviewer**.
 
 0. **Load the rules.** `Read`
    [`shared/house-rules.md`](shared/house-rules.md) (gates,
-   thresholds, anti-bypass — not auto-injected) before measuring; invoke the
-   `concurrency` skill via the Skill tool when the fix touches async/parallel code.
+   thresholds, anti-bypass — not auto-injected) before measuring.
 1. Take the architect's risk note + the touch-list.
 2. **Profile / reason about complexity first** — identify the actual bottleneck
    (query count, Big-O, re-render cause). Don't micro-optimize on a hunch.

@@ -62,8 +62,8 @@ gates and anti-bypass rules.
 
 - Read-only: never edit manifests/lockfiles — hand fixes to the
   ralph-implementation-specialist.
-- Defer CVE/advisory remediation to the ralph-security-specialist + `cve-remediation`
-  skill; flag, don't suppress.
+- Defer CVE/advisory remediation to the ralph-security-specialist; flag,
+  don't suppress.
 
 ## Example
 

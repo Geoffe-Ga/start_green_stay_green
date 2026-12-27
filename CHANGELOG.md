@@ -11,6 +11,23 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Added
+
+- **New projects get `drain`.** It takes a set of issues from open to merged:
+  as many at once as can't collide, one CI run for each pull request, a look at
+  the running app before a visible change, and a merge once every gate passes
+  (#741).
+
+### Changed
+
+- **A new project gets 6 skills in place of 24.** The five that stay hold this
+  workflow's own rules, and they're shorter. The other 18 taught what a current
+  model does unasked or what the project's checks already enforce.
+  [Installed skills](docs/INSTALLED_SKILLS.md) says why each one went and how to
+  add it back. A project that has them keeps them (#741).
+- The Ralph loop's agents no longer call skills outside that set, and
+  `--with-ralph-loop` brings `backlog-grooming` along (#741).
+
 ## [1.1.1] — 2026-12-26
 
 ### Added

@@ -7,10 +7,10 @@ description: >-
   Do NOT use for PR code review (use comprehensive-pr-review) or
   issue-first development workflow and PR creation (use git-workflow),
   filing one new bug or feature report (use flare), or implementing the
-  backlog autonomously (use ultracode).
+  backlog autonomously (use drain).
 metadata:
   author: Geoff
-  version: 1.1.0
+  version: 1.1.1
 ---
 
 # Backlog Grooming
