@@ -11,6 +11,8 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-27
+
 ### Added
 
 - **New projects get `drain`.** It takes a set of issues from open to merged:
@@ -484,6 +486,7 @@ for the methodology.
 [#313]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/313
 [#314]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/314
 [#315]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/315
-[Unreleased]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/Geoffe-Ga/start_green_stay_green/releases/tag/v1.1.0
