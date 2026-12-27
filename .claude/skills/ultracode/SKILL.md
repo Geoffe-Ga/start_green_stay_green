@@ -8,15 +8,14 @@ description: >-
   inline work, drives each issue through the TDD/quality gates via stay-green,
   answers the PR reviewer via address-feedback, merges autonomously on
   green + LGTM, and re-arms its own wake every single turn so the loop never
-  dies silently. Use when the user says "ultracode", "drain the backlog",
-  "work the backlog until it's empty", "run the fleet", "keep going on the
-  issues", or invokes /loop over backlog work. Do NOT use for a single named
-  issue (use stay-green, or the repo's own per-issue worker contract), for
-  reviewing one PR (use comprehensive-pr-review), or for backlog triage with no
-  intent to implement (use backlog-grooming).
+  dies silently. Use only when the user says "ultracode" or "run the fleet", in
+  a session that has the Workflow and ScheduleWakeup tools. For "drain the
+  backlog" or any other set of issues, use drain. Do NOT use for a single named
+  issue (use stay-green), for reviewing one PR (use comprehensive-pr-review), or
+  for backlog triage with no intent to implement (use backlog-grooming).
 metadata:
   author: Geoff
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # Ultracode

@@ -53,7 +53,7 @@ Create any that don't exist (`gh label create <name> --color <hex> --description
 | `wire-in` | Family 3 finding whose remedy is connect-it + e2e test (not delete) | `#0052cc` |
 | `refactor` | Bloaters / couplers / verbosity | `#fbca04` |
 | `tech-debt` | Architecture / change-preventers | `#e99695` |
-| `security` | Family 10 (work itself defers to the `security` skill) | `#b60205` |
+| `security` | Family 10 | `#b60205` |
 | `tests` | Family 9 testing slop | `#0e8a16` |
 | `blocked` / `needs-spec` | Not ready for autonomous pickup | `#000000` |
 
@@ -165,7 +165,7 @@ sub-issues API. Mark dependents `blocked` per the picker rule above.
 ## `gh` filing recipes (file-based bodies, never inline strings)
 
 Write the body to a temp file in the scratchpad, then file it. This avoids shell
-quoting bugs and matches the repo's `git-workflow` convention.
+quoting bugs.
 
 ```bash
 SCRATCH="${SCRATCHPAD:-/tmp}"; BODY="$SCRATCH/deslop-issue.md"

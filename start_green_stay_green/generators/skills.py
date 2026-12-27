@@ -12,7 +12,12 @@ The trees are kept in lockstep (both updated in the same commit). They are
 not deduplicated because the two consumers are independent: removing one
 breaks either the generator or local sgsg sessions.
 
-The skills in ``REQUIRED_SKILLS`` are exact copies from well-worn-tools.
+``REQUIRED_SKILLS`` is short on purpose. It holds what a current model can't know:
+this workflow's gates, who may post a verdict, how a review arrives, and how to run
+many issues at once. ``docs/INSTALLED_SKILLS.md`` says what went and why, and what a
+skill has to show before it's added.
+
+These and ``backlog-grooming`` are exact copies from well-worn-tools.
 ``reference/skills.lock.json`` names the commit and a SHA-256 for every file.
 Change a skill there, never here. Then run App Goblin's sync script from a clone
 of App Goblin beside this one, with ``--commit`` and the new commit, and copy the
@@ -20,10 +25,9 @@ result over ``.claude/skills/``:
 
     python3 scripts/sync_skills.py --into ../start_green_stay_green/reference
 
-Two of the skills under ``reference/skills/`` — ``scan-issue-writer`` and
-``de-slopify`` — are NOT in ``REQUIRED_SKILLS`` below and are never copied
-by this generator. They belong to the opt-in Ralph fleet-loop bundle and
-are copied only when ``green init --with-ralph-loop`` is passed, by
+The other skills under ``reference/skills/`` are NOT in ``REQUIRED_SKILLS`` below
+and are never copied by this generator. They belong to the opt-in Ralph fleet-loop
+bundle and are copied only when ``green init --with-ralph-loop`` is passed, by
 :func:`start_green_stay_green.generators.ralph_loop.copy_ralph_loop`.
 """
 
@@ -52,29 +56,11 @@ REFERENCE_SKILLS_DIR = ASSET_ROOT / "reference" / "skills"
 # Required skills that must be present (directory names)
 REQUIRED_SKILLS = [
     "address-feedback",
-    "architectural-decisions",
     "await-claude-review",
-    "backlog-grooming",
-    "bug-squashing-methodology",
     "ci-debugging",
-    "comprehensive-pr-review",
-    "concurrency",
-    "cve-remediation",
-    "documentation",
-    "error-handling",
-    "file-naming-conventions",
-    "frontend-aesthetics",
-    "git-workflow",
+    "drain",
     "max-quality-no-shortcuts",
-    "mutation-testing",
-    "prompt-engineering",
-    "security",
-    "skill-craft",
     "stay-green",
-    "testing",
-    "tracer-code",
-    "user-facing-error-messages",
-    "vibe",
 ]
 
 
@@ -83,7 +69,7 @@ class SkillGenerationResult:
     """Result from skill generation.
 
     Attributes:
-        skill_name: Name of the skill directory (e.g., "vibe").
+        skill_name: Name of the skill directory (e.g., "drain").
         content: Generated/tuned skill content.
         tuned: Whether content was tuned (vs just copied).
         changes: List of changes made during tuning.
@@ -186,7 +172,7 @@ class SkillsGenerator(BaseGenerator):
         """Load skill content from reference directory.
 
         Args:
-            skill_name: Name of skill directory (e.g., "vibe").
+            skill_name: Name of skill directory (e.g., "drain").
 
         Returns:
             Skill content as string.
@@ -268,8 +254,8 @@ class SkillsGenerator(BaseGenerator):
             >>> results = await generator.generate_all_skills(
             ...     target_context="Django web application"
             ... )
-            >>> print(results["vibe"].content)
-            # Vibe Skill
+            >>> print(results["drain"].content)
+            # Drain
             ...
         """
         # Validate reference directory

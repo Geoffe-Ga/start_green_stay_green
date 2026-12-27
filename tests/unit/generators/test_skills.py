@@ -28,14 +28,14 @@ class TestSkillGenerationResult:
     def test_skill_generation_result_creation(self) -> None:
         """Test creating SkillGenerationResult with all fields."""
         result = SkillGenerationResult(
-            skill_name="vibe",
-            content="# Vibe Skill\n\nContent here",
+            skill_name="drain",
+            content="# Drain Skill\n\nContent here",
             tuned=True,
             changes=["Change 1", "Change 2"],
         )
 
-        assert result.skill_name == "vibe"
-        assert result.content == "# Vibe Skill\n\nContent here"
+        assert result.skill_name == "drain"
+        assert result.content == "# Drain Skill\n\nContent here"
         assert result.tuned
         assert len(result.changes) == 2
 
@@ -133,8 +133,8 @@ class TestSkillsGeneratorValidation:
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
 
-        # Create only one skill (vibe) - missing the others
-        _create_skill(skills_dir, "vibe", "# Vibe")
+        # Create only one skill (drain) - missing the others
+        _create_skill(skills_dir, "drain", "# Drain")
 
         generator = SkillsGenerator(orchestrator, reference_dir=skills_dir)
 
@@ -166,11 +166,11 @@ class TestSkillsGeneratorLoadSkill:
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
 
-        skill_content = "# Vibe Skill\n\nContent here"
-        _create_skill(skills_dir, "vibe", skill_content)
+        skill_content = "# Drain Skill\n\nContent here"
+        _create_skill(skills_dir, "drain", skill_content)
 
         generator = SkillsGenerator(orchestrator, reference_dir=skills_dir)
-        loaded_content = generator._load_skill("vibe")
+        loaded_content = generator._load_skill("drain")
 
         assert loaded_content == skill_content
 
@@ -213,12 +213,12 @@ class TestSkillsGeneratorTuneSkill:
         mocker.patch.object(generator.tuner, "tune", return_value=mock_tuning_result)
 
         result = await generator.tune_skill(
-            skill_name="vibe",
+            skill_name="drain",
             skill_content="# Original Vibe Skill",
             target_context="Django web application",
         )
 
-        assert result.skill_name == "vibe"
+        assert result.skill_name == "drain"
         assert result.content == "# Tuned Vibe Skill\n\nAdapted content"
         assert result.tuned
         assert len(result.changes) == 2
@@ -252,12 +252,12 @@ class TestSkillsGeneratorTuneSkill:
         mocker.patch.object(generator.tuner, "tune", return_value=mock_tuning_result)
 
         result = await generator.tune_skill(
-            skill_name="vibe",
+            skill_name="drain",
             skill_content="# Original Vibe Skill",
             target_context="Django web application",
         )
 
-        assert result.skill_name == "vibe"
+        assert result.skill_name == "drain"
         assert result.content == "# Original Vibe Skill"
         assert not result.tuned
         assert result.changes == ["[DRY RUN] No changes made"]
@@ -437,16 +437,16 @@ class TestSkillsGeneratorLoggerBehavior:
         """Test logger.info called with skill name when loading."""
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
-        _create_skill(skills_dir, "vibe", "# Vibe Skill")
+        _create_skill(skills_dir, "drain", "# Drain Skill")
 
         orchestrator = mocker.Mock()
         mock_logger = mocker.patch("start_green_stay_green.generators.skills.logger")
 
         generator = SkillsGenerator(orchestrator, reference_dir=skills_dir)
-        content = generator._load_skill("vibe")
+        content = generator._load_skill("drain")
 
-        assert content == "# Vibe Skill"
-        mock_logger.info.assert_any_call("Loading skill: %s", "vibe")
+        assert content == "# Drain Skill"
+        mock_logger.info.assert_any_call("Loading skill: %s", "drain")
 
     @pytest.mark.asyncio
     async def test_tune_skill_without_tuner_logs_copy_message(
@@ -466,13 +466,13 @@ class TestSkillsGeneratorLoggerBehavior:
         )
 
         result = await generator.tune_skill(
-            skill_name="vibe",
+            skill_name="drain",
             skill_content="# Original",
             target_context="Target",
         )
 
         assert not result.tuned
-        mock_logger.info.assert_any_call("Copying skill %s (no AI tuning)", "vibe")
+        mock_logger.info.assert_any_call("Copying skill %s (no AI tuning)", "drain")
 
     @pytest.mark.asyncio
     async def test_tune_skill_with_tuner_logs_tuning_message(
@@ -497,12 +497,12 @@ class TestSkillsGeneratorLoggerBehavior:
         generator.tuner.tune = mocker.AsyncMock(return_value=mock_tune_result)  # type: ignore[method-assign]
 
         await generator.tune_skill(
-            skill_name="vibe",
+            skill_name="drain",
             skill_content="# Original",
             target_context="Target Context",
         )
 
-        mock_logger.info.assert_any_call("Tuning skill %s for target context", "vibe")
+        mock_logger.info.assert_any_call("Tuning skill %s for target context", "drain")
 
     @pytest.mark.asyncio
     async def test_generate_all_skills_logs_completion(
@@ -531,8 +531,10 @@ class TestSkillsGeneratorLoggerBehavior:
 
         # Verify logger called for each skill with change count
         log_calls = [str(call) for call in mock_logger.info.call_args_list]
-        vibe_log = [call for call in log_calls if "vibe" in call and "changes" in call]
-        assert vibe_log
+        drain_log = [
+            call for call in log_calls if "drain" in call and "changes" in call
+        ]
+        assert drain_log
 
     @pytest.mark.asyncio
     async def test_tune_skill_without_orchestrator_returns_exact_content(
@@ -551,7 +553,7 @@ class TestSkillsGeneratorLoggerBehavior:
 
         original = "# Original\n\nWith special chars: !@#$%"
         result = await generator.tune_skill(
-            skill_name="vibe",
+            skill_name="drain",
             skill_content=original,
             target_context="Target",
         )
@@ -573,7 +575,7 @@ class TestSkillsGeneratorLoggerBehavior:
 
         # Case 1: No tuner (None)
         gen_no_ai = SkillsGenerator(orchestrator=None, reference_dir=skills_dir)
-        result_no_ai = await gen_no_ai.tune_skill("vibe", "# Content", "Target")
+        result_no_ai = await gen_no_ai.tune_skill("drain", "# Content", "Target")
         assert gen_no_ai.tuner is None
         assert not result_no_ai.tuned
 
@@ -587,7 +589,7 @@ class TestSkillsGeneratorLoggerBehavior:
         gen_with_ai.tuner = mocker.Mock()
         gen_with_ai.tuner.tune = mocker.AsyncMock(return_value=mock_tune_result)  # type: ignore[method-assign]
 
-        result_with_ai = await gen_with_ai.tune_skill("vibe", "# Content", "Target")
+        result_with_ai = await gen_with_ai.tune_skill("drain", "# Content", "Target")
         assert gen_with_ai.tuner is not None
         assert result_with_ai.content == "# Tuned"  # Tuned version
 
@@ -611,29 +613,11 @@ class TestSkillsModuleConstants:
         """Test REQUIRED_SKILLS contains the exact expected entries in order."""
         assert REQUIRED_SKILLS == [
             "address-feedback",
-            "architectural-decisions",
             "await-claude-review",
-            "backlog-grooming",
-            "bug-squashing-methodology",
             "ci-debugging",
-            "comprehensive-pr-review",
-            "concurrency",
-            "cve-remediation",
-            "documentation",
-            "error-handling",
-            "file-naming-conventions",
-            "frontend-aesthetics",
-            "git-workflow",
+            "drain",
             "max-quality-no-shortcuts",
-            "mutation-testing",
-            "prompt-engineering",
-            "security",
-            "skill-craft",
             "stay-green",
-            "testing",
-            "tracer-code",
-            "user-facing-error-messages",
-            "vibe",
         ]
 
 
@@ -668,7 +652,7 @@ class TestSkillsGeneratorErrorMessages:
         orchestrator = create_autospec(AIOrchestrator)
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
-        _create_skill(skills_dir, "vibe", "# Vibe")
+        _create_skill(skills_dir, "drain", "# Drain")
         generator = SkillsGenerator(orchestrator, reference_dir=skills_dir)
 
         with pytest.raises(ValueError, match="Missing required") as exc:
@@ -682,7 +666,7 @@ class TestSkillsGeneratorErrorMessages:
         skills_dir = tmp_path / "skills"
         skills_dir.mkdir()
         # Create all but two skills so exactly two are reported missing.
-        present = [s for s in REQUIRED_SKILLS if s not in ("testing", "vibe")]
+        present = [s for s in REQUIRED_SKILLS if s not in ("drain", "stay-green")]
         for skill in present:
             _create_skill(skills_dir, skill, f"# {skill}")
         generator = SkillsGenerator(orchestrator, reference_dir=skills_dir)
@@ -690,7 +674,7 @@ class TestSkillsGeneratorErrorMessages:
         with pytest.raises(ValueError, match="Missing required") as exc:
             generator._validate_reference_dir()
 
-        assert str(exc.value) == "Missing required skills: testing, vibe"
+        assert str(exc.value) == "Missing required skills: drain, stay-green"
 
     def test_missing_when_dir_present_but_skill_md_absent(self, tmp_path: Path) -> None:
         """Test a skill dir without SKILL.md still counts as missing (or vs and)."""
@@ -700,13 +684,13 @@ class TestSkillsGeneratorErrorMessages:
         for skill in REQUIRED_SKILLS:
             _create_skill(skills_dir, skill, f"# {skill}")
         # Remove SKILL.md from one skill but keep its directory present.
-        (skills_dir / "vibe" / "SKILL.md").unlink()
+        (skills_dir / "drain" / "SKILL.md").unlink()
         generator = SkillsGenerator(orchestrator, reference_dir=skills_dir)
 
         with pytest.raises(ValueError, match="Missing required") as exc:
             generator._validate_reference_dir()
 
-        assert str(exc.value) == "Missing required skills: vibe"
+        assert str(exc.value) == "Missing required skills: drain"
 
     def test_skill_file_not_found_message_exact(self, tmp_path: Path) -> None:
         """Test load_skill error message uses exact prefix text."""
@@ -752,7 +736,7 @@ class TestSkillsGeneratorTuneCallArgs:
         generator.tuner = mocker.Mock()
         generator.tuner.tune = mock_tune  # type: ignore[method-assign]
 
-        await generator.tune_skill("vibe", "# Original", "Target")
+        await generator.tune_skill("drain", "# Original", "Target")
 
         assert mock_tune.await_args is not None
         assert (
@@ -785,4 +769,4 @@ class TestSkillsGeneratorTuneCallArgs:
 
         await generator.generate_all_skills(target_context="Target")
 
-        mock_logger.info.assert_any_call("Generated skill %s (%d changes)", "vibe", 3)
+        mock_logger.info.assert_any_call("Generated skill %s (%d changes)", "drain", 3)

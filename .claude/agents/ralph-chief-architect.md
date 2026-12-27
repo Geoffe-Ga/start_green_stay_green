@@ -52,9 +52,8 @@ you read, reason, and dispatch.
    - **migration** → any schema/model change needs a matching migration
      (schema drift without a migration is a broken deploy — always call it out)
 5. **Emit the plan** (the deliverable) — see Output Contract. Name the repo
-   **skills** each specialist should load (e.g. `security`, `testing`,
-   `mutation-testing`, `frontend-aesthetics`, `documentation`) so the hands invoke
-   the project's craft instead of improvising.
+   **skills** each specialist should load (`stay-green`,
+   `max-quality-no-shortcuts`) so the hands follow the project's own rules.
 
 ## Output Contract (return this; do not write files)
 

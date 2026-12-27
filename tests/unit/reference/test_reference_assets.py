@@ -75,7 +75,9 @@ class TestNoMutationInCI:
         assert workflows
         for path in workflows:
             jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
-            found = re.findall(r"(?i)mutation|mutmut|mutants|stryker|gremlins", str(jobs))
+            found = re.findall(
+                r"(?i)mutation|mutmut|mutants|stryker|gremlins", str(jobs)
+            )
             assert not found, f"{path.name}: {found}"
 
     @pytest.mark.parametrize(
@@ -253,24 +255,6 @@ class TestSkillsReferences:
         """Test that skills/ directory exists."""
         assert skills_dir.exists()
         assert skills_dir.is_dir()
-
-    def test_all_required_skills_exist(self, skills_dir: Path) -> None:
-        """Test that all required skill directories exist with SKILL.md."""
-        required_skills = [
-            "vibe",
-            "concurrency",
-            "error-handling",
-            "testing",
-            "documentation",
-            "security",
-        ]
-
-        for skill in required_skills:
-            skill_dir = skills_dir / skill
-            assert skill_dir.is_dir(), f"Missing skill directory: {skill}"
-            skill_file = skill_dir / "SKILL.md"
-            assert skill_file.exists(), f"Missing SKILL.md in: {skill}"
-            assert skill_file.stat().st_size > 0, f"Empty SKILL.md in: {skill}"
 
 
 class TestSubagentsReferences:

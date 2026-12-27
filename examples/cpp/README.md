@@ -47,7 +47,7 @@ repository (`reference/subagents/`, `.claude/skills/`, templates):
 
 - `.claude/agents/` — 8 AI subagent profiles
 - `.claude/docs/` + `CLAUDE.md` — modular AI project context
-- `.claude/skills/` — 23 Claude Code skills
+- `.claude/skills/` — the installed Claude Code skills
 - `.github/workflows/code-review.yml` — AI code-review workflow
 - `README.md` — project readme
 - `plans/architecture/` — include-boundary architecture enforcement

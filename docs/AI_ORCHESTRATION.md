@@ -212,7 +212,7 @@ config = {
     "project_name": "my-app",
     "language": "python",
     "scripts": ["check-all.sh", "test.sh", "lint.sh"],
-    "skills": ["stay-green.md", "mutation-testing.md"]
+    "skills": ["drain", "stay-green"]
 }
 
 result = generator.generate(config)

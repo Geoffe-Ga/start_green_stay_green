@@ -187,6 +187,7 @@ Copies reference Claude Code skills to project.
 
 **Example**:
 ```python
+import shutil
 from pathlib import Path
 from start_green_stay_green.generators.skills import REQUIRED_SKILLS
 from start_green_stay_green.generators.skills import REFERENCE_SKILLS_DIR
@@ -199,13 +200,18 @@ skills_dir.mkdir(parents=True, exist_ok=True)
 for skill_name in REQUIRED_SKILLS:
     source = REFERENCE_SKILLS_DIR / skill_name
     target = skills_dir / skill_name
-    target.write_text(source.read_text())
+    shutil.copytree(source, target, dirs_exist_ok=True)
 ```
 
 **Available Skills**:
-- `stay-green.md` - Stay Green workflow
-- `mutation-testing.md` - Mutation testing
-- `comprehensive-pr-review.md` - PR review checklist
+- `drain` - build and merge a set of issues, as many at once as fit
+- `stay-green` - a failing test first, then the check script
+- `max-quality-no-shortcuts` - fix the cause and don't silence the check
+- `ci-debugging` - find out why a check failed on GitHub
+- `await-claude-review` - wait for the review's verdict without polling
+- `address-feedback` - act on the verdict, and merge when every gate passes
+
+[Which skills a new app gets](INSTALLED_SKILLS.md) says why it's these six.
 
 **Reference Directory**: `reference/skills/` in package. The required skills are exact
 copies of the commit in `reference/skills.lock.json`, so change them at their source.
@@ -299,9 +305,8 @@ project_config = {
         "mutation.sh"
     ],
     "skills": [
-        "stay-green.md",
-        "mutation-testing.md",
-        "comprehensive-pr-review.md"
+        "drain",
+        "stay-green"
     ]
 }
 

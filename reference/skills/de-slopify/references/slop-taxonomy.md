@@ -205,7 +205,7 @@ anything itself.
 
 ## Family 10 — Security & Safety Slop
 
-(Defer deep work to the `security` skill; this catalog only flags candidates.)
+(This catalog only flags candidates.)
 
 | Smell | The tell | Corroboration hint |
 |-------|----------|--------------------|
@@ -215,7 +215,7 @@ anything itself.
 | **Permissive CORS / wildcard** | `allow_origins=["*"]` with credentials | confirm config. |
 | **Weak crypto / homemade auth** | md5/sha1 for passwords, custom token signing | confirm the primitive. |
 | **Sensitive data in logs** | logging tokens, PII, journal contents | grep log calls near sensitive fields. |
-| **Vulnerable dependency** | pinned dep with a known CVE | pip-audit / npm audit (defer fix to `cve-remediation`). |
+| **Vulnerable dependency** | pinned dep with a known CVE | pip-audit / npm audit (the fix is an upgrade). |
 
 ---
 

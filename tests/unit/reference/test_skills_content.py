@@ -1,7 +1,8 @@
 """Tests for skills content quality (Issue #23: Verify Skills).
 
 This test file verifies that all skills follow the directory-per-skill
-format with YAML frontmatter and consistent section structure.
+format with YAML frontmatter and a title. It asks for no fixed sections: a
+section that every skill must have gets filled with what the model knows already.
 """
 
 from pathlib import Path
@@ -36,38 +37,6 @@ class TestSkillsStructure:
             assert skill_file.exists(), f"Missing SKILL.md in: {skill}"
             assert skill_file.stat().st_size > 0, f"Empty SKILL.md in: {skill}"
 
-    def test_vibe_skill_structure(self, skills_dir: Path) -> None:
-        """Test vibe skill has required sections."""
-        vibe_path = skills_dir / "vibe" / "SKILL.md"
-        content = vibe_path.read_text()
-
-        required_sections = [
-            "# Vibe",
-            "## Instructions",
-            "## Examples",
-            "## Troubleshooting",
-        ]
-
-        for section in required_sections:
-            assert section in content, f"vibe SKILL.md missing section: {section}"
-
-    def test_concurrency_skill_structure(self, skills_dir: Path) -> None:
-        """Test concurrency skill has required sections."""
-        concurrency_path = skills_dir / "concurrency" / "SKILL.md"
-        content = concurrency_path.read_text()
-
-        required_sections = [
-            "# Concurrency",
-            "## Instructions",
-            "## Examples",
-            "## Troubleshooting",
-        ]
-
-        for section in required_sections:
-            assert (
-                section in content
-            ), f"concurrency SKILL.md missing section: {section}"
-
     def test_all_skills_have_title(
         self, skills_dir: Path, required_skills: list[str]
     ) -> None:
@@ -85,28 +54,6 @@ class TestSkillsStructure:
                     break
 
             assert has_h1, f"{skill} missing H1 title"
-
-    def test_all_skills_have_instructions(
-        self, skills_dir: Path, required_skills: list[str]
-    ) -> None:
-        """Test all skills have Instructions section."""
-        for skill in required_skills:
-            skill_path = skills_dir / skill / "SKILL.md"
-            content = skill_path.read_text()
-
-            assert "## Instructions" in content, f"{skill} missing Instructions section"
-
-    def test_all_skills_have_troubleshooting(
-        self, skills_dir: Path, required_skills: list[str]
-    ) -> None:
-        """Test all skills have Troubleshooting section."""
-        for skill in required_skills:
-            skill_path = skills_dir / skill / "SKILL.md"
-            content = skill_path.read_text()
-
-            assert (
-                "## Troubleshooting" in content
-            ), f"{skill} missing Troubleshooting section"
 
     def test_all_skills_have_yaml_frontmatter(
         self, skills_dir: Path, required_skills: list[str]
@@ -141,26 +88,6 @@ class TestSkillsQuality:
             assert (
                 len(content) > 1000
             ), f"{skill} too short ({len(content)} chars, need >1000)"
-
-    def test_skills_have_fenced_code_block_in_tree(self, skills_dir: Path) -> None:
-        """Test each skill tree has a fenced block in SKILL.md or references/.
-
-        The check spans the whole skill directory because prose-focused
-        skills (e.g. user-facing-error-messages) keep their fenced examples
-        in references/ rather than in SKILL.md itself.
-        """
-        for skill in REQUIRED_SKILLS:
-            skill_dir = skills_dir / skill
-            candidates = [
-                skill_dir / "SKILL.md",
-                *(skill_dir / "references").glob("*.md"),
-            ]
-            has_fenced_block = any(
-                "```" in path.read_text() for path in candidates if path.is_file()
-            )
-
-            msg = f"{skill} missing fenced code block in SKILL.md or references/"
-            assert has_fenced_block, msg
 
     def test_skills_references_files_non_empty(self, skills_dir: Path) -> None:
         """Test that any references/ files alongside a SKILL.md are non-empty."""

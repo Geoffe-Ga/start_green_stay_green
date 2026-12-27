@@ -27,8 +27,7 @@ issue each, with a reproducing-test idea.
   - **Swallowed errors**: bare `except:` / `except Exception: pass` /
     `except Exception: ...` in `backend/src`; empty `catch {}` or
     `.catch(() => {})` swallowing promise rejections in `frontend/src`.
-- Follow the repo's `bug-squashing-methodology`: every correctness claim needs a
-  reproduction. If a finding cannot be reproduced (even in principle by a named
+- Every correctness claim needs a reproduction. If a finding cannot be reproduced (even in principle by a named
   test), DROP it — do not file speculation.
 
 ## Output Format

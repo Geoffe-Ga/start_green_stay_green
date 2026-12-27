@@ -1,113 +1,41 @@
 ---
 name: max-quality-no-shortcuts
 description: >-
-  Use when you consider adding noqa, type-ignore, pylint-disable, or a similar
-  bypass for a linter or type checker warning. Fix the root cause instead.
-  Covers complexity refactoring, type fixes, and argument reduction patterns.
-  Do NOT use for general code quality guidance (use stay-green).
+  Use when you consider adding noqa, type-ignore, eslint-disable or a similar
+  bypass, lowering a threshold, or skipping a test. Fix the cause instead. Says
+  which rare exceptions count, and what each one has to carry.
 metadata:
   author: Geoff
-  version: 1.0.1
+  version: 2.0.0
 ---
 
-# MAX QUALITY: No Shortcuts
+# Max quality, no shortcuts
 
-When you're about to add a linter bypass: STOP. Fix the root cause instead.
+A check that fails is telling you something about the code. Change the code.
 
 ## Instructions
 
-### Step 1: Understand the Warning
+None of these is a fix:
 
-Read the error message carefully. Look up the rule if unfamiliar. Understand the underlying principle the tool is enforcing.
+- a comment that silences a linter, a type checker or a security scan
+- `any`, a cast, or a swallowed exception that's there to quiet a tool
+- a lower threshold, a narrower scope, or a file left out of a check
+- a test that's deleted, skipped, retried or weakened until it passes
+- `--no-verify`
+- an ignored advisory, while a fixed version of the package exists. Look that up in the live registry, because the version you remember is old
 
-### Step 2: Identify the Root Cause
+If the right fix is large, say so and do it, or file it and leave the check red. Don't merge around it.
 
-Ask:
-- Is my code too complex? -> Refactor into smaller functions
-- Is my type annotation wrong? -> Fix the type or implementation
-- Is my import unused? -> Remove it
-- Is my function too long? -> Extract helper functions
-- Are there too many arguments? -> Use a dataclass/config object
+### The rare exception
 
-### Step 3: Fix Properly
+A bypass is allowed only for a bug in someone else's package, a language version that has to be supported, a speed gain that you measured, or generated code that you don't control. It covers one line and one rule, and it says why:
 
-See `references/fix-examples.md` for detailed before/after examples.
-
-| Bypass | Proper Fix |
-|--------|-----------|
-| `# noqa: C901` (complexity) | Refactor into smaller functions |
-| `# type: ignore` | Fix the type annotation or implementation |
-| `# pylint: disable=invalid-name` | Use proper naming conventions |
-| `# noqa: F401` (unused import) | Remove the import |
-| `# pylint: disable=too-many-arguments` | Use a config object or dataclass |
-| `# noqa: E501` (line too long) | Break into multiple lines |
-
-### Step 4: Handle Genuine Exceptions
-
-Bypasses are acceptable ONLY for:
-1. Third-party library bugs you can't fix
-2. Python version compatibility
-3. Benchmarked performance necessity
-4. Auto-generated code you don't control
-
-For these cases, you MUST include:
 ```python
-# pylint: disable=no-member
-# Reason: boto3 dynamically creates methods via __getattr__
+client.get_item(Key=key)  # pylint: disable=no-member
+# Reason: boto3 makes its methods at run time
 # Reference: https://github.com/boto/boto3/issues/123
-# Alternative considered: Custom wrapper (unnecessary complexity)
-# Review: 2026-06-27
+# Tried: a typed wrapper, which hides the same call
+# Look again: 2027-06-27
 ```
 
-## Examples
-
-See `references/fix-examples.md` for complete refactoring examples.
-
-### Example 1: Complexity Too High
-
-```python
-# BAD: # noqa: C901
-def process_order(order, user, payment, shipping):
-    if order.status == "pending":
-        if user.is_verified:
-            if payment.is_valid:
-                # 30 more lines of nested ifs...
-
-# GOOD: Extract validation functions
-def process_order(order, user, payment, shipping) -> Result:
-    _validate_order_ready(order)
-    _validate_user_eligible(user)
-    _validate_payment(payment)
-    _validate_shipping(shipping)
-    return _fulfill_order(order, user, payment, shipping)
-```
-
-### Example 2: Type Error
-
-```python
-# BAD: return config.get(key)  # type: ignore[return-value]
-
-# GOOD: Fix the return type
-def get_config(key: str) -> str | None:
-    return config.get(key)
-
-# Or if the key must exist:
-def get_required_config(key: str) -> str:
-    value = config.get(key)
-    if value is None:
-        raise ConfigError(f"Required key not found: {key}")
-    return value
-```
-
-## Troubleshooting
-
-### Error: "I genuinely can't fix this without a bypass"
-- Is it a third-party library issue? Document it with a link to the issue tracker
-- Is it a Python version limitation? Document which versions are affected
-- Can you restructure the code to avoid the situation entirely?
-- If truly necessary, add full justification comment with review date
-
-### Error: "Fixing this properly will take too long"
-- 10 minutes fixing properly now saves 2 hours debugging later
-- The bypass will still be there when you come back
-- Each bypass makes the next one easier to justify
+An advisory with no fixed version anywhere needs the same, plus whether the weak part can be reached here, an issue that tracks it, and a date within 30 days.
