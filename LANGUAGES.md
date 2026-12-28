@@ -8,16 +8,16 @@ generated project of each language. Tests fail below 90% line coverage.
 
 | Language | Format | Lint and types | Tests with coverage | Build | Security | Secrets | Complexity limit | Last proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Python** | isort, Black | Ruff, Pylint, Vulture, mypy, Radon, Xenon | pytest | build | Bandit, pip-audit | detect-secrets | 10 | unproven |
-| **TypeScript** | Prettier | ESLint, tsc | Jest | tsc | npm audit | detect-secrets | 10 | unproven |
-| **Go** | gofmt, goimports | golangci-lint | go test -race | go build | govulncheck | detect-secrets | 10 | unproven |
-| **Rust** | rustfmt | Clippy, Lizard | cargo llvm-cov | cargo build | cargo-audit | detect-secrets | 10 | unproven |
-| **Java** | google-java-format | Checkstyle, PMD | JUnit, JaCoCo | — | SpotBugs, OSV-Scanner | gitleaks, detect-secrets | 10 | unproven |
-| **C#** | dotnet format | Roslyn analyzers | xUnit, Coverlet | — | dotnet list package | gitleaks, detect-secrets | 10 | unproven |
-| **Ruby** | RuboCop | RuboCop | RSpec, SimpleCov | — | bundler-audit | gitleaks, detect-secrets | 10 | unproven |
-| **Swift** | swift-format | SwiftLint | XCTest, llvm-cov | xcodebuild | Periphery, OSV-Scanner | gitleaks, detect-secrets | 10 | unproven |
-| **Kotlin** | ktlint | detekt | JUnit, Robolectric, Kover | — | OSV-Scanner | gitleaks, detect-secrets | 10 | unproven |
-| **C/C++** | clang-format | clang-tidy, cppcheck, Lizard | Catch2, gcovr | — | Flawfinder, OSV-Scanner | gitleaks, detect-secrets | 10 | unproven |
+| **Python** | isort, Black | Ruff, Pylint, Vulture, mypy, Radon, Xenon | pytest | build | Bandit, pip-audit | detect-secrets | 10 | [2026-12-28](https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/52344776573) |
+| **TypeScript** | Prettier | ESLint, tsc | Jest | tsc | npm audit | detect-secrets | 10 | [2026-12-28](https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/52344776573) |
+| **Go** | gofmt, goimports | golangci-lint | go test -race | go build | govulncheck | detect-secrets | 10 | [2026-12-28](https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/52344776573) |
+| **Rust** | rustfmt | Clippy, Lizard | cargo llvm-cov | cargo build | cargo-audit | detect-secrets | 10 | [2026-12-28](https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/52344776573) |
+| **Java** | google-java-format | Checkstyle, PMD | JUnit, JaCoCo | — | SpotBugs, OSV-Scanner | gitleaks, detect-secrets | 10 | [2026-12-28](https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/52344776573) |
+| **C#** | dotnet format | Roslyn analyzers | xUnit, Coverlet | — | dotnet list package | gitleaks, detect-secrets | 10 | [2026-12-28](https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/52344776573) |
+| **Ruby** | RuboCop | RuboCop | RSpec, SimpleCov | — | bundler-audit | gitleaks, detect-secrets | 10 | [2026-12-28](https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/52344776573) |
+| **Swift** | swift-format | SwiftLint | XCTest, llvm-cov | xcodebuild | Periphery, OSV-Scanner | gitleaks, detect-secrets | 10 | [2026-12-28](https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/52344776573) |
+| **Kotlin** | ktlint | detekt | JUnit, Robolectric, Kover | — | OSV-Scanner | gitleaks, detect-secrets | 10 | [2026-12-28](https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/52344776573) |
+| **C/C++** | clang-format | clang-tidy, cppcheck, Lizard | Catch2, gcovr | — | Flawfinder, OSV-Scanner | gitleaks, detect-secrets | 10 | [2026-12-28](https://github.com/Geoffe-Ga/start_green_stay_green/actions/runs/52344776573) |
 
 **Complexity limit** is the most paths a function may have through it. A dash
 means that nothing checks it. A dash under **Build** means there's no separate
