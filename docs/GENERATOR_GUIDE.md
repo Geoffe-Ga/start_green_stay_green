@@ -210,8 +210,11 @@ for skill_name in REQUIRED_SKILLS:
 - `ci-debugging` - find out why a check failed on GitHub
 - `await-claude-review` - wait for the review's verdict without polling
 - `address-feedback` - act on the verdict, and merge when every gate passes
+- `tracer-code` - wire every layer with stubs first, then fill them in
+- `file-naming-conventions` - name dated documents so that they sort
+- `clicklist` - a checklist page for what only a person can click through
 
-[Which skills a new app gets](INSTALLED_SKILLS.md) says why it's these six.
+[Which skills a new app gets](INSTALLED_SKILLS.md) says why it's these.
 
 **Reference Directory**: `reference/skills/` in package. The required skills are exact
 copies of the commit in `reference/skills.lock.json`, so change them at their source.

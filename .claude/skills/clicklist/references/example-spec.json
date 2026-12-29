@@ -1,0 +1,104 @@
+{
+  "title": "Turn on two-factor sign-in for GitHub",
+  "slug": "github-two-factor",
+  "summary": "Ask for a code from your phone whenever someone signs in to your GitHub account, and keep a way back in if you lose the phone.",
+  "audience": "Anyone with a GitHub account",
+  "time": "About 10 minutes",
+  "verified": "2026-12-28",
+  "products": [
+    {"id": "github", "name": "GitHub", "url": "https://github.com/settings/security", "auth": true}
+  ],
+  "prerequisites": [
+    "An authenticator app on your phone or computer. A password manager that shows one-time codes works too.",
+    "A safe place for the recovery codes that you can reach without your phone."
+  ],
+  "sections": [
+    {
+      "id": "turn-on",
+      "title": "Turn it on",
+      "why": "A stolen password alone no longer opens the account.",
+      "docs": [
+        {
+          "label": "Configuring two-factor authentication",
+          "url": "https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/configuring-two-factor-authentication",
+          "expect": ["Configuring two-factor authentication"]
+        }
+      ],
+      "crossrefs": [
+        {
+          "label": "How to enable GitHub 2FA and add passkeys without losing account access",
+          "url": "https://www.techbloat.com/github-passkeys-and-2fa-a-safe-setup-that-prevents-lockouts.html",
+          "date": "2026-11-15",
+          "agrees": true,
+          "expect": ["Password and authentication"],
+          "note": "Same path. It adds that a code that keeps failing usually means the phone's clock is wrong."
+        }
+      ],
+      "steps": [
+        {
+          "id": "enable",
+          "text": "Click Enable two-factor authentication.",
+          "detail": "It's under \"Two-factor authentication\" on the Password and authentication page. GitHub may ask for your password first.",
+          "product": {
+            "product": "github",
+            "label": "Open Password and authentication",
+            "url": "https://github.com/settings/security",
+            "auth": true
+          },
+          "doc": {
+            "label": "Configuring two-factor authentication",
+            "url": "https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/configuring-two-factor-authentication",
+            "expect": ["Configuring two-factor authentication"]
+          }
+        },
+        {
+          "id": "scan",
+          "text": "Scan the QR code with your authenticator app.",
+          "detail": "If you can't scan it, click \"setup key\" and type that key into the app.",
+          "product": {"product": "github", "url": "https://github.com/settings/security", "auth": true}
+        },
+        {
+          "id": "verify-code",
+          "text": "Type the app's code under \"Verify the code from the app\".",
+          "product": {"product": "github", "url": "https://github.com/settings/security", "auth": true}
+        }
+      ]
+    },
+    {
+      "id": "way-back",
+      "title": "Keep a way back in",
+      "why": "Without the codes, losing the phone can mean losing the account.",
+      "docs": [
+        {
+          "label": "Configuring two-factor authentication recovery methods",
+          "url": "https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/configuring-two-factor-authentication-recovery-methods",
+          "expect": ["Configuring two-factor authentication recovery methods"]
+        }
+      ],
+      "crossrefs": [
+        {
+          "label": "Secure your GitHub account: turn on 2FA and add passkeys safely",
+          "url": "https://sekin.in/secure-your-github-account-turn-on-2fa-and-add-passkeys-safely/",
+          "date": "2026-11-15",
+          "agrees": true,
+          "expect": ["recovery codes"],
+          "note": "It adds: keep one copy away from both your phone and your laptop."
+        }
+      ],
+      "steps": [
+        {
+          "id": "download-codes",
+          "text": "Under \"Save your recovery codes\", click Download.",
+          "detail": "Each code works once.",
+          "product": {"product": "github", "url": "https://github.com/settings/security", "auth": true}
+        },
+        {
+          "id": "store-codes",
+          "text": "Put the codes in your safe place, then click I have saved my recovery codes.",
+          "detail": "Two-factor sign-in is on only after this click.",
+          "product": {"product": "github", "url": "https://github.com/settings/security", "auth": true}
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Which skills a new app gets
 
-`green init` installs eight. Until 1.1.1 it installed 24, and 1.2.0 installed six.
+`green init` installs nine. Until 1.1.1 it installed 24, and 1.2.0 installed six.
 
 | Skill | What it holds that a model can't know |
 |---|---|
@@ -12,6 +12,7 @@
 | `address-feedback` | What each verdict leads to, and the merge gate |
 | `tracer-code` | How the owner starts a big piece of work: every layer wired end to end with stubs first, then real logic one stub at a time |
 | `file-naming-conventions` | How dated documents are named, so that they sort by date |
+| `clicklist` | How the owner wants the steps that only a person can do: one page with a checkbox and a tested link for each, and notes that Claude answers |
 
 With `--with-ralph-loop` you also get the four that the loop's own workflows call: `backlog-grooming`, `scan-issue-writer`, `de-slopify` and `discord-ralph-recap`.
 
@@ -55,6 +56,8 @@ It's one run of each, in a session that also knew the owner's rules for five rep
 "Done unasked" was tried. The last five rows, `vibe` and `documentation` are a judgment from reading them.
 
 1.2.0 also left out `tracer-code` and `file-naming-conventions`, on the same kind of judgment. 1.2.1 brought both back, because the owner wants every project to work that way. A model can do either when it's asked, but it can't know that it should.
+
+`clicklist` was added after 1.2.1 for the same reason. It's also the first one here that brings a script. The script needs only `python3`, and runs only when Claude makes or updates such a page.
 
 ## Get one back
 

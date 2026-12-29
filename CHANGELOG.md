@@ -11,6 +11,18 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Added
+
+- **A new project gets `clicklist`.** When a setup needs your own account or
+  hands, `/clicklist` makes one page with a checkbox and a tested link for every
+  step, and answers the questions you write on it.
+  [Installed skills](docs/INSTALLED_SKILLS.md) has the full list.
+
+### Changed
+
+- `address-feedback` says when a drain covers a pull request's merge: only when
+  your own message names its issue or plainly includes it.
+
 ## [1.2.1] — 2026-12-27
 
 ### Changed
