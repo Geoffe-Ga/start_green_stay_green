@@ -800,7 +800,7 @@ start-green-stay-green version --verbose
 **Output**:
 ```
 Start Green Stay Green
-Version: 1.2.1
+Version: 1.3.0
 Python: 3.11.6
 Platform: darwin
 ```
@@ -811,7 +811,7 @@ Platform: darwin
 ```bash
 start-green-stay-green version
 
-# Output: Start Green Stay Green v1.2.1
+# Output: Start Green Stay Green v1.3.0
 ```
 
 **Verbose Version**:
@@ -820,7 +820,7 @@ start-green-stay-green version --verbose
 
 # Output:
 # Start Green Stay Green
-# Version: 1.2.1
+# Version: 1.3.0
 # Python: 3.11.6
 # Platform: darwin
 ```

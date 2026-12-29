@@ -57,7 +57,7 @@ It's one run of each, in a session that also knew the owner's rules for five rep
 
 1.2.0 also left out `tracer-code` and `file-naming-conventions`, on the same kind of judgment. 1.2.1 brought both back, because the owner wants every project to work that way. A model can do either when it's asked, but it can't know that it should.
 
-`clicklist` was added after 1.2.1 for the same reason. It's also the first one here that brings a script. The script needs only `python3`, and runs only when Claude makes or updates such a page.
+1.3.0 added `clicklist` for the same reason. It's also the first one here that brings a script. The script needs only `python3`, and runs only when Claude makes or updates such a page.
 
 ## Get one back
 
