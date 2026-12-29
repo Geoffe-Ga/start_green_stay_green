@@ -58,6 +58,7 @@ REQUIRED_SKILLS = [
     "address-feedback",
     "await-claude-review",
     "ci-debugging",
+    "clicklist",
     "drain",
     "file-naming-conventions",
     "max-quality-no-shortcuts",

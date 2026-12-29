@@ -6,7 +6,7 @@ description: >-
   the rest, and merges when every gate passes.
 metadata:
   author: Geoff
-  version: 4.0.0
+  version: 4.0.1
 ---
 
 # Address Feedback
@@ -159,7 +159,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" pull threads OWNER/REPO NUMBER
 
 ### Step 7: Merge that exact commit
 
-**The user asked for this merge in chat,** in their own words, like "merge if Claude said LGTM", or by asking for a drain that covers this PR's issue:
+**The user asked for this merge in chat,** in their own words, like "merge if Claude said LGTM", or by asking for a drain. A drain covers this PR only when their own message names its issue, or plainly includes it, like an epic, a label or the whole backlog. A list that you or another session made from their message doesn't:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" merge OWNER/REPO NUMBER --commit COMMIT --person-asked

@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__CLICKLIST_TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: a sticky bar with the progress, one card per section, and a bar at the bottom that
+     hands the progress back. The colors are those of the decide and scope-slider pages. */
+  :root {
+    color-scheme: light;
+    --bg-page: #f5f6f8; --bg-card: #ffffff; --bg-sunken: #edf0f4; --line: #c3cad5; --line-soft: #d8dde5;
+    --text: #1a2130; --text-2: #5a6476; --accent: #2c5a88; --accent-ink: #ffffff; --accent-soft: #e2ebf5;
+    --positive: #2f6b48; --positive-soft: #e0efe6; --warning: #85540c; --warning-soft: #f5ead2;
+    --negative: #a32f2f;
+    --shadow: 0 1px 2px rgba(26, 33, 48, .06);
+    --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --radius: 10px;
+    --radius-sm: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg-page: #11151c; --bg-card: #19202a; --bg-sunken: #141a22; --line: #3a4456; --line-soft: #2a3240;
+      --text: #e5e8ee; --text-2: #a4adbb; --accent: #82aad6; --accent-ink: #0c1320; --accent-soft: #1e2b3b;
+      --positive: #6dbd8a; --positive-soft: #1b2e25; --warning: #dfa449; --warning-soft: #2d2617;
+      --negative: #ee7a7a;
+      --shadow: 0 0 0 1px rgba(255, 255, 255, .04);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg-page: #11151c; --bg-card: #19202a; --bg-sunken: #141a22; --line: #3a4456; --line-soft: #2a3240;
+    --text: #e5e8ee; --text-2: #a4adbb; --accent: #82aad6; --accent-ink: #0c1320; --accent-soft: #1e2b3b;
+    --positive: #6dbd8a; --positive-soft: #1b2e25; --warning: #dfa449; --warning-soft: #2d2617;
+    --negative: #ee7a7a;
+    --shadow: 0 0 0 1px rgba(255, 255, 255, .04);
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  /* Keeps whatever has the focus clear of the two bars. */
+  html { -webkit-text-size-adjust: 100%; scroll-padding: 72px 0 120px; }
+  body {
+    margin: 0; background: var(--bg-page); color: var(--text);
+    font: 15px/1.6 var(--font-sans);
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+    padding-bottom: 96px;
+  }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  code { font-family: var(--font-mono); font-size: .92em; background: var(--bg-sunken); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  h1, h2, h3 { line-height: 1.2; letter-spacing: -0.02em; margin: 0; }
+  p { margin: 0; }
+
+  /* Top bar */
+  .top { position: sticky; top: 0; z-index: 5; background: var(--bg-page); border-bottom: 1px solid var(--line-soft); }
+  .top-inner { max-width: 1120px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+  .kind { font-size: 14px; font-weight: 700; }
+  .top .grow { flex: 1; }
+  .meter { width: 160px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; display: flex; }
+  @media (max-width: 480px) { .meter { width: 80px; } }
+  .meter span { display: block; height: 100%; width: 0; transition: width .25s ease; }
+  .meter .m-done { background: var(--positive); }
+  .meter .m-wontdo { background: var(--text-2); }
+  .meter .m-deferred { background: var(--warning); }
+  .top .pct { font-size: 13px; font-weight: 600; color: var(--text-2); min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Layout */
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  @media (min-width: 980px) { .wrap { grid-template-columns: 230px minmax(0, 1fr); gap: 40px; } }
+  .toc { display: none; }
+  @media (min-width: 980px) {
+    .toc { display: block; position: sticky; top: 64px; align-self: start; padding-top: 32px; max-height: calc(100vh - 72px); overflow: auto; }
+  }
+  .toc h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin-bottom: 8px; }
+  .toc ol { list-style: none; margin: 0; padding: 0; }
+  .toc a { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: var(--radius-sm);
+           color: var(--text-2); text-decoration: none; font-size: 14px; }
+  .toc a:hover { background: var(--bg-sunken); color: var(--text); }
+  .toc .n { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 12px; min-width: 1.4em; }
+  .toc .t { flex: 1; }
+  .toc .c { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .toc .complete .c { color: var(--positive); font-weight: 700; }
+
+  main { min-width: 0; padding-top: 32px; }
+
+  /* Hero */
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  .hero h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 700; margin: 8px 0 12px; overflow-wrap: anywhere; }
+  .lede { font-size: 17px; color: var(--text-2); max-width: 68ch; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0 0; padding: 0; font-size: 13px; color: var(--text-2); }
+  .facts div { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .facts dt { color: var(--text-2); }
+  .facts dd { margin: 0; font-weight: 600; color: var(--text); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 600;
+          background: var(--bg-card); border: 1px solid var(--line); color: var(--text); text-decoration: none; }
+  a.chip:hover { border-color: var(--accent); }
+
+  .card { background: var(--bg-card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line-soft);
+          padding: 24px; margin-top: 24px; scroll-margin-top: 72px; }
+  @media (max-width: 600px) { .card { padding: 18px 16px; } }
+
+  .guide ol { margin: 10px 0 0; padding-left: 20px; color: var(--text-2); }
+  .guide li { margin: 4px 0; }
+  .guide li strong { color: var(--text); }
+  .guide h2, .prereq h2 { font-size: 16px; font-weight: 700; }
+  .prereq ul { margin: 10px 0 0; padding-left: 20px; }
+  .prereq li { margin: 4px 0; }
+
+  /* Sections */
+  .sec-head { display: flex; align-items: flex-start; gap: 12px; }
+  .sec-num { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+             background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; }
+  .complete .sec-num { background: var(--positive-soft); color: var(--positive); }
+  .sec-head h2 { font-size: 20px; font-weight: 700; padding-top: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .sec-count { font-size: 13px; font-weight: 600; color: var(--text-2); padding-top: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .why { color: var(--text-2); margin: 8px 0 0 44px; max-width: 68ch; }
+  @media (max-width: 600px) { .why { margin-left: 0; } .sec-count { display: none; } }
+
+  .steps { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--line-soft); }
+  .step { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+  @media (max-width: 600px) { .step { grid-template-columns: 28px minmax(0, 1fr); } .step .status { grid-column: 2; justify-self: start; margin-top: 6px; } }
+  .check { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 2px 0 0; border-radius: 6px;
+           border: 2px solid var(--line); background: var(--bg-card); cursor: pointer; display: grid; place-items: center;
+           transition: background .15s, border-color .15s; }
+  .check:hover { border-color: var(--accent); }
+  .check:checked { background: var(--positive); border-color: var(--positive); }
+  .check:checked::after { content: ""; width: 6px; height: 11px; border: solid var(--bg-card); border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
+  .step-text { font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+  .step-label { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .detail { color: var(--text-2); font-size: 14px; margin-top: 4px; white-space: pre-line; max-width: 72ch; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 12px; border-radius: var(--radius-sm);
+         font: 600 13px/1.2 var(--font-sans); text-decoration: none; cursor: pointer; border: 1px solid transparent; }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-secondary { background: var(--bg-card); color: var(--text); border-color: var(--line); }
+  .btn-secondary:hover { border-color: var(--accent); }
+  /* A finger needs more room than a mouse. */
+  @media (pointer: coarse) {
+    .step { grid-template-columns: 44px minmax(0, 1fr); }
+    .step .status { grid-column: 2; justify-self: start; margin-top: 6px; height: 44px; }
+    .step .check { width: 44px; height: 44px; margin: -6px 0 0 -6px; border-radius: 10px; }
+    .btn { min-height: 44px; }
+    .btn-text { padding-left: 10px; padding-right: 10px; }
+    .chip, .toc a, .sources summary { min-height: 32px; align-items: center; }
+  }
+  .btn-text { color: var(--accent); padding-left: 4px; padding-right: 4px; }
+  .btn-text:hover { text-decoration: underline; }
+  .host { font-weight: 400; color: var(--text-2); }
+  .status { font: 600 13px var(--font-sans); color: var(--text-2); background: var(--bg-card); border: 1px solid var(--line);
+            border-radius: var(--radius-sm); padding: 5px 8px; height: 32px; align-self: start; cursor: pointer; }
+  .step[data-status="done"] .step-text { color: var(--text-2); }
+  .step[data-status="wontdo"] .step-text { color: var(--text-2); text-decoration: line-through; }
+  .step[data-status="deferred"] .status { background: var(--warning-soft); border-color: var(--warning); color: var(--text); }
+  .step[data-status="wontdo"] .status { background: var(--bg-sunken); }
+  .step[data-status="done"] .status { background: var(--positive-soft); border-color: var(--positive); color: var(--text); }
+
+  .sources { margin-top: 14px; font-size: 14px; }
+  .sources summary { cursor: pointer; color: var(--text-2); font-weight: 600; }
+  .sources ul { margin: 8px 0 0; padding-left: 20px; }
+  .sources li { margin: 6px 0; color: var(--text-2); overflow-wrap: anywhere; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding: 1px 7px; border-radius: 99px; margin-right: 6px; vertical-align: 1px; }
+  .tag-official { background: var(--accent-soft); color: var(--accent); }
+  .tag-agree { background: var(--positive-soft); color: var(--positive); }
+  .tag-differ { background: var(--warning-soft); color: var(--warning); }
+
+  .notes { margin-top: 18px; }
+  .notes label, .comments label { display: block; font-weight: 700; font-size: 14px; }
+  .hint { color: var(--text-2); font-size: 13px; margin-top: 2px; }
+  textarea { width: 100%; min-height: 84px; margin-top: 8px; padding: 10px 12px; resize: vertical;
+             font: 14px/1.5 var(--font-sans); color: var(--text); background: var(--bg-page);
+             border: 1px solid var(--line); border-radius: var(--radius-sm); }
+  textarea:focus { border-color: var(--accent); }
+  .comments textarea { min-height: 140px; }
+
+  .answers:empty { display: none; }
+  .answers { margin-top: 12px; display: grid; gap: 10px; }
+  .answer { border-left: 3px solid var(--accent); background: var(--bg-sunken); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 10px 14px; font-size: 14px; }
+  .answer .who { font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+  .answer .q { color: var(--text-2); font-style: italic; margin-top: 4px; }
+  .answer .a { margin-top: 6px; white-space: pre-line; overflow-wrap: anywhere; }
+  .answer ul { margin: 6px 0 0; padding-left: 18px; }
+
+  .verify { font-size: 13px; color: var(--text-2); }
+  .verify h2 { font-size: 16px; color: var(--text); margin-bottom: 6px; }
+  .verify p + p { margin-top: 6px; }
+
+  /* Bottom bar */
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--bg-card); border-top: 1px solid var(--line); box-shadow: var(--shadow); }
+  .bar-inner { max-width: 1120px; margin: 0 auto; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .tally { font-size: 14px; font-weight: 600; }
+  .tally .muted { color: var(--text-2); font-weight: 400; }
+  .save-state { font-size: 13px; color: var(--text-2); flex: 1; min-width: 160px; }
+  .save-state.bad { color: var(--negative); }
+  .save-state.good::before { content: "\2713  "; color: var(--positive); font-weight: 700; }
+  .bar .btns { display: flex; gap: 8px; }
+
+  .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--text); color: var(--bg-card);
+           padding: 8px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none;
+           transition: opacity .2s; max-width: calc(100vw - 32px); z-index: 10; }
+  .toast.show { opacity: 1; }
+  @media print { .top, .bar, .toast, .toc { display: none; } body { padding: 0; } .card { box-shadow: none; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <span class="kind">Clicklist</span>
+    <div class="grow"></div>
+    <div class="meter" id="meter" role="img" aria-label="Progress"><span class="m-done"></span><span class="m-wontdo"></span><span class="m-deferred"></span></div>
+    <span class="pct" id="pct">0%</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Sections"><h2>Sections</h2><ol id="toc"></ol></nav>
+  <main id="main">
+    <section class="hero" id="hero"></section>
+    <section class="card guide" aria-labelledby="guide-h">
+      <h2 id="guide-h">How to use this page</h2>
+      <ol>
+        <li><strong>Work top to bottom.</strong> Each step has an <strong>Open</strong> button that goes to the screen where you do it, and most have a <strong>How-to</strong> link to the official docs.</li>
+        <li><strong>Tick a step when it is done.</strong> If you skip one, set it to <em>Deferred</em> or <em>Won't do</em> and say why in that section's notes.</li>
+        <li><strong>Stuck? Ask in the notes.</strong> Claude answers under your note, in the next version of this page.</li>
+        <li><strong>Hand it back.</strong> Press <strong>Copy for Claude</strong> and paste the result into your chat with Claude. Until then your progress is only in this browser.</li>
+      </ol>
+    </section>
+    <section class="card prereq" id="prereq" hidden aria-labelledby="prereq-h"><h2 id="prereq-h">Before you start</h2><ul></ul></section>
+    <div id="sections"></div>
+    <section class="card comments" aria-labelledby="comments-l">
+      <label id="comments-l" for="comments">Comments</label>
+      <p class="hint">Anything else: what went well, what was confusing, what to change next time.</p>
+      <textarea id="comments" placeholder="Free-form comments"></textarea>
+    </section>
+    <section class="card verify" id="verify" aria-labelledby="verify-h"><h2 id="verify-h">How this guide was checked</h2></section>
+    <section class="card" id="fallback" hidden aria-labelledby="fallback-h">
+      <h2 id="fallback-h">Copy this for Claude</h2>
+      <p class="hint">Copying was blocked here. The text below is selected, so copy it by hand and paste it into your chat with Claude.</p>
+      <textarea id="fallback-text" readonly aria-labelledby="fallback-h"></textarea>
+    </section>
+  </main>
+</div>
+
+<footer class="bar">
+  <div class="bar-inner">
+    <span class="tally" id="tally"></span>
+    <span class="save-state" id="save-state" role="status" aria-live="polite"></span>
+    <span class="btns">
+      <button type="button" class="btn btn-primary" id="copy">Copy for Claude</button>
+    </span>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="application/json" id="clicklist-data">__CLICKLIST_DATA__</script>
+<script>
+"use strict";
+(function () {
+  var DATA = JSON.parse(document.getElementById("clicklist-data").textContent);
+  var SPEC = DATA.spec;
+  var STATUS_LABEL = { todo: "To do", done: "Done", deferred: "Deferred", wontdo: "Won't do" };
+  // A sandboxed frame has an opaque origin: no storage, no async clipboard, often no new tabs.
+  var SANDBOXED = window.self !== window.top && window.origin === "null";
+  var DRAFT_KEY = "clicklist:" + SPEC.slug;
+
+  var STEP_IDS = [];
+  SPEC.sections.forEach(function (s) { s.steps.forEach(function (st) { STEP_IDS.push(st.id); }); });
+  var PRODUCTS = {};
+  SPEC.products.forEach(function (p) { PRODUCTS[p.id] = p; });
+
+  var state = blank();
+  var atRisk = false;   // changes that no copy of this page holds
+  var rows = {}, sectionEls = {}, tocEls = {};
+
+  function blank() { return { artifact: "clicklist", slug: SPEC.slug, steps: {}, notes: {}, comments: "" }; }
+
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text !== undefined && text !== null) { node.textContent = String(text); }
+    return node;
+  }
+
+  function host(url) { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+
+  function fmtDate(iso) {
+    if (!iso) { return ""; }
+    var d = new Date(iso.length === 7 ? iso + "-01T12:00:00Z" : (iso.length === 10 ? iso + "T12:00:00Z" : iso));
+    if (isNaN(d)) { return iso; }
+    var opts = iso.length === 7 ? { month: "short", year: "numeric" } : { day: "numeric", month: "short", year: "numeric" };
+    return d.toLocaleDateString(undefined, opts);
+  }
+
+  function fmtTime(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) { return ""; }
+    var sameDay = d.toDateString() === new Date().toDateString();
+    return sameDay ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+                   : d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  }
+
+  // ---- links -------------------------------------------------------------
+  var toastTimer = null;
+  function toast(msg) {
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 3600);
+  }
+
+  function link(url, label, cls, title) {
+    var a = el("a", { href: url, "class": cls || "", target: "_blank", rel: "noopener noreferrer", title: title || url });
+    a.textContent = label;
+    a.addEventListener("click", function () {
+      if (SANDBOXED) { toast("If nothing opened, this viewer blocks new tabs. Right-click the link and choose Open Link in New Tab."); }
+    });
+    return a;
+  }
+
+  // ---- state -------------------------------------------------------------
+  function statusOf(id) { return state.steps[id] || "todo"; }
+
+  function validState(s) {
+    return !!s && typeof s === "object" && s.artifact === "clicklist" && s.slug === SPEC.slug &&
+      !!s.steps && typeof s.steps === "object" && !!s.notes && typeof s.notes === "object";
+  }
+
+  function adopt(s) {
+    state = blank();
+    Object.keys(s.steps).forEach(function (k) {
+      if (STEP_IDS.indexOf(k) >= 0 && STATUS_LABEL[s.steps[k]]) { state.steps[k] = s.steps[k]; }
+    });
+    Object.keys(s.notes).forEach(function (k) { if (typeof s.notes[k] === "string") { state.notes[k] = s.notes[k]; } });
+    state.comments = typeof s.comments === "string" ? s.comments : "";
+    if (s.saved_at) { state.saved_at = s.saved_at; }
+    paintAll();
+  }
+
+  // The copy that Claude built into the page, or the draft in this browser: the later one wins.
+  function newer(a, b) { return !b.saved_at || Date.parse(a.saved_at) > Date.parse(b.saved_at); }
+
+  function payload() {
+    var steps = {};
+    Object.keys(state.steps).forEach(function (k) { if (state.steps[k] !== "todo") { steps[k] = state.steps[k]; } });
+    var notes = {};
+    Object.keys(state.notes).forEach(function (k) { if (state.notes[k].trim()) { notes[k] = state.notes[k]; } });
+    return { artifact: "clicklist", slug: SPEC.slug, steps: steps, notes: notes, comments: state.comments, saved_at: state.saved_at };
+  }
+
+  function changed() {
+    state.saved_at = new Date().toISOString();
+    paintCounts();
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(payload()));
+      say("Kept in this browser. Press Copy for Claude to hand it back.", "good");
+    } catch (e) {
+      atRisk = true;
+      say("Not kept here. Press Copy for Claude before you close this page.", "bad");
+    }
+  }
+
+  function readDraft() {
+    try { return JSON.parse(window.localStorage.getItem(DRAFT_KEY) || "null"); } catch (e) { return null; }
+  }
+
+  function setStatus(id, status) { state.steps[id] = status; paintRow(id); changed(); }
+
+  function say(msg, cls) {
+    var s = document.getElementById("save-state");
+    s.textContent = msg;
+    s.className = "save-state" + (cls ? " " + cls : "");
+  }
+
+  // ---- copy for Claude -----------------------------------------------------
+  function promptText() {
+    return "/clicklist sync " + SPEC.slug + "\n\nMy progress on \"" + SPEC.title + "\":\n\n```json\n" +
+      JSON.stringify(payload(), null, 2) + "\n```\n";
+  }
+
+  function copied() { atRisk = false; toast("Copied. Paste it into your chat with Claude."); }
+
+  function selectAndCopy() {
+    var box = document.getElementById("fallback");
+    var text = document.getElementById("fallback-text");
+    box.hidden = false;
+    text.value = promptText();
+    text.focus();
+    text.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    if (ok) { box.hidden = true; document.getElementById("copy").focus(); copied(); return; }
+    box.scrollIntoView({ block: "center" });
+    toast("Copying was blocked. The text is selected, so copy it by hand.");
+  }
+
+  function copyForClaude() {
+    if (SANDBOXED || !navigator.clipboard) { selectAndCopy(); return; }
+    navigator.clipboard.writeText(promptText()).then(copied, selectAndCopy);
+  }
+
+  // ---- rendering -----------------------------------------------------------
+  function hero() {
+    var h = document.getElementById("hero");
+    h.append(el("p", { "class": "eyebrow" }, "How-to \u00b7 verified " + fmtDate(SPEC.verified)));
+    h.append(el("h1", {}, SPEC.title));
+    h.append(el("p", { "class": "lede" }, SPEC.summary));
+    var facts = el("dl", { "class": "facts" });
+    function fact(label, node) {
+      var d = el("div");
+      d.append(el("dt", {}, label));
+      var dd = el("dd");
+      dd.append(node);
+      d.append(dd);
+      facts.append(d);
+    }
+    if (SPEC.audience) { fact("For", document.createTextNode(SPEC.audience)); }
+    if (SPEC.time) { fact("Takes", document.createTextNode(SPEC.time)); }
+    fact("Steps", document.createTextNode(String(STEP_IDS.length)));
+    var chips = el("span", { "class": "chips" });
+    SPEC.products.forEach(function (p) { chips.append(link(p.url, p.name + " \u2197", "chip", "Open " + p.name)); });
+    fact("In", chips);
+    h.append(facts);
+
+    var pre = SPEC.prerequisites || [];
+    if (pre.length) {
+      var box = document.getElementById("prereq");
+      box.hidden = false;
+      pre.forEach(function (p) { box.querySelector("ul").append(el("li", {}, p)); });
+    }
+  }
+
+  function stepRow(sec, step, n) {
+    var li = el("li", { "class": "step", id: "step-" + step.id, "data-status": "todo" });
+    var cb = el("input", { type: "checkbox", "class": "check", id: "cb-" + step.id });
+    cb.addEventListener("change", function () { setStatus(step.id, cb.checked ? "done" : "todo"); });
+    li.append(cb);
+
+    var body = el("div", { "class": "body" });
+    var label = el("label", { "for": "cb-" + step.id, "class": "step-text" });
+    label.append(el("span", { "class": "step-label" }, n));
+    label.append(document.createTextNode(step.text));
+    var para = el("p");
+    para.append(label);
+    body.append(para);
+    if (step.detail) { body.append(el("p", { "class": "detail" }, step.detail)); }
+    var actions = el("div", { "class": "actions" });
+    var prod = PRODUCTS[step.product.product] || { name: "product" };
+    actions.append(link(step.product.url, (step.product.label || "Open " + prod.name) + " \u2197", "btn btn-primary open-product", step.product.url));
+    if (step.doc) { actions.append(link(step.doc.url, "How-to \u2197", "btn btn-text", step.doc.label + ": " + step.doc.url)); }
+    body.append(actions);
+    li.append(body);
+
+    var sel = el("select", { "class": "status", "aria-label": "Status of step " + n });
+    Object.keys(STATUS_LABEL).forEach(function (k) { sel.append(el("option", { value: k }, STATUS_LABEL[k])); });
+    sel.addEventListener("change", function () {
+      setStatus(step.id, sel.value);
+      if (sel.value === "deferred" || sel.value === "wontdo") {
+        var notes = sectionEls[sec.id].notes;
+        if (!notes.value.trim()) { notes.placeholder = "Why is step " + n + " " + STATUS_LABEL[sel.value].toLowerCase() + "?"; }
+      }
+    });
+    li.append(sel);
+    rows[step.id] = { li: li, cb: cb, sel: sel };
+    return li;
+  }
+
+  function sourcesBlock(sec) {
+    var det = el("details", { "class": "sources" });
+    det.append(el("summary", {}, "Sources: " + sec.docs.length + " official, " + sec.crossrefs.length + " cross-checked"));
+    var ul = el("ul");
+    sec.docs.forEach(function (d) {
+      var li = el("li");
+      li.append(el("span", { "class": "tag tag-official" }, "Official"));
+      li.append(link(d.url, d.label, ""));
+      li.append(el("span", { "class": "host" }, " \u00b7 " + host(d.url)));
+      ul.append(li);
+    });
+    sec.crossrefs.forEach(function (c) {
+      var li = el("li");
+      li.append(el("span", { "class": c.agrees ? "tag tag-agree" : "tag tag-differ" }, c.agrees ? "Agrees" : "Differs"));
+      li.append(link(c.url, c.label, ""));
+      li.append(el("span", { "class": "host" }, " \u00b7 " + host(c.url) + ", " + fmtDate(c.date)));
+      if (c.note) { li.append(el("div", { "class": "hint" }, c.note)); }
+      ul.append(li);
+    });
+    det.append(ul);
+    return det;
+  }
+
+  function answersBlock(sec) {
+    var list = ((SPEC.answers || {})[sec.id] || []).filter(function (a) { return a.answer; });
+    var box = el("div", { "class": "answers" });
+    list.forEach(function (a) {
+      var card = el("div", { "class": "answer" });
+      card.append(el("div", { "class": "who" }, "Claude answered \u00b7 " + fmtDate(a.answered)));
+      card.append(el("p", { "class": "q" }, "\u201c" + a.question + "\u201d"));
+      card.append(el("p", { "class": "a" }, a.answer));
+      if (a.sources && a.sources.length) {
+        var ul = el("ul");
+        a.sources.forEach(function (s) { var li = el("li"); li.append(link(s.url, s.label, "")); ul.append(li); });
+        card.append(ul);
+      }
+      box.append(card);
+    });
+    return box;
+  }
+
+  function tocEntry(sec, i) {
+    var li = el("li");
+    var a = el("a", { href: "#sec-" + sec.id });
+    a.append(el("span", { "class": "n" }, String(i + 1)));
+    a.append(el("span", { "class": "t" }, sec.title));
+    var c = el("span", { "class": "c" });
+    a.append(c);
+    li.append(a);
+    document.getElementById("toc").append(li);
+    tocEls[sec.id] = { li: li, c: c };
+  }
+
+  function section(sec, i) {
+    var card = el("section", { "class": "card", id: "sec-" + sec.id, "aria-labelledby": "h-" + sec.id });
+    var head = el("div", { "class": "sec-head" });
+    head.append(el("span", { "class": "sec-num", "aria-hidden": "true" }, String(i + 1)));
+    head.append(el("h2", { id: "h-" + sec.id }, sec.title));
+    var count = el("span", { "class": "sec-count" });
+    head.append(count);
+    card.append(head);
+    if (sec.why) { card.append(el("p", { "class": "why" }, sec.why)); }
+    var ol = el("ol", { "class": "steps" });
+    card.append(ol);
+    var notes = el("div", { "class": "notes" });
+    notes.append(el("label", { "for": "notes-" + sec.id }, "Notes"));
+    notes.append(el("p", { "class": "hint" }, "Ask Claude a question, or say why a step is deferred or won't be done."));
+    var ta = el("textarea", { id: "notes-" + sec.id, placeholder: "e.g. What does this setting do? \u00b7 Deferred " + (i + 1) + ".2 until next week" });
+    ta.addEventListener("input", function () { state.notes[sec.id] = ta.value; changed(); });
+    notes.append(ta);
+    sectionEls[sec.id] = { card: card, count: count, notes: ta };
+    sec.steps.forEach(function (st, j) { ol.append(stepRow(sec, st, (i + 1) + "." + (j + 1))); });
+    card.append(sourcesBlock(sec));
+    card.append(notes);
+    card.append(answersBlock(sec));
+    tocEntry(sec, i);
+    return card;
+  }
+
+  function verifyBlock() {
+    var v = document.getElementById("verify");
+    var L = DATA.links || {};
+    var docs = 0, refs = 0;
+    SPEC.sections.forEach(function (s) { docs += s.docs.length; refs += s.crossrefs.length; });
+    v.append(el("p", {}, "Steps follow the products' official docs (" + docs + " citations), cross-checked against " + refs +
+      " independent how-tos. Researched " + fmtDate(SPEC.verified) + "."));
+    if (L.checked_at) {
+      var t = L.total + " links checked " + fmtDate(L.checked_at) + ": " + L.ok + " open the expected page";
+      if (L.signin) { t += ", " + L.signin + " open the product's sign-in first (expected: they land on the right screen once you are signed in)"; }
+      if (L.verified) { t += ", " + L.verified + " were checked by hand"; }
+      v.append(el("p", {}, t + "."));
+    }
+    v.append(el("p", {}, "Product screens change. If a button or label here does not match what you see, say so in that section's notes."));
+  }
+
+  function paintRow(id) {
+    var r = rows[id];
+    var s = statusOf(id);
+    r.li.setAttribute("data-status", s);
+    r.cb.checked = s === "done";
+    r.sel.value = s;
+  }
+
+  function paintCounts() {
+    var tot = { done: 0, deferred: 0, wontdo: 0, todo: 0 };
+    SPEC.sections.forEach(function (sec) {
+      var done = 0, closed = 0;
+      sec.steps.forEach(function (st) {
+        var s = statusOf(st.id);
+        tot[s] += 1;
+        if (s === "done") { done += 1; }
+        if (s === "done" || s === "wontdo") { closed += 1; }
+      });
+      var complete = closed === sec.steps.length;
+      sectionEls[sec.id].count.textContent = done + " of " + sec.steps.length + " done";
+      sectionEls[sec.id].card.classList.toggle("complete", complete);
+      tocEls[sec.id].c.textContent = complete ? "\u2713" : done + "/" + sec.steps.length;
+      tocEls[sec.id].li.classList.toggle("complete", complete);
+    });
+    var n = STEP_IDS.length;
+    var m = document.getElementById("meter").children;
+    m[0].style.width = (100 * tot.done / n) + "%";
+    m[1].style.width = (100 * tot.wontdo / n) + "%";
+    m[2].style.width = (100 * tot.deferred / n) + "%";
+    document.getElementById("pct").textContent = Math.round(100 * (tot.done + tot.wontdo) / n) + "%";
+    document.getElementById("meter").setAttribute("aria-label", tot.done + " of " + n + " steps done");
+    var tally = document.getElementById("tally");
+    tally.textContent = tot.done + " of " + n + " done";
+    var extra = [];
+    if (tot.deferred) { extra.push(tot.deferred + " deferred"); }
+    if (tot.wontdo) { extra.push(tot.wontdo + " won't do"); }
+    if (extra.length) { tally.append(el("span", { "class": "muted" }, " \u00b7 " + extra.join(" \u00b7 "))); }
+  }
+
+  function paintAll() {
+    STEP_IDS.forEach(paintRow);
+    SPEC.sections.forEach(function (sec) { sectionEls[sec.id].notes.value = state.notes[sec.id] || ""; });
+    document.getElementById("comments").value = state.comments || "";
+    paintCounts();
+  }
+
+  function start() {
+    hero();
+    var root = document.getElementById("sections");
+    SPEC.sections.forEach(function (sec, i) { root.append(section(sec, i)); });
+    verifyBlock();
+    document.getElementById("comments").addEventListener("input", function (e) { state.comments = e.target.value; changed(); });
+    document.getElementById("copy").addEventListener("click", copyForClaude);
+    if (validState(DATA.state)) {
+      adopt(DATA.state);
+      say("Your progress from " + fmtTime(state.saved_at), "good");
+    } else { paintAll(); }
+    var draft = readDraft();
+    if (validState(draft) && newer(draft, state)) {
+      adopt(draft);
+      say("Picked up where you left off in this browser.", "good");
+    }
+    window.addEventListener("beforeunload", function (e) { if (atRisk) { e.preventDefault(); e.returnValue = ""; } });
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>

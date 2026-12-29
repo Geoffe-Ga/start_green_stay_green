@@ -1,9 +1,9 @@
 {
   "source": "https://github.com/Geoffe-Ga/well-worn-tools",
-  "commit": "34442083e70ddd500e66fef13f4f50f1b72eba6d",
+  "commit": "52d73358dde56752fbda9bdbcad9add72fdcb356",
   "skills": {
     "address-feedback": {
-      "SKILL.md": "05c72579cb5fd61a2249f212d35af3d55ecf91a4e08bdeee0b210b38af9d42fb",
+      "SKILL.md": "1e4436e410181b5c478350dba0de18f43f082a37821a1202bcc98f0b446c8aeb",
       "references/without-the-helper.md": "6959fd2eab01ec39d13b2d2f584c58c4937ffcf31cedb078b101662ee064ba9e"
     },
     "await-claude-review": {
@@ -18,6 +18,19 @@
     "ci-debugging": {
       "SKILL.md": "edddc1eddc0e0c9bb469fc11e0158355fbaa602c772d5539a7ad7cb52faa91c8",
       "references/without-the-helper.md": "d8f7d28ada956ffba805e58e1789abdd26ac809cd14e73d6c49a1d1145aa5078"
+    },
+    "clicklist": {
+      "SKILL.md": "86fab8b5abc85d9f8eaa3005e8d27df1985f5c08cd0d87464530524dc782f3dc",
+      "assets/template.html": "ada5985b4ad75d45f163af0612629e8a300b654927662e40696b2a8cf93caabf",
+      "references/example-spec.json": "d317dcb92a24f050144b820f7b6d5e31e829291b5222fc5a0fd119a6bbbc71b5",
+      "references/spec-format.md": "e1f453b71042679bf2432719538c8112f6bf0a0970358cba1b613ff5605461f5",
+      "scripts/clicklist.py": "4b4537b25d332a6a353f934a0f128367957f62dc667cbc5171edbb2d29c7badc",
+      "scripts/clicklist_kit/__init__.py": "8a8080045802d1b32a7dd1c064d74a92fc7155117e0ee15d0241b2e31581d20d",
+      "scripts/clicklist_kit/cli.py": "c10bfa7433c841ae06e4cd8d33da0c4aadc87b7ff5773d6702da27d569f04f11",
+      "scripts/clicklist_kit/links.py": "299ca5d402f4387b049ff2a11dc0873b655c94c395685eb4474992a1bbf1b387",
+      "scripts/clicklist_kit/render.py": "06f46ae958acddbc03295809a840034be7735a0fb996631200be38d3b2a1705a",
+      "scripts/clicklist_kit/spec.py": "767b2b738985964e8dccc698348212e5f7ba0d32c129cfbfa295980bcd8b931f",
+      "scripts/clicklist_kit/state.py": "4ac1bc38cd43d3c711aaac1fb8c4904e2358d6aa1eaa8edaaef322b413481490"
     },
     "drain": {
       "SKILL.md": "a151a2bc4290f66601edbe3ad2fefe980896f767af1422741119cf90bdd177b1"
