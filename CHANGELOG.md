@@ -11,11 +11,13 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-28
+
 ### Added
 
-- **A new project gets `clicklist`.** When a setup needs your own account or
-  hands, `/clicklist` makes one page with a checkbox and a tested link for every
-  step, and answers the questions you write on it.
+- **A new project gets `clicklist`**, 9 skills in place of 8. When a setup needs
+  your own account or hands, `/clicklist` makes one page with a checkbox and a
+  tested link for every step, and answers the questions you write on it.
   [Installed skills](docs/INSTALLED_SKILLS.md) has the full list.
 
 ### Changed
@@ -507,7 +509,8 @@ for the methodology.
 [#313]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/313
 [#314]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/314
 [#315]: https://github.com/Geoffe-Ga/start_green_stay_green/pull/315
-[Unreleased]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/Geoffe-Ga/start_green_stay_green/compare/v1.1.0...v1.1.1
