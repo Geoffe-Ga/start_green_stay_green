@@ -154,8 +154,7 @@ def _check(sha: str, path: str, symbol: str, lines: str) -> tuple[str, str]:
     blob = _blob_at(sha, path)
     if blob is None:
         return "ERROR", (
-            f"cannot read {path!r} at {sha[:12]}; a citation that cannot "
-            "be checked must not be reported as verified"
+            f"cannot read {path!r} at {sha[:12]}; a citation that cannot be checked must not be reported as verified"
         )
     leaf = symbol.rsplit(".", 1)[-1].rstrip("()")
     if _definition_re(leaf).search(blob):
@@ -166,9 +165,7 @@ def _check(sha: str, path: str, symbol: str, lines: str) -> tuple[str, str]:
             "definition; it may be defined elsewhere, so check the citation "
             "points where it claims"
         )
-    return "PHANTOM", (
-        f"{symbol!r} does not appear in {path} at {sha[:12]}{_range_hint(blob, lines)}"
-    )
+    return "PHANTOM", (f"{symbol!r} does not appear in {path} at {sha[:12]}{_range_hint(blob, lines)}")
 
 
 def main() -> int:

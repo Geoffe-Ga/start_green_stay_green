@@ -1,15 +1,18 @@
-<!--
-  NOT a copy — a pointer, to avoid the two-files-must-stay-in-sync drift risk.
+# The six parts of a scan issue
 
-  The canonical 6-component issue body template is the single source of truth at:
+When the repo has `prompts/templates/scan-issue-body.md`, that file is the one
+to fill in. It wins over this page, so don't copy it here.
 
-      prompts/templates/scan-issue-body.md
+When it doesn't, write these six as headings, in this order. The issue is a
+prompt: an agent picks it up and works from nothing else.
 
-  Read that file and fill every one of its six components (Role / Goal / Context
-  / Output Format / Examples / Constraints). An issue missing any component gets
-  `needs-spec` instead of `agent-ready`, and the grooming pass finishes it.
+| Part | What it holds |
+|---|---|
+| **Role** | Who does the work, and the repo's own rules they follow |
+| **Goal** | One sentence that a test can prove |
+| **Context** | `file:line` at the scanned commit, that commit, and the tool's own output as proof |
+| **Output Format** | One pull request with a failing test first, the repo's check script green, and `Closes #N` |
+| **Examples** | One short before and after, 5 to 15 lines |
+| **Constraints** | What mustn't change, no silenced warnings, this issue only, and "close it with a comment if it no longer happens" |
 
-  Do not paste the template's contents back into this file — keeping the body in
-  one place is deliberate, so an edit can never land in one copy and miss the
-  other.
--->
+An issue that's missing one gets `needs-spec` and not `agent-ready`.

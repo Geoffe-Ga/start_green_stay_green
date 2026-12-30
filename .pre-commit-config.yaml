@@ -177,6 +177,8 @@ repos:
     rev: v2.3.2
     hooks:
       - id: tryceratops
+        # Exact copies that their own repo lints, see [tool.ruff] in pyproject.toml
+        exclude: '^(reference|\.claude/skills/(discord-ralph-recap|scan-issue-writer))/'
 
   # Modern Python suggestions
   - repo: https://github.com/dosisod/refurb
@@ -186,7 +188,8 @@ repos:
         additional_dependencies: ['pydantic>=2.0.0']
         # reference/ mirrors .claude/skills in lockstep (see generators/skills.py);
         # linting both copies makes mypy-backed refurb fail on duplicate modules.
-        exclude: '^reference/'
+        # The two in .claude/skills are exact copies that their own repo lints.
+        exclude: '^(reference|\.claude/skills/(discord-ralph-recap|scan-issue-writer))/'
 
   # Dead code detection
   - repo: https://github.com/jendrikseipp/vulture

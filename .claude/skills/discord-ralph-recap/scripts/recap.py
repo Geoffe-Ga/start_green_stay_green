@@ -16,8 +16,7 @@ This is meant to run from a GitHub Actions workflow keyed on
 `.github/workflows/ralph-recap.yml` — but it runs fine locally too:
 
     DISCORD_BOT_TOKEN=... RALPH_CHANNEL_ID=... GITHUB_TOKEN=... \
-        python .claude/skills/discord-ralph-recap/scripts/recap.py \
-        --repo your-org/your-repo --dry-run
+        python .claude/skills/discord-ralph-recap/scripts/recap.py --repo your-org/your-repo --dry-run
 
 `--dry-run` prints the rendered embed as JSON instead of posting it.
 
@@ -33,43 +32,37 @@ I/O shell around it.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import datetime as dt
 import json
 import os
 import sys
 import time
-from typing import Any
-from typing import TYPE_CHECKING
-from typing import cast
 import urllib.error
 import urllib.parse
 import urllib.request
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
+from collections.abc import Callable
+from typing import Any, cast
 
 import stats
 
 # Optional dependency: only needed for the Claude-written headline. Imported at
 # module top level so the rest of the recap works even when it is absent.
-_anthropic_mod: Any = None
-with contextlib.suppress(ImportError):
+try:
     import anthropic as _anthropic_mod
+except ImportError:
+    _anthropic_mod = None
 
 
 class RecapError(Exception):
     """A user-facing failure with an associated process exit code."""
 
     def __init__(self, message: str, code: int = 1) -> None:
-        """Store the process exit code alongside the exception message."""
         super().__init__(message)
         self.code = code
 
 
 GITHUB_API = "https://api.github.com"
 DISCORD_API = "https://discord.com/api/v10"
-GITHUB_MAX_PER_PAGE = 100
 # Discord embed accent — a Ralph-purple.
 EMBED_COLOR = 0x7C3AED
 # Zero-width space — a non-empty Discord field value that renders as blank, used
@@ -123,12 +116,8 @@ def _request_json(
     Returns the parsed JSON (typed as `object`; callers cast). Raises
     urllib.error.HTTPError / URLError on transport or HTTP failures.
     """
-    # S310: every caller passes a hardcoded https:// GitHub/Discord API URL
-    # (GITHUB_API / DISCORD_API constants below), never user input.
-    request = urllib.request.Request(  # noqa: S310
-        url, data=body, headers=headers, method=method
-    )
-    with urllib.request.urlopen(request) as response:  # noqa: S310
+    request = urllib.request.Request(url, data=body, headers=headers, method=method)
+    with urllib.request.urlopen(request) as response:
         raw = response.read().decode("utf-8")
     return json.loads(raw) if raw else None
 
@@ -142,26 +131,19 @@ def _gh_headers(token: str) -> dict[str, str]:
     }
 
 
-def _gh_get_paged(
-    path: str, *, token: str, params: dict[str, str], max_items: int
-) -> list[dict[str, Any]]:
+def _gh_get_paged(path: str, *, token: str, params: dict[str, str], max_items: int) -> list[dict[str, Any]]:
     """GET a paginated GitHub list endpoint, stopping at max_items."""
     headers = _gh_headers(token)
     out: list[dict[str, Any]] = []
     page = 1
     while len(out) < max_items:
-        query = "&".join(
-            f"{k}={v}"
-            for k, v in (
-                params | {"per_page": str(GITHUB_MAX_PER_PAGE), "page": str(page)}
-            ).items()
-        )
+        query = "&".join(f"{k}={v}" for k, v in {**params, "per_page": "100", "page": str(page)}.items())
         url = f"{GITHUB_API}{path}?{query}"
         chunk = cast("list[dict[str, Any]]", _request_json(url, headers=headers))
         if not chunk:
             break
         out.extend(chunk)
-        if len(chunk) < GITHUB_MAX_PER_PAGE:
+        if len(chunk) < 100:
             break
         page += 1
     return out[:max_items]
@@ -172,9 +154,7 @@ def _gh_get_paged(
 # --------------------------------------------------------------------------- #
 
 
-def _gh_search_issues(
-    query: str, *, token: str, max_items: int
-) -> list[dict[str, Any]]:
+def _gh_search_issues(query: str, *, token: str, max_items: int) -> list[dict[str, Any]]:
     """Run a GitHub issue/PR search, paging up to max_items results.
 
     Search responses wrap the hits in an `items` array (unlike the list
@@ -184,16 +164,14 @@ def _gh_search_issues(
     out: list[dict[str, Any]] = []
     page = 1
     while len(out) < max_items:
-        qs = urllib.parse.urlencode(
-            {"q": query, "per_page": str(GITHUB_MAX_PER_PAGE), "page": str(page)}
-        )
+        qs = urllib.parse.urlencode({"q": query, "per_page": "100", "page": str(page)})
         url = f"{GITHUB_API}/search/issues?{qs}"
         data = cast("dict[str, Any]", _request_json(url, headers=headers))
         items = cast("list[dict[str, Any]]", data.get("items", []))
         if not items:
             break
         out.extend(items)
-        if len(items) < GITHUB_MAX_PER_PAGE:
+        if len(items) < 100:
             break
         page += 1
     return out[:max_items]
@@ -206,16 +184,11 @@ def count_merged_total(repo: str, *, token: str) -> int:
     instead of pinning at the number of PRs we happened to pull this run.
     """
     qs = urllib.parse.urlencode({"q": f"repo:{repo} is:pr is:merged", "per_page": "1"})
-    data = cast(
-        "dict[str, Any]",
-        _request_json(f"{GITHUB_API}/search/issues?{qs}", headers=_gh_headers(token)),
-    )
+    data = cast("dict[str, Any]", _request_json(f"{GITHUB_API}/search/issues?{qs}", headers=_gh_headers(token)))
     return int(data.get("total_count", 0))
 
 
-def fetch_recent_merged_prs(
-    repo: str, *, token: str, since: dt.date, max_prs: int
-) -> list[dict[str, Any]]:
+def fetch_recent_merged_prs(repo: str, *, token: str, since: dt.date, max_prs: int) -> list[dict[str, Any]]:
     """Return PRs merged on/after `since` (newest merge first), capped at max_prs.
 
     Uses search so the window is filtered server-side; each hit carries its
@@ -224,9 +197,7 @@ def fetch_recent_merged_prs(
     """
     query = f"repo:{repo} is:pr is:merged merged:>={since.isoformat()}"
     items = _gh_search_issues(query, token=token, max_items=max_prs)
-    items.sort(
-        key=lambda it: cast("str", it["pull_request"]["merged_at"]), reverse=True
-    )
+    items.sort(key=lambda it: cast("str", it["pull_request"]["merged_at"]), reverse=True)
     return items
 
 
@@ -384,11 +355,8 @@ def generate_headline(title: str, body: str) -> str:
             output_config={"effort": "low"},
             messages=[{"role": "user", "content": prompt}],
         )
-        text = "".join(
-            block.text for block in response.content if block.type == "text"
-        ).strip()
-    except Exception:  # noqa: BLE001
-        # Any SDK/API failure degrades to the heuristic; never fails the recap.
+        text = "".join(block.text for block in response.content if block.type == "text").strip()
+    except Exception:  # any SDK/API failure degrades to the heuristic, never fails the recap
         return _heuristic_headline(title)
     return text or _heuristic_headline(title)
 
@@ -397,13 +365,11 @@ def generate_headline(title: str, body: str) -> str:
 # Recap assembly
 # --------------------------------------------------------------------------- #
 
-HOURS_BEFORE_SWITCHING_TO_DAYS = 48
-
 
 def _fmt_hours(hours: float) -> str:
     if hours < 1:
         return f"{round(hours * 60)}m"
-    if hours < HOURS_BEFORE_SWITCHING_TO_DAYS:
+    if hours < 48:
         return f"{hours:.1f}h"
     return f"{hours / 24:.1f}d"
 
@@ -438,9 +404,7 @@ def _open_to_merge_hours(pr: dict[str, Any]) -> float:
     return max((merged - opened).total_seconds() / 3600.0, 0.0)
 
 
-def build_recap(
-    repo: str, *, token: str, max_prs: int, now: dt.datetime
-) -> dict[str, Any] | None:
+def build_recap(repo: str, *, token: str, max_prs: int, now: dt.datetime) -> dict[str, Any] | None:
     """Gather data and assemble the Discord embed payload.
 
     The headline total is the true all-time merged count; the activity and
@@ -489,23 +453,14 @@ def build_recap(
     day_ago = now - dt.timedelta(hours=stats.HOURS_PER_DAY)
     latest_churn = stats.churn_totals(churn[:1])
     loc_7d = stats.churn_totals(churn)
-    loc_24h = stats.churn_totals(
-        [c for c, ts in zip(churn, merged_at, strict=True) if ts >= day_ago]
-    )
+    loc_24h = stats.churn_totals([c for c, ts in zip(churn, merged_at, strict=True) if ts >= day_ago])
     repo_net = fetch_repo_net_lines(repo, token=token)
 
-    headline = generate_headline(
-        str(latest.get("title", "")), str(latest.get("body") or "")
-    )
+    headline = generate_headline(str(latest.get("title", "")), str(latest.get("body") or ""))
 
     # Per-PR (this-merge) figures, kept distinct from the windowed dataset above.
-    min_merges_for_tick_interval = 2
     latest_ttm_hours = _open_to_merge_hours(latest)
-    latest_tick_hours = (
-        (merged_at[0] - merged_at[1]).total_seconds() / 3600.0
-        if len(merged_at) >= min_merges_for_tick_interval
-        else None
-    )
+    latest_tick_hours = (merged_at[0] - merged_at[1]).total_seconds() / 3600.0 if len(merged_at) >= 2 else None
 
     return _render_embed(
         repo=repo,
@@ -535,8 +490,7 @@ def _stat_line(summary: dict[str, float]) -> str:
         return "not enough merges in the window yet"
     return (
         f"median **{_fmt_hours(summary['median'])}** · "
-        f"fastest {_fmt_hours(summary['fastest'])} · "
-        f"slowest {_fmt_hours(summary['slowest'])}"
+        f"fastest {_fmt_hours(summary['fastest'])} · slowest {_fmt_hours(summary['slowest'])}"
     )
 
 
@@ -562,9 +516,7 @@ def _this_pr_iter_line(latest_iterations: int | None) -> str:
     return f"**{latest_iterations}** {plural} to LGTM"
 
 
-def _loc_line(
-    loc_24h: dict[str, int], loc_7d: dict[str, int], repo_net: int | None
-) -> str:
+def _loc_line(loc_24h: dict[str, int], loc_7d: dict[str, int], repo_net: int | None) -> str:
     """Lines-of-code churn over the 24h and 7d windows, plus the full-repo net."""
 
     def churn(totals: dict[str, int]) -> str:
@@ -574,9 +526,7 @@ def _loc_line(
     return f"{churn(loc_24h)} (24h) · {churn(loc_7d)} (7d) · {full_repo} (full repo)"
 
 
-def _render_embed(  # noqa: PLR0913 — keyword-only bag of already-computed stats;
-    # bundling them into a dataclass would just move the same 18 fields, not
-    # reduce them, and this function has exactly one call site (`_gather`).
+def _render_embed(
     *,
     repo: str,
     latest: dict[str, Any],
@@ -617,10 +567,7 @@ def _render_embed(  # noqa: PLR0913 — keyword-only bag of already-computed sta
     )
 
     busy_line = f"{busy[1]} merges on {busy[0]}" if busy else "—"
-    footprint = (
-        f"+{latest_churn['additions']} / -{latest_churn['deletions']} "
-        f"across {latest_churn['files']} file(s)"
-    )
+    footprint = f"+{latest_churn['additions']} / -{latest_churn['deletions']} across {latest_churn['files']} file(s)"
 
     fields = [
         # A blank field is a Discord spacer; it puts a padding line above each
@@ -629,50 +576,23 @@ def _render_embed(  # noqa: PLR0913 — keyword-only bag of already-computed sta
         {"name": BLANK, "value": BLANK, "inline": False},
         {"name": THIS_PR_HEADER, "value": BLANK, "inline": False},
         {"name": "🔓 Unlock", "value": f"*{headline}*", "inline": False},
-        {
-            "name": "🔗 Link",
-            "value": f"[#{pr_number} — {latest.get('title', '')}]({pr_url})",
-            "inline": False,
-        },
+        {"name": "🔗 Link", "value": f"[#{pr_number} — {latest.get('title', '')}]({pr_url})", "inline": False},
         {"name": "🧮 Footprint", "value": footprint, "inline": True},
-        {
-            "name": "🔁 Review iterations",
-            "value": _this_pr_iter_line(latest_iterations),
-            "inline": True,
-        },
-        {
-            "name": "⏱️ Time for review",
-            "value": _this_pr_review_line(latest_ttm_hours),
-            "inline": True,
-        },
-        {
-            "name": "🔄 Tick length",
-            "value": _this_pr_tick_line(latest_tick_hours),
-            "inline": True,
-        },
+        {"name": "🔁 Review iterations", "value": _this_pr_iter_line(latest_iterations), "inline": True},
+        {"name": "⏱️ Time for review", "value": _this_pr_review_line(latest_ttm_hours), "inline": True},
+        {"name": "🔄 Tick length", "value": _this_pr_tick_line(latest_tick_hours), "inline": True},
         {"name": BLANK, "value": BLANK, "inline": False},
         {"name": LOOP_HEADER, "value": BLANK, "inline": False},
         {"name": "🔥 Busiest day (7d)", "value": busy_line, "inline": True},
         {
             "name": "📦 PRs merged",
-            "value": (
-                f"{int(rate['last_24h'])} in 24h · "
-                f"{int(rate['last_7_days'])} in 7d · "
-                f"**{total_merged}** all-time"
-            ),
+            "value": f"{int(rate['last_24h'])} in 24h · {int(rate['last_7_days'])} in 7d · **{total_merged}** all-time",
             "inline": True,
         },
-        {
-            "name": "📈 LoC",
-            "value": _loc_line(loc_24h, loc_7d, repo_net),
-            "inline": False,
-        },
+        {"name": "📈 LoC", "value": _loc_line(loc_24h, loc_7d, repo_net), "inline": False},
         {
             "name": "⚡ Merge rate",
-            "value": (
-                f"**{rate['per_hour']:.2f}**/hr (24h) · "
-                f"{rate['per_day']:.1f}/day (7d)"
-            ),
+            "value": f"**{rate['per_hour']:.2f}**/hr (24h) · {rate['per_day']:.1f}/day (7d)",
             "inline": True,
         },
         {"name": "🔁 Review iterations (7d)", "value": iter_line, "inline": False},
@@ -688,10 +608,7 @@ def _render_embed(  # noqa: PLR0913 — keyword-only bag of already-computed sta
     embed = {
         "title": f"🤖 Ralph Recap — {repo}",
         "url": f"https://github.com/{repo}/pulls?q=is%3Apr+is%3Amerged",
-        "description": (
-            "Another tick landed. Here's where the loop stands as of "
-            f"<t:{int(now.timestamp())}:R>."
-        ),
+        "description": f"Another tick landed. Here's where the loop stands as of <t:{int(now.timestamp())}:R>.",
         "color": EMBED_COLOR,
         "fields": fields,
         "footer": {"text": "Ralph tick loop · recap fires on every merge"},
@@ -713,9 +630,7 @@ def post_to_discord(channel_id: str, token: str, payload: dict[str, Any]) -> Non
         "Content-Type": "application/json",
         "User-Agent": "DiscordBot (ralph-recap, 1.0)",
     }
-    _request_json(
-        url, headers=headers, method="POST", body=json.dumps(payload).encode("utf-8")
-    )
+    _request_json(url, headers=headers, method="POST", body=json.dumps(payload).encode("utf-8"))
 
 
 # --------------------------------------------------------------------------- #
@@ -725,44 +640,36 @@ def post_to_discord(channel_id: str, token: str, payload: dict[str, Any]) -> Non
 
 def _gather(repo: str, gh_token: str, max_prs: int) -> dict[str, Any] | None:
     """Build the recap payload, mapping network failures to RecapError."""
-    now = dt.datetime.now(dt.UTC)
+    now = dt.datetime.now(dt.timezone.utc)
     try:
         return build_recap(repo, token=gh_token, max_prs=max_prs, now=now)
     except urllib.error.HTTPError as exc:
-        msg = f"GitHub API request failed: {exc.code} {exc.reason}"
-        raise RecapError(msg) from exc
+        raise RecapError(f"GitHub API request failed: {exc.code} {exc.reason}") from exc
     except urllib.error.URLError as exc:
-        msg = f"network failure talking to GitHub: {exc.reason}"
-        raise RecapError(msg) from exc
+        raise RecapError(f"network failure talking to GitHub: {exc.reason}") from exc
 
 
 def _deliver(channel_id: str | None, payload: dict[str, Any]) -> None:
     """Post the payload to Discord, mapping failures to RecapError."""
     if not channel_id:
-        msg = "RALPH_CHANNEL_ID (or --channel-id) is required to post"
-        raise RecapError(msg, code=2)
+        raise RecapError("RALPH_CHANNEL_ID (or --channel-id) is required to post", code=2)
     discord_token = os.environ.get("DISCORD_BOT_TOKEN")
     if not discord_token:
-        msg = "DISCORD_BOT_TOKEN is required to post"
-        raise RecapError(msg, code=2)
+        raise RecapError("DISCORD_BOT_TOKEN is required to post", code=2)
     try:
         post_to_discord(channel_id, discord_token, payload)
     except urllib.error.HTTPError as exc:
-        msg = f"Discord API request failed: {exc.code} {exc.reason}"
-        raise RecapError(msg) from exc
+        raise RecapError(f"Discord API request failed: {exc.code} {exc.reason}") from exc
     except urllib.error.URLError as exc:
-        msg = f"network failure talking to Discord: {exc.reason}"
-        raise RecapError(msg) from exc
+        raise RecapError(f"network failure talking to Discord: {exc.reason}") from exc
 
 
 def _run(args: argparse.Namespace) -> int:
     if not args.repo:
-        msg = "--repo or $GITHUB_REPOSITORY is required"
-        raise RecapError(msg, code=2)
+        raise RecapError("--repo or $GITHUB_REPOSITORY is required", code=2)
     gh_token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not gh_token:
-        msg = "GITHUB_TOKEN (or GH_TOKEN) is required"
-        raise RecapError(msg, code=2)
+        raise RecapError("GITHUB_TOKEN (or GH_TOKEN) is required", code=2)
 
     payload = _gather(str(args.repo), gh_token, int(args.max_prs))
     if payload is None:
@@ -778,18 +685,11 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry point: parse args, run the recap, and return a process exit code."""
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
-    parser.add_argument(
-        "--repo", default=os.environ.get("GITHUB_REPOSITORY"), help="owner/repo slug"
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY"), help="owner/repo slug")
     parser.add_argument("--channel-id", default=os.environ.get("RALPH_CHANNEL_ID"))
     parser.add_argument("--max-prs", type=int, default=DEFAULT_MAX_PRS)
-    parser.add_argument(
-        "--dry-run", action="store_true", help="print the embed instead of posting"
-    )
+    parser.add_argument("--dry-run", action="store_true", help="print the embed instead of posting")
     args = parser.parse_args(argv)
     try:
         return _run(args)
