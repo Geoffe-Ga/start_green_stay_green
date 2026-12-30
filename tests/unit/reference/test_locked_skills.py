@@ -18,8 +18,14 @@ from start_green_stay_green.generators import ralph_loop
 from start_green_stay_green.generators.skills import REQUIRED_SKILLS
 
 ROOT = Path(__file__).parents[3]
-# A new app gets this one only with the Ralph loop. It has the same source.
-PINNED = [*REQUIRED_SKILLS, "backlog-grooming"]
+# A new app gets these only with the Ralph loop. They have the same source.
+PINNED = [
+    *REQUIRED_SKILLS,
+    "backlog-grooming",
+    "de-slopify",
+    "discord-ralph-recap",
+    "scan-issue-writer",
+]
 
 
 @pytest.fixture(name="lock", scope="module")

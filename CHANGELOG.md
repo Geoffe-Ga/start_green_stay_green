@@ -11,6 +11,13 @@ Versions up to `1.0.0` were unreleased internal milestones; the
 
 ## [Unreleased]
 
+### Changed
+
+- **The Ralph loop's skills all come from one pinned commit of their source now.**
+  `scan-issue-writer` moves to its newest version: it works in cloud sessions that
+  refuse some of `gh`'s commands, and keeps a security hole out of a public issue.
+  `de-slopify` and `discord-ralph-recap` do the same as before.
+
 ## [1.3.0] — 2026-12-28
 
 ### Added

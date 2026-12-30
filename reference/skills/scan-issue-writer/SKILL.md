@@ -1,18 +1,12 @@
 ---
 name: scan-issue-writer
 description: >-
-  Run a named codebase maintenance scan and convert findings into
-  6-component, agent-ready GitHub issues. Use when a workflow or user says
-  "run the <name> scan", "create issues from this analysis", or passes a
-  prompts/scans/*.md file. Handles dedupe, priority labeling, and max-issue
-  caps so the Ralph loop never starves and never bloats. Do NOT use for
-  implementing fixes (use stay-green), reviewing PRs (use
-  comprehensive-pr-review), closing/triaging existing issues (use
-  backlog-grooming), or filing a one-off bug/feature report from a live user
-  description (use flare).
+  Use when a workflow or person says "run the security scan" or "create issues
+  from this analysis". Turns findings into issues with a cap and no
+  duplicates. Not for one bug that someone describes.
 metadata:
   author: Geoff
-  version: 1.1.0
+  version: 2.0.0
 ---
 
 # Scan Issue Writer
@@ -29,11 +23,27 @@ The invoking workflow (or user) supplies:
 - **max_issues** — hard cap on issues created this run (default 5).
 - **priority** — `P0` | `P1` | `P2` | `P3`, applied to every issue filed.
 
+## Which commands to use
+
+The steps below use App Goblin's GitHub helper,
+`${CLAUDE_PLUGIN_ROOT}/scripts/github.py`. If that file isn't there, or the
+path wasn't filled in for you, take the same step from
+[references/without-the-helper.md](references/without-the-helper.md), which
+uses `gh api`. Both work in Claude Duet and other cloud sessions, where the
+GitHub tool's other commands are refused.
+
+The helper answers in JSON. Exit code 2 means that it didn't take the command.
+If you wrote it as it stands here, the helper is an older version, so take that
+step from the same page. If it exits with anything else but 0, pass on its
+reason and stop: a list you couldn't read isn't an empty one.
+
 ## Instructions
 
 ### Step 1 — Load the scan definition
 Read `prompts/scans/<scan_name>.md`. It defines the tools to run, what counts
 as a finding, the severity rubric, and the title-slug prefix (`[scan:<name>]`).
+If the repo has no such file and the user handed you an analysis, that's what
+you work from. With neither, ask what counts as a finding.
 
 ### Step 2 — Run the analysis (read-only)
 Execute the scan's tool commands. Never modify code. Record the current SHA
@@ -47,20 +57,27 @@ single run-summary comment (Step 6) so the next scheduled or hopper-dispatched
 run can pick them up. Never exceed the cap — the hopper controls volume.
 
 ### Step 4 — Dedupe before every create
-For each surviving finding, derive its title slug and search open issues:
+For each surviving finding, derive its title slug and look for it in the titles
+of the open issues:
 
 ```bash
-gh issue list --search 'in:title "<slug>"' --state open --json number,title
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" issue list OWNER/REPO
 ```
 
 - **Exact match, finding still valid** → add a comment with fresh evidence
-  ("Still present at `<SHA>`; <tool> confidence …"). Do not create a duplicate.
-- **Exact match, evidence changed materially** → `gh issue edit` the body.
+  ("Still present at `<SHA>`; <tool> confidence …"). Do not create a duplicate:
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" issue comment OWNER/REPO NUMBER --body-file FILE
+  ```
+- **Exact match, evidence changed materially** → change its body:
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" issue edit OWNER/REPO NUMBER --body-file FILE
+  ```
 - **No match** → proceed to Step 5.
 
 Duplicate issues inflate apparent queue depth with fake work — this step is the
 single most important behavior for keeping the hopper honest. Other scans may
-run concurrently, so re-run the dedupe search immediately before each create.
+run concurrently, so read the list again immediately before each create.
 
 ### Step 4.5 — Verify every symbol citation (MANDATORY)
 
@@ -73,15 +90,16 @@ nothing to copy and the gap gets filled by invention.
 
 So the name is a **checked datum**, not prose. Every finding that names a
 function, method or class carries it in a `symbol` (or `symbols`) field
-alongside `file` and `lines`, and before any `gh issue create` you run:
+alongside `file` and `lines`, and before you create any issue you run:
 
 ```bash
 printf '%s\n' "$FINDINGS_NDJSON" \
-  | SCAN_SHA="$SCAN_SHA" python3 .claude/skills/scan-issue-writer/scripts/verify_scan_citations.py
+  | SCAN_SHA="$SCAN_SHA" python3 "${CLAUDE_SKILL_DIR}/scripts/verify_scan_citations.py"
 ```
 
-(If the repo ships its own, stronger citation verifier — e.g. an AST-based one
-under `scripts/` — run that instead.) It resolves each name against the blob
+(`CLAUDE_SKILL_DIR` is this skill's own folder. If it wasn't filled in for you,
+use the folder that holds this file. If the repo ships its own, stronger citation verifier — e.g. an AST-based
+one — run that instead.) It resolves each name against the blob
 **at the scan SHA** and exits non-zero naming every phantom and every citation
 it could not check. **A rejected citation must not be filed.** Re-resolve it
 against that SHA and cite the real name, or drop the symbol from the finding.
@@ -100,21 +118,31 @@ on an already-filed issue. Run it before every create.
 
 ### Step 5 — Write the issue
 Fill the canonical `prompts/templates/scan-issue-body.md` completely — all six
-components, no placeholders left. (It is the single source of truth;
-`references/issue-body-template.md` just points at it.) An issue missing any
+components, no placeholders left. If the repo has no such file, write the same
+six from `references/issue-body-template.md`. An issue missing any
 component gets `needs-spec` instead of `agent-ready`, and the grooming pass
 finishes it. (`needs-spec`, not an ad-hoc label like `needs-triage`: it is in
 the Ralph picker's default exclude list, so an incomplete issue is never picked
 even in a repo that does not require `agent-ready`.) Write the body to a file and create with:
 
 ```bash
-gh issue create --title "[scan:<name>] <specific finding>" \
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" issue create OWNER/REPO \
+  --title "[scan:<name>] <specific finding>" \
   --body-file /tmp/scan-issue.md \
-  --label "<priority>,scan:<name>,agent-ready"
+  --label "<priority>" --label "scan:<name>" --label agent-ready
 ```
 
-If any of the labels do not exist yet, create them first (see
-`scripts/setup-scan-labels.sh` for the canonical set), then retry.
+Make sure of each label once per run, before the first create. A label that's
+already there stays as it is:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/github.py" label ensure OWNER/REPO "scan:<name>" \
+  --color c5def5 --description "Filed by the <name> maintenance scan"
+```
+
+**A security hole in a public repo doesn't go in a public issue**, because
+everyone could read it before it's fixed. Tell the user instead, and count it in
+the summary without the details.
 
 ### Step 6 — Report
 Append a run summary to `$GITHUB_STEP_SUMMARY` (or print it, when run locally):

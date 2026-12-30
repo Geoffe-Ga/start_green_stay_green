@@ -1,6 +1,6 @@
 {
   "source": "https://github.com/Geoffe-Ga/well-worn-tools",
-  "commit": "52d73358dde56752fbda9bdbcad9add72fdcb356",
+  "commit": "425bb5c10d09ff6c08861d831fedfa46ba545347",
   "skills": {
     "address-feedback": {
       "SKILL.md": "1e4436e410181b5c478350dba0de18f43f082a37821a1202bcc98f0b446c8aeb",
@@ -32,6 +32,20 @@
       "scripts/clicklist_kit/spec.py": "767b2b738985964e8dccc698348212e5f7ba0d32c129cfbfa295980bcd8b931f",
       "scripts/clicklist_kit/state.py": "4ac1bc38cd43d3c711aaac1fb8c4904e2358d6aa1eaa8edaaef322b413481490"
     },
+    "de-slopify": {
+      "SKILL.md": "788b427b10c2206b313aead9ca0fa672f89058bdb69c3d577c1c40791e9649dd",
+      "references/detection-playbook.md": "c8eab4aa857a8b5f472c79433b813f5278e168de1ab8abac7506c697734371a5",
+      "references/issue-templates.md": "56e2dce75a0c7f1272a7504a9b7dc05861571842e29a55daa4eba198078ad808",
+      "references/slop-taxonomy.md": "c4e66aa0de62492f32ec27f5957881a6b8de2aa779ef77eb4ac92c89e04ecb97",
+      "scripts/collect-evidence.sh": "6ef501d761f1e719a36640ae08a2e69810697cbfac6336ce559098c6d2932647"
+    },
+    "discord-ralph-recap": {
+      "SKILL.md": "6c499d49a79f1a73a4ca0d459b2598d03165dfd54a48cc1024840342ddd9f9a6",
+      "assets/ralph-recap.yml": "466d92cd263fcf1f55d66b2b1e5873abe8318ef276fa2c271c7b7491574f2a71",
+      "references/metrics.md": "f149b91d9352951470e2538bb00b437220e1e71410af43cf355ef25c508aefd1",
+      "scripts/recap.py": "543224645cb8ae1e049b6212a4a6cc616f145c5861c0362f934e3973d95ab890",
+      "scripts/stats.py": "5fe9ddb18ef6f712822378f68bfd9e30b05b46edfbb2f9d170bc7a4768569218"
+    },
     "drain": {
       "SKILL.md": "a151a2bc4290f66601edbe3ad2fefe980896f767af1422741119cf90bdd177b1"
     },
@@ -40,6 +54,12 @@
     },
     "max-quality-no-shortcuts": {
       "SKILL.md": "32bc0e017f453077dd00bb1ea441f9fa2f0abd3bb03fdcc02097e4a407dee84a"
+    },
+    "scan-issue-writer": {
+      "SKILL.md": "ca0cc59efc1d025e1a85403c0b07afedac9712e5b74ee67c9d5ac45896dc18f1",
+      "references/issue-body-template.md": "40aac7152a4d586c35168e2d5279bd65dae2b392fb2012360a105037de649432",
+      "references/without-the-helper.md": "2b8261b6449941fd1a4e9708af23994f7a35e30b8d3d93a207ca731921a84f0f",
+      "scripts/verify_scan_citations.py": "cebdf6d9eb245b2f32ae7bc756600ff94750d5b84416be22c7386dfe419563b2"
     },
     "stay-green": {
       "SKILL.md": "14bc02eb9f660e56105a1a8fa5a937c7444a54562d8ba795a51d50f2f68b16ec"
@@ -57,10 +77,8 @@
     "concurrency",
     "continue-epic",
     "cve-remediation",
-    "de-slopify",
     "decide",
     "decide-design",
-    "discord-ralph-recap",
     "distribute-skills",
     "documentation",
     "error-handling",
@@ -73,7 +91,6 @@
     "prompt-engineering",
     "quick-test",
     "review-diff",
-    "scan-issue-writer",
     "scope-slider",
     "security",
     "skill-craft",

@@ -80,7 +80,7 @@ Verify the embed renders before it ever posts. `--dry-run` prints the payload in
 DISCORD_BOT_TOKEN=unused RALPH_CHANNEL_ID=unused \
 GITHUB_TOKEN="$(gh auth token)" \
 python .claude/skills/discord-ralph-recap/scripts/recap.py \
-    --repo Geoffe-Ga/start_green_stay_green --dry-run
+    --repo your-org/your-repo --dry-run
 ```
 
 Inspect the JSON. If the numbers look right, drop `--dry-run` (and set the real `DISCORD_BOT_TOKEN` / `RALPH_CHANNEL_ID`) to post once manually.
@@ -116,7 +116,7 @@ The next merged PR triggers the first recap.
 ```bash
 DISCORD_BOT_TOKEN="$BOT_TOKEN" RALPH_CHANNEL_ID="$CHANNEL_ID" \
 GITHUB_TOKEN="$(gh auth token)" ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" \
-python .claude/skills/discord-ralph-recap/scripts/recap.py --repo Geoffe-Ga/start_green_stay_green
+python .claude/skills/discord-ralph-recap/scripts/recap.py --repo your-org/your-repo
 ```
 
 Useful for backfilling a recap after enabling the bot mid-campaign.
