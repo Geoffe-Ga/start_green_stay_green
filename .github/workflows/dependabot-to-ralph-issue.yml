@@ -8,28 +8,25 @@ name: Dependabot → Ralph Issue Bridge
 # Dependabot PR into Ralph's in-flight PR (Mode B), so Ralph adopts it through
 # its existing path with no duplicate PR. See issue tracker for full design.
 #
-# Two triggers, one idempotent reconciler:
-#   - pull_request_target (dependabot-only): real-time, links a PR as it opens.
-#   - workflow_dispatch + schedule: backfill / safety net; clears the existing
-#     backlog and re-links any PR whose body Dependabot later overwrites.
+# One idempotent reconciler, run daily and by hand: it links every open
+# Dependabot PR that isn't linked yet, and re-links any whose body Dependabot
+# later overwrote.
 #
-# SECURITY — pull_request_target runs with the base-repo token (it has
-# issues:write / pull-requests:write, which a dependabot-triggered
-# `pull_request` run does not). To stay safe we NEVER check out the PR head and
-# NEVER inline untrusted `${{ }}` event fields in a `run:` block — the PR title
-# is passed via an env var so a crafted branch/title cannot inject shell.
+# WHY NOT `pull_request_target` — since 2026-12-02 GitHub blocks that event by
+# default in public repositories, and every blocked event leaves a failed run
+# (https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/).
+# The bridge needs no PR event: it lists the open PRs through the API, on a run
+# of the default branch that never touches a PR's code.
+#
+# SECURITY — we NEVER check out a PR head and NEVER inline untrusted `${{ }}`
+# fields in a `run:` block: PR titles come from the API into shell variables,
+# so a crafted branch/title cannot inject shell.
 
 on:
-  # Real-time: a Dependabot PR opens or reopens. pull_request_target so the run
-  # has the base-repo token (issues:write / pull-requests:write). Gated to
-  # Dependabot only below.
-  pull_request_target:
-    types: [opened, reopened]
-  # Backfill + safety net: clears the existing Dependabot backlog on first
-  # dispatch and re-links any PR whose body was overwritten. Scheduled a few
-  # hours after Dependabot's weekly Monday window so freshly-opened PRs exist.
+  # Daily, so a security PR waits at most a day for its issue. A run with
+  # nothing to link files and edits nothing.
   schedule:
-    - cron: "0 12 * * 1"
+    - cron: "0 12 * * *"
   workflow_dispatch:
 
 # Limit the token to exactly what the bridge needs: file issues, edit PR
@@ -39,8 +36,8 @@ permissions:
   pull-requests: write
   contents: read
 
-# Serialize runs so the event-driven and scheduled paths can never race and
-# double-file for the same PR.
+# Serialize runs so a scheduled and a manual one can never race and double-file
+# for the same PR.
 concurrency:
   group: dependabot-to-ralph-issue
   cancel-in-progress: false
@@ -49,11 +46,6 @@ jobs:
   bridge:
     name: File Ralph issues for Dependabot PRs and link them
     runs-on: ubuntu-latest
-    # On pull_request_target, only act for Dependabot's own PRs. The scheduled
-    # and manual triggers have no actor PR context, so let them through.
-    if: >-
-      github.event_name != 'pull_request_target' ||
-      github.actor == 'dependabot[bot]'
     steps:
       - name: Check out repo metadata only (no PR head)
         # We never check out or build the PR head — only the base repo, for
@@ -70,12 +62,6 @@ jobs:
           # recognizes; fall back to the run's GITHUB_TOKEN.
           GH_TOKEN: ${{ secrets.GEOFFE_GA_PAT || secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          EVENT_NAME: ${{ github.event_name }}
-          # Event-driven PR metadata, read ONLY from the trusted event payload.
-          # The title is passed as an env var (never inlined into a run: block)
-          # to foreclose script injection from a crafted branch/PR title.
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
 
@@ -183,33 +169,20 @@ jobs:
               label_error="The 'dependencies' label is absent on issue #$issue_num after re-apply (the token likely lacks Issues/triage permission); add it once by hand: gh issue edit $issue_num --add-label dependencies"
             fi
 
-            # Failure handling differs by path. The single-PR event path fails
-            # loud and immediate (exit 1). The reconciler processes a whole
-            # batch, so one PR's label-verify failure must NOT skip every later
-            # PR: record the diagnosis and let the caller continue, then fail
-            # the run once at the end. The issue is filed and its PR is already
-            # linked, so `body_links_issue` short-circuits any re-run — no
-            # duplicate is ever minted while the label is added by hand.
+            # The run processes a whole batch, so one PR's label-verify
+            # failure must NOT skip every later PR: record the diagnosis, let
+            # the caller continue, and fail the run once at the end. The issue
+            # is filed and its PR is already linked, so `body_links_issue`
+            # short-circuits any re-run — no duplicate is ever minted while
+            # the label is added by hand.
             if [ -n "$label_error" ]; then
-              if [ "$EVENT_NAME" = "pull_request_target" ]; then
-                echo "::error::$label_error" >&2
-                exit 1
-              fi
               reconcile_failures+=("$label_error")
               echo "Label-verify failed for issue #$issue_num — recorded; continuing the batch." >&2
             fi
           }
 
-          if [ "$EVENT_NAME" = "pull_request_target" ]; then
-            # Real-time path: bridge just this one PR. Title comes from the env
-            # var, never inlined into the command.
-            echo "Event-driven: bridging Dependabot PR #$PR_NUMBER."
-            bridge_pr "$PR_NUMBER" "$PR_TITLE"
-            exit 0
-          fi
-
-          # Reconciler path (schedule / manual): bridge every open Dependabot
-          # PR that is not yet linked. Idempotent — a re-run files/edits nothing.
+          # Bridge every open Dependabot PR that is not yet linked.
+          # Idempotent — a re-run files/edits nothing.
           echo "Reconciler: scanning open Dependabot PRs."
           prs="$(gh pr list --repo "$REPO" --state open --author 'app/dependabot' \
             --limit 200 --json number,title,body,headRefName)"

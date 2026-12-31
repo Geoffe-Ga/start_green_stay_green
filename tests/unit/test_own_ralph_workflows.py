@@ -11,11 +11,19 @@ the identical regression coverage, independently of the template.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
+
+
+def _triggers(path: Path) -> dict[str, Any]:
+    """Return a workflow's ``on:`` block, which YAML 1.1 reads as ``True``."""
+    data: dict[Any, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
+    triggers = data[True]
+    return triggers if isinstance(triggers, dict) else dict.fromkeys(triggers)
 
 
 class TestOwnScanWorkflowPermissions:
@@ -103,3 +111,28 @@ class TestOwnHopperQueueDepth:
 
         collapsed = " ".join(hopper_content.split())
         assert default_excludes in collapsed
+
+
+class TestOwnWorkflowTriggers:
+    """No live workflow may start on an event GitHub refuses to run.
+
+    GitHub has blocked ``pull_request_target`` by default in public
+    repositories since 2026-12-02, and records each refused event as a
+    ``startup_failure``. The Dependabot bridge failed that way on every pull
+    request, whoever opened it, until it moved to a daily schedule.
+    """
+
+    def test_no_workflow_uses_pull_request_target(self) -> None:
+        """Every trigger block stays clear of ``pull_request_target``."""
+        blocked = [
+            path.name
+            for path in sorted(WORKFLOWS_DIR.glob("*.yml"))
+            if "pull_request_target" in _triggers(path)
+        ]
+        assert not blocked, f"workflow(s) GitHub won't start: {blocked}"
+
+    def test_dependabot_bridge_runs_daily(self) -> None:
+        """The bridge's only automatic run is the schedule, so it is daily."""
+        triggers = _triggers(WORKFLOWS_DIR / "dependabot-to-ralph-issue.yml")
+        crons = [entry["cron"] for entry in triggers["schedule"]]
+        assert [cron.split()[2:] for cron in crons] == [["*", "*", "*"]]
