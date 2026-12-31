@@ -18,6 +18,13 @@ Versions up to `1.0.0` were unreleased internal milestones; the
   refuse some of `gh`'s commands, and keeps a security hole out of a public issue.
   `de-slopify` and `discord-ralph-recap` do the same as before.
 
+### Fixed
+
+- **The Dependabot bridge no longer fails on every pull request.** GitHub has
+  blocked the `pull_request_target` event by default in public repositories since
+  December 2, 2026. The bridge now runs daily instead, here and in projects made
+  with `--with-ralph-loop`.
+
 ## [1.3.0] — 2026-12-28
 
 ### Added

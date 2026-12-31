@@ -245,3 +245,21 @@ class TestHopperQueueDepth:
         # compare with whitespace collapsed rather than requiring one line.
         collapsed = " ".join(hopper_content.split())
         assert default_excludes in collapsed
+
+
+class TestWorkflowTriggers:
+    """A generated project gets no workflow GitHub refuses to start.
+
+    GitHub has blocked ``pull_request_target`` by default in public
+    repositories since 2026-12-02: every such event becomes a failed run.
+    """
+
+    def test_no_workflow_uses_pull_request_target(self, ralph_dir: Path) -> None:
+        """No template's ``on:`` block (YAML 1.1 reads it as ``True``) has it."""
+        blocked = [
+            path.name
+            for path in sorted((ralph_dir / "github" / "workflows").glob("*.yml"))
+            if "pull_request_target"
+            in yaml.safe_load(path.read_text(encoding="utf-8"))[True]
+        ]
+        assert not blocked, f"template(s) GitHub won't start: {blocked}"
